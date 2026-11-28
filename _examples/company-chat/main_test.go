@@ -2,7 +2,9 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -296,5 +298,165 @@ func TestAToolThatFailsStillGetsAnAnswerAndTheLoopEnds(t *testing.T) {
 	}
 	if h := v.history(); len(h) != 0 {
 		t.Errorf("a turn that never answered stayed in the history: %+v", h)
+	}
+}
+
+// A 1x1 PNG.
+const tinyPNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+
+// post sends a chat body and answers the status, without reading events.
+func (v *visitor) post(body any) int {
+	v.t.Helper()
+	b, _ := json.Marshal(body)
+	res, err := v.hc.Post(v.base+"/api/chat", "application/json", strings.NewReader(string(b)))
+	if err != nil {
+		v.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	sc := bufio.NewScanner(res.Body)
+	sc.Buffer(nil, 1<<20)
+	for sc.Scan() {
+	}
+	return res.StatusCode
+}
+
+func firstUserContent(t *testing.T, r fakeserver.Request) []any {
+	t.Helper()
+	parts, ok := r.JSON(t)["messages"].([]any)[0].(map[string]any)["content"].([]any)
+	if !ok {
+		t.Fatalf("the message went as plain text: %s", r.Body)
+	}
+	return parts
+}
+
+func TestAnAttachedPictureReachesTheModelAsAPicture(t *testing.T) {
+	fs, shop := setup(t)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"content","content":"A plate of beef and cabbage."}`, `data:[DONE]`))
+	v := newVisitor(t, shop)
+
+	if code := v.post(map[string]any{"message": "What are the macros of this?", "images": []string{tinyPNG}}); code != 200 {
+		t.Fatalf("status %d", code)
+	}
+	parts := firstUserContent(t, chatRequests(fs)[0])
+	if len(parts) != 2 {
+		t.Fatalf("parts = %v", parts)
+	}
+	text, pic := parts[0].(map[string]any), parts[1].(map[string]any)
+	if text["type"] != "text" || text["text"] != "What are the macros of this?" || pic["type"] != "image_url" || pic["image_url"].(map[string]any)["url"] != tinyPNG {
+		t.Errorf("parts = %v", parts)
+	}
+
+	// A picture with no words is a message too.
+	if code := v.post(map[string]any{"message": "  ", "images": []string{tinyPNG}}); code != 200 {
+		t.Fatalf("a picture alone answered %d", code)
+	}
+
+	h := v.history()
+	if len(h) != 4 || len(h[0].Images) != 1 || h[0].Images[0] != tinyPNG || h[0].Text != "What are the macros of this?" || len(h[2].Images) != 1 || h[2].Text != "" {
+		t.Errorf("the transcript lost the pictures: %+v", h)
+	}
+}
+
+func TestAPictureLinkInTheMessageIsSentAsAPicture(t *testing.T) {
+	fs, shop := setup(t)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"content","content":"Beef and cabbage."}`, `data:[DONE]`))
+	v := newVisitor(t, shop)
+
+	link := "https://example.com/wp-content/uploads/2026/02/Beef-Cabbage-Skillet-04.JPG?w=800"
+	var fetched []string
+	stubFetch(t, func(_ context.Context, l string) (string, error) {
+		fetched = append(fetched, l)
+		return tinyPNG, nil
+	})
+	evs := v.say("Give me the macros of " + link + " please, and see https://example.com/page too")
+	if evs[0].Type != "picture" || evs[0].Text != tinyPNG {
+		t.Errorf("the page was not shown the picture: %+v", evs[0])
+	}
+	if len(fetched) != 1 || fetched[0] != link {
+		t.Fatalf("only the picture link is downloaded: %v", fetched)
+	}
+	parts := firstUserContent(t, chatRequests(fs)[0])
+	if len(parts) != 2 {
+		t.Fatalf("parts = %v", parts)
+	}
+	// The model gets the picture itself, never the link to fetch.
+	if pic := parts[1].(map[string]any); pic["type"] != "image_url" || pic["image_url"].(map[string]any)["url"] != tinyPNG {
+		t.Errorf("parts = %v", parts)
+	}
+	if text := parts[0].(map[string]any)["text"].(string); !strings.Contains(text, link) {
+		t.Errorf("the words were changed: %q", text)
+	}
+}
+
+func stubFetch(t *testing.T, f func(context.Context, string) (string, error)) {
+	prev := fetchPicture
+	fetchPicture = f
+	t.Cleanup(func() { fetchPicture = prev })
+}
+
+func TestALinkThatCannotBeOpenedCostsNothing(t *testing.T) {
+	fs, shop := setup(t)
+	stubFetch(t, func(context.Context, string) (string, error) { return "", errors.New("403 Forbidden") })
+	v := newVisitor(t, shop)
+	if code := v.post(map[string]any{"message": "Macros of https://example.com/plate.jpg"}); code != http.StatusUnprocessableEntity {
+		t.Fatalf("status %d", code)
+	}
+	if n := len(fs.Requests()); n != 0 {
+		t.Errorf("%d calls went upstream", n)
+	}
+	if h := v.history(); len(h) != 0 {
+		t.Errorf("history = %+v", h)
+	}
+}
+
+// A customer picks the link, so the download must not reach this server's
+// own network.
+func TestPictureDownloadsStayOnThePublicInternet(t *testing.T) {
+	for addr, public := range map[string]bool{
+		"93.184.216.34:443":        true,
+		"[2606:2800:220:1::1]:443": true,
+		"127.0.0.1:443":            false,
+		"[::1]:443":                false,
+		"10.0.0.5:443":             false,
+		"192.168.1.10:443":         false,
+		"172.16.0.1:443":           false,
+		"169.254.169.254:80":       false, // a cloud metadata address
+		"100.64.0.1:443":           false,
+		"[::ffff:127.0.0.1]:443":   false,
+		"0.0.0.0:443":              false,
+		"[fd00::1]:443":            false,
+	} {
+		if err := publicOnly("tcp", addr, nil); (err == nil) != public {
+			t.Errorf("%s: public = %v, err = %v", addr, public, err)
+		}
+	}
+
+	local := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("the download reached a local server")
+	}))
+	defer local.Close()
+	for _, link := range []string{local.URL + "/a.png", "http://example.com/a.png", "file:///etc/passwd", "https:///a.png"} {
+		if _, err := fetchPublicPicture(context.Background(), link); err == nil {
+			t.Errorf("%s was fetched", link)
+		}
+	}
+}
+
+func TestBadPicturesAreRefusedBeforeAnythingIsSent(t *testing.T) {
+	fs, shop := setup(t)
+	v := newVisitor(t, shop)
+	for name, images := range map[string][]string{
+		"not a picture":   {"data:text/html;base64,PGI+aGk8L2I+"},
+		"a link as image": {"https://example.com/a.png"},
+		"not base64":      {"data:image/png;base64,@@@"},
+		"empty":           {"data:image/png;base64,"},
+		"too many":        {tinyPNG, tinyPNG, tinyPNG, tinyPNG},
+	} {
+		if code := v.post(map[string]any{"message": "Look", "images": images}); code != http.StatusBadRequest {
+			t.Errorf("%s answered %d", name, code)
+		}
+	}
+	if n := len(fs.Requests()); n != 0 {
+		t.Errorf("%d calls went upstream", n)
 	}
 }

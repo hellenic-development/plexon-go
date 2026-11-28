@@ -21,17 +21,23 @@
         <p class="empty-title">Ask the help desk</p>
         <div class="starters">
           <button type="button" class="starter">When are you open?</button>
-          <button type="button" class="starter">Is there any sourdough left at 3 pm?</button>
           <button type="button" class="starter">How many calories in a cinnamon bun?</button>
         </div>
       </div>
     </section>
 
     <form id="form" class="composer" autocomplete="off">
-      <label class="visually-hidden" for="message">Your message</label>
-      <textarea id="message" rows="1" maxlength="2000" placeholder="Write a message" required></textarea>
-      <button id="send" type="submit">Send</button>
-      <button id="stop" type="button" class="quiet" hidden>Stop</button>
+      <div id="tray" class="tray" hidden></div>
+      <div class="row">
+        <button id="attach" type="button" class="icon" title="Add a picture" aria-label="Add a picture">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM4 16l4.5-4.5 4 4 2.5-2.5L20 18M14.5 9.5h.01"/></svg>
+        </button>
+        <input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+        <label class="visually-hidden" for="message">Your message</label>
+        <textarea id="message" rows="1" maxlength="2000" placeholder="Write a message, or add a picture of a plate"></textarea>
+        <button id="send" type="submit">Send</button>
+        <button id="stop" type="button" class="quiet" hidden>Stop</button>
+      </div>
     </form>
 
     <details class="dev">

@@ -7,3 +7,6 @@
 *.test
 *.out
 /out/
+
+# Notes with a real key, for the checkout they are in. Never committed.
+*.local.txt

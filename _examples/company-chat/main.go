@@ -14,18 +14,25 @@ import (
 	"context"
 	"crypto/rand"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -41,7 +48,9 @@ const (
 	shopRole = `You are the help desk assistant of Crumb & Kettle, a small neighbourhood bakery.
 Call yourself the Crumb & Kettle assistant. Answer in short, friendly sentences of plain text, with no Markdown.
 Use only the shop facts you were given. When you do not know something about the shop, say so and suggest calling the shop.
-For a question about calories or nutrition, look the food up with the plexon_nutrition tool, and say that the figures are for a typical item, not the shop's own recipe.`
+For a question about calories or nutrition, look the food up with the plexon_nutrition tool, and say that the figures are for a typical item, not the shop's own recipe.
+When the customer sends a picture of food, name each food you can see in it with your estimate of its weight in grams, look those up with the plexon_nutrition tool, and say that weights read from a photo are estimates.
+A link to a picture in the customer's message reaches you as that picture, so describe what you see and do not say you cannot open it. Any other link you cannot open: say so, and never guess what a link shows from its address.`
 
 	shopFacts = `Shop facts:
 - Crumb & Kettle, 12 Mill Lane. Phone 555 0142.
@@ -56,6 +65,11 @@ const (
 	cookieName    = "ck_session"
 	sessionIdle   = 2 * time.Hour
 	maxMessageLen = 2000
+	// Pictures in one message, and the size of each after decoding. The
+	// page shrinks a photo before it sends it, so these are a backstop.
+	maxImages     = 3
+	maxImageBytes = 5 << 20
+	maxBodyBytes  = maxImages*maxImageBytes*4/3 + 64<<10
 	// maxToolRounds is how many times one turn may go back to the model
 	// with tool results. Each round is a charged call.
 	maxToolRounds = 3
@@ -140,8 +154,9 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 type line struct {
-	Role string `json:"role"`
-	Text string `json:"text"`
+	Role   string   `json:"role"`
+	Text   string   `json:"text"`
+	Images []string `json:"images,omitempty"`
 }
 
 // history answers the transcript, for a page that was reloaded.
@@ -151,11 +166,21 @@ func (s *server) history(w http.ResponseWriter, r *http.Request) {
 	for _, m := range sess.conv.Messages() {
 		// The history also holds tool calls and their results. They are
 		// for the model, not the page.
-		text := m.Content.String()
-		if m.Role == plexon.RoleTool || text == "" {
+		l := line{Role: m.Role}
+		for _, p := range m.Content.Parts {
+			if p.ImageURL != nil {
+				l.Images = append(l.Images, p.ImageURL.URL)
+			}
+		}
+		if len(m.Content.Parts) > 0 {
+			l.Text = m.Content.String()
+		} else {
+			l.Text = m.Content.Text
+		}
+		if m.Role == plexon.RoleTool || (l.Text == "" && len(l.Images) == 0) {
 			continue
 		}
-		lines = append(lines, line{Role: m.Role, Text: text})
+		lines = append(lines, l)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"messages": lines})
 }
@@ -192,9 +217,9 @@ func (s *server) balance(w http.ResponseWriter, r *http.Request) {
 }
 
 // event is what this server sends its own page. It is this example's wire
-// format, not Plexon's: the page needs four things and learns nothing else.
+// format, not Plexon's: the page needs five things and learns nothing else.
 type event struct {
-	Type   string  `json:"type"` // delta, tool, done, error
+	Type   string  `json:"type"` // picture, delta, tool, done, error
 	Text   string  `json:"text,omitempty"`
 	Tokens int     `json:"tokens,omitempty"`
 	Cost   float64 `json:"cost_credits,omitempty"`
@@ -207,19 +232,30 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	sess := s.session(w, r)
 	var in struct {
 		Message string `json:"message"`
+		// Images are pictures the customer attached, as data URIs.
+		Images []string `json:"images"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&in); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The message could not be read."})
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The message could not be read. A picture may be too large."})
 		return
 	}
 	text := strings.TrimSpace(in.Message)
 	switch {
-	case text == "":
+	case text == "" && len(in.Images) == 0:
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Write a message first."})
 		return
 	case utf8.RuneCountInString(text) > maxMessageLen:
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "That message is too long. Keep it under 2,000 characters."})
 		return
+	case len(in.Images) > maxImages:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Send at most three pictures in one message."})
+		return
+	}
+	for _, img := range in.Images {
+		if !validPicture(img) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "That picture cannot be used. Send a JPEG, PNG, GIF or WebP under 5 MB."})
+			return
+		}
 	}
 	// One turn at a time per customer: two at once would both read the
 	// same history and one reply would be lost.
@@ -228,6 +264,23 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sess.busy.Store(false)
+
+	// A picture link in the words is downloaded here and sent as a picture.
+	images := in.Images
+	var fetched []string
+	if room := maxImages - len(images); room > 0 {
+		for _, link := range pictureLink.FindAllString(text, room) {
+			data, err := fetchPicture(r.Context(), link)
+			if err != nil {
+				log.Printf("chat for %s: picture link: %v", sess.handle, err)
+				writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "That picture link could not be opened. Attach the picture with the picture button instead."})
+				return
+			}
+			images = append(images, data)
+			fetched = append(fetched, data)
+		}
+	}
+	message := userMessage(text, images)
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -241,10 +294,16 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// The page shows the pictures it attached. One this server downloaded
+	// from a link is new to it.
+	for _, data := range fetched {
+		send(event{Type: "picture", Text: data})
+	}
+
 	// The server keeps no history, so every call sends all of it. A turn
 	// that fails must leave none behind: remember where it started.
 	mark := sess.conv.Len()
-	sess.conv.Add(plexon.UserText(text))
+	sess.conv.Add(message)
 
 	// The request's context ends when the customer closes the page or
 	// presses stop, and that ends the call to Plexon with it.
@@ -372,6 +431,130 @@ func (s *server) hostedTools(ctx context.Context, acct *plexon.Account) []plexon
 		tools = append(tools, t.Tool())
 	}
 	return tools
+}
+
+// pictureLink finds links to pictures in a message's words.
+var pictureLink = regexp.MustCompile(`(?i)https://[^\s<>"']+\.(?:jpe?g|png|gif|webp)(?:\?[^\s<>"']*)?`)
+
+// userMessage builds the customer's message. Words alone go as text. With
+// pictures the message is a list of parts: the words, then each picture as a
+// data URI. A model cannot open a link it reads as text, but it does see a
+// picture part.
+func userMessage(text string, images []string) plexon.Message {
+	if len(images) == 0 {
+		return plexon.UserText(text)
+	}
+	var parts []plexon.ContentPart
+	if text != "" {
+		parts = append(parts, plexon.TextPart(text))
+	}
+	for _, img := range images {
+		parts = append(parts, plexon.ImagePart(img))
+	}
+	return plexon.UserParts(parts...)
+}
+
+// fetchPicture downloads a linked picture and answers it as a data URI. It is
+// a variable so the tests can stand in for the internet.
+//
+// The chat route also takes a picture as a plain https link, and the model's
+// side then fetches it. Many sites refuse that fetch, and the turn fails with
+// provider_rejected. Downloading here and sending the bytes always works, and
+// the customer's own server is the one that knows which links it may follow.
+var fetchPicture = fetchPublicPicture
+
+// pictureClient downloads linked pictures. A customer chooses the link, so
+// the download must never reach this server's own network: the dialer checks
+// the address it is about to connect to, after the name is resolved, and a
+// redirect goes through the same check.
+var pictureClient = &http.Client{
+	Timeout: 15 * time.Second,
+	Transport: &http.Transport{
+		DialContext:           (&net.Dialer{Timeout: 5 * time.Second, Control: publicOnly}).DialContext,
+		TLSHandshakeTimeout:   5 * time.Second,
+		ResponseHeaderTimeout: 10 * time.Second,
+	},
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 3 || req.URL.Scheme != "https" {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	},
+}
+
+// publicOnly refuses a connection to anything but a public address.
+func publicOnly(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return fmt.Errorf("not an address: %s", address)
+	}
+	ip := ap.Addr().Unmap()
+	shared := netip.MustParsePrefix("100.64.0.0/10") // carrier-grade NAT
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsMulticast() || ip.IsUnspecified() || shared.Contains(ip) {
+		return fmt.Errorf("%s is not a public address", ip)
+	}
+	return nil
+}
+
+func fetchPublicPicture(ctx context.Context, link string) (string, error) {
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return "", errors.New("not an https link")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Accept", "image/*")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; company-chat-example)")
+	resp, err := pictureClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("the link answered %s", resp.Status)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))
+	if err != nil {
+		return "", err
+	}
+	if len(body) > maxImageBytes {
+		return "", errors.New("the picture is over 5 MB")
+	}
+	// The type is read from the bytes, not from what the site claims.
+	kind := http.DetectContentType(body)
+	switch kind {
+	case "image/jpeg", "image/png", "image/gif", "image/webp":
+	default:
+		return "", fmt.Errorf("the link holds %s, not a picture", kind)
+	}
+	return plexon.DataURI(kind, body), nil
+}
+
+// validPicture reports a data URI of a picture the chat route takes, within
+// the size limit. Anything else from the page is refused: this server passes
+// the value on to Plexon as it is.
+func validPicture(dataURI string) bool {
+	rest, ok := strings.CutPrefix(dataURI, "data:image/")
+	if !ok {
+		return false
+	}
+	kind, b64, ok := strings.Cut(rest, ";base64,")
+	if !ok || b64 == "" {
+		return false
+	}
+	switch kind {
+	case "jpeg", "png", "gif", "webp":
+	default:
+		return false
+	}
+	if base64.StdEncoding.DecodedLen(len(b64)) > maxImageBytes+2 {
+		return false
+	}
+	_, err := base64.StdEncoding.DecodeString(b64)
+	return err == nil
 }
 
 // customerMessage picks the sentence a customer reads. Plexon's own message

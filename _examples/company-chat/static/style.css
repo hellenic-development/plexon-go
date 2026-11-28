@@ -61,7 +61,8 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 4px 2px;
+  padding: 4px 8px 4px 2px;
+  scrollbar-gutter: stable; /* the scrollbar never sits on a message */
 }
 
 .empty { margin: auto 0; text-align: center; }
@@ -108,7 +109,7 @@ h1 {
   border-bottom-left-radius: 4px;
 }
 
-.msg.assistant.writing:empty::after {
+.msg.assistant.writing::after {
   content: "Writing";
   color: var(--soft);
   font-style: italic;
@@ -120,7 +121,7 @@ h1 {
   font-style: italic;
 }
 
-.msg.assistant.looking:not(:empty)::after { content: " Looking that up"; }
+.msg.assistant.looking:has(.text:not(:empty))::after { content: " Looking that up"; }
 
 .msg.stopped::after {
   content: " (stopped)";
@@ -140,7 +141,7 @@ h1 {
 
 .composer {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
   gap: 8px;
   padding: 8px;
   border: 1px solid var(--line);
@@ -148,7 +149,71 @@ h1 {
   background: var(--card);
 }
 
-.composer:focus-within { border-color: var(--crust); }
+.composer:focus-within, .composer.dropping { border-color: var(--crust); }
+.composer.dropping { background: var(--mine); }
+
+.composer .row { display: flex; align-items: flex-end; gap: 8px; }
+
+/* Pictures waiting to be sent with the message. */
+.tray { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 0; }
+
+.chip { position: relative; }
+
+.chip img {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.chip button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.icon:hover { background: var(--mine); color: var(--crust-dark); }
+.icon:disabled { opacity: 0.4; cursor: default; }
+
+/* Pictures inside a message. */
+.pictures { display: flex; flex-wrap: wrap; gap: 6px; }
+.pictures:not(:last-child) { margin-bottom: 8px; }
+.msg .text:empty { display: none; }
+.pictures:has(+ .text:empty) { margin-bottom: 0; }
+
+.pictures img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 8px;
+}
+
+.pictures img.broken { display: none; }
 
 textarea {
   flex: 1;
