@@ -1,0 +1,212 @@
+:root {
+  --paper: #f6f0e4;
+  --card: #fffdf8;
+  --ink: #2b2118;
+  --soft: #7a6a58;
+  --line: #e2d6c2;
+  --crust: #a8552a;
+  --crust-dark: #8a4320;
+  --mine: #efe3cf;
+  --bad: #9b2c1f;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.shop {
+  display: flex;
+  flex-direction: column;
+  max-width: 720px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 24px 20px 16px;
+  gap: 16px;
+}
+
+.top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font: 600 34px/1.1 Georgia, "Times New Roman", serif;
+  letter-spacing: -0.01em;
+}
+
+.log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px;
+}
+
+.empty { margin: auto 0; text-align: center; }
+
+.empty-title {
+  margin: 0 0 14px;
+  font: italic 20px Georgia, serif;
+  color: var(--soft);
+}
+
+.starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.starter {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.starter:hover { border-color: var(--crust); color: var(--crust-dark); }
+
+.msg {
+  max-width: 82%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg.user {
+  align-self: flex-end;
+  background: var(--mine);
+  border-bottom-right-radius: 4px;
+}
+
+.msg.assistant {
+  align-self: flex-start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 4px;
+}
+
+.msg.assistant.writing:empty::after {
+  content: "Writing";
+  color: var(--soft);
+  font-style: italic;
+}
+
+.msg.stopped::after {
+  content: " (stopped)";
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.notice {
+  align-self: center;
+  max-width: 90%;
+  padding: 8px 12px;
+  border-left: 3px solid var(--bad);
+  background: #fbeeea;
+  color: var(--bad);
+  font-size: 14px;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.composer:focus-within { border-color: var(--crust); }
+
+textarea {
+  flex: 1;
+  min-height: 40px;
+  max-height: 160px;
+  padding: 8px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+button { font: inherit; }
+
+#send {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--crust);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#send:hover { background: var(--crust-dark); }
+#send:disabled { opacity: 0.5; cursor: default; }
+
+.quiet {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.quiet:hover { border-color: var(--ink); }
+.quiet:disabled { opacity: 0.5; cursor: default; }
+
+/* The composer shows the focus of its textarea with its own border. */
+button:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--crust);
+  outline-offset: 2px;
+}
+
+.dev { color: var(--soft); font-size: 13px; }
+.dev summary { cursor: pointer; }
+.dev p { margin: 8px 0; }
+.dev dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+.dev dt { font-weight: 600; }
+.dev dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[hidden] { display: none !important; }
+
+@media (max-width: 520px) {
+  h1 { font-size: 26px; }
+  .msg { max-width: 92%; }
+}

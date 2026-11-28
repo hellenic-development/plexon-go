@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crumb &amp; Kettle help desk</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shop">
+    <header class="top">
+      <div>
+        <p class="eyebrow">12 Mill Lane</p>
+        <h1>Crumb &amp; Kettle</h1>
+      </div>
+      <button id="reset" type="button" class="quiet">New conversation</button>
+    </header>
+
+    <section id="log" class="log" aria-live="polite" aria-label="Conversation">
+      <div id="empty" class="empty">
+        <p class="empty-title">Ask the help desk</p>
+        <div class="starters">
+          <button type="button" class="starter">When are you open?</button>
+          <button type="button" class="starter">Is there any sourdough left at 3 pm?</button>
+          <button type="button" class="starter">Can I order a birthday cake?</button>
+        </div>
+      </div>
+    </section>
+
+    <form id="form" class="composer" autocomplete="off">
+      <label class="visually-hidden" for="message">Your message</label>
+      <textarea id="message" rows="1" maxlength="2000" placeholder="Write a message" required></textarea>
+      <button id="send" type="submit">Send</button>
+      <button id="stop" type="button" class="quiet" hidden>Stop</button>
+    </form>
+
+    <details class="dev">
+      <summary>For the developer</summary>
+      <p>This page talks only to the shop's own server. That server holds the Plexon company key and this visitor's history, and relays the reply as it is written.</p>
+      <dl>
+        <dt>Last turn</dt><dd id="dev-turn">none yet</dd>
+        <dt>Credits this visitor can use</dt><dd id="dev-balance">not read yet</dd>
+      </dl>
+    </details>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

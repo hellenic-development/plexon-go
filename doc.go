@@ -1,0 +1,30 @@
+// Package plexon is a client for the Plexon API (https://plexon.ai/api/),
+// the pay as you go API a company uses to serve its own customers with
+// Plexon's models.
+//
+// A company holds one company key on its server. Each of its customers is an
+// account, named by a handle, the company's own id for that person:
+//
+//	client := plexon.New(os.Getenv("PLEXON_COMPANY_KEY"))
+//	acct := client.Account("cust-4821")
+//
+//	resp, err := acct.Chat(ctx, plexon.ChatRequest{
+//		Messages: []plexon.Message{plexon.UserText("Hi")},
+//	})
+//
+// The model routes hang off [Account]: [Account.Chat] and
+// [Account.ChatStream], [Account.Image], [Account.Video], [Account.Music],
+// [Account.Speak], [Account.Transcribe], [Account.HostedTools] and
+// [Account.Balance]. The company's money routes hang off [Client]:
+// [Client.Company], [Client.TopUpPool], [Client.CreateAccount],
+// [Client.TopUpAccount] and the histories.
+//
+// Three rules of the API shape the library. The server keeps no conversation,
+// so every chat call sends all of it ([Conversation] holds one). A paid model
+// call takes no idempotency key, so the library never retries: see
+// [Error.Retryable]. And a call that has started is finished and charged even
+// when you stop listening: see [ErrStreamCut].
+//
+// Every failure the server reports is an [*Error]. Branch on its Key with
+// errors.Is, never on the status or the message.
+package plexon

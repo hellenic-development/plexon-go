@@ -1,0 +1,9 @@
+# Keys never belong in this repository.
+.env
+*.key
+
+# Build and test output
+*.exe
+*.test
+*.out
+/out/

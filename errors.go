@@ -1,0 +1,279 @@
+package plexon
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// ErrorKey is the stable name of a failure: the "error" field of an error
+// body, or the "kind" of an error event on a stream. Branch on it, never on
+// the status or the message.
+type ErrorKey string
+
+// The keys the API answers with.
+const (
+	KeyUnauthorized               ErrorKey = "unauthorized"
+	KeyAccessKeyInvalid           ErrorKey = "access_key_invalid"
+	KeyHandleRequired             ErrorKey = "handle_required"
+	KeyInvalidCursor              ErrorKey = "invalid_cursor"
+	KeyInvalidRange               ErrorKey = "invalid_range"
+	KeyInvalidCustomer            ErrorKey = "invalid_customer"
+	KeyInvalidHandle              ErrorKey = "invalid_handle"
+	KeyPaygNotEnabled             ErrorKey = "payg_not_enabled"
+	KeyAccountDisabled            ErrorKey = "account_disabled"
+	KeyAccountLeftCompany         ErrorKey = "account_left_company"
+	KeyCannotManageKeys           ErrorKey = "key_cannot_manage_keys"
+	KeyCannotSetPassword          ErrorKey = "key_cannot_set_password"
+	KeyAccessKeyPlan              ErrorKey = "access_key_plan"
+	KeyAccessKeyScope             ErrorKey = "access_key_scope"
+	KeyFeatureNotIncluded         ErrorKey = "feature_not_included"
+	KeyInvalidRequest             ErrorKey = "invalid_request"
+	KeyInvalidAmount              ErrorKey = "invalid_amount"
+	KeyNoteTooLong                ErrorKey = "note_too_long"
+	KeyInvalidGroup               ErrorKey = "invalid_group"
+	KeyWeakPassword               ErrorKey = "weak_password"
+	KeyValidationError            ErrorKey = "validation_error"
+	KeyPromptTooLong              ErrorKey = "prompt_too_long"
+	KeyProviderRejected           ErrorKey = "provider_rejected"
+	KeyVoiceUnavailable           ErrorKey = "voice_unavailable"
+	KeyCompanyBalanceInsufficient ErrorKey = "company_balance_insufficient"
+	KeyCreditsExhausted           ErrorKey = "credits_exhausted"
+	KeyAccountNotFound            ErrorKey = "account_not_found"
+	KeyGroupNotFound              ErrorKey = "group_not_found"
+	KeyContextWindowExceeded      ErrorKey = "context_window_exceeded"
+	KeyRequestTooLarge            ErrorKey = "request_too_large"
+	KeyMethodNotAllowed           ErrorKey = "method_not_allowed"
+	KeyImageReferencesUnavailable ErrorKey = "image_references_unavailable"
+	KeyNotFound                   ErrorKey = "not found"
+	KeyEmailTaken                 ErrorKey = "email_taken"
+	KeyHandleTaken                ErrorKey = "handle_taken"
+	KeyNotPayg                    ErrorKey = "not_payg"
+	KeyIdempotencyKeyReused       ErrorKey = "idempotency_key_reused"
+	KeyCreditsInUse               ErrorKey = "credits_in_use"
+	KeyRateLimited                ErrorKey = "rate_limited"
+	KeyDailyLimitExceeded         ErrorKey = "daily_limit_exceeded"
+	KeyInternalError              ErrorKey = "internal_error"
+	KeyInternalErrorSpaced        ErrorKey = "internal error"
+	KeyProcessingFailed           ErrorKey = "processing_failed"
+	KeySummarizerFailed           ErrorKey = "api_error_summarizer"
+	KeyModelUnavailable           ErrorKey = "model_unavailable"
+	KeyGenerationFailed           ErrorKey = "generation_failed"
+	KeyImageFailed                ErrorKey = "image_failed"
+	KeyImageBusy                  ErrorKey = "image_busy"
+	KeyImageOutcomeUnknown        ErrorKey = "image_outcome_unknown"
+	KeyVideoFailed                ErrorKey = "video_failed"
+	KeyVideoBusy                  ErrorKey = "video_busy"
+	KeyVideoOutcomeUnknown        ErrorKey = "video_outcome_unknown"
+	KeyMusicFailed                ErrorKey = "music_failed"
+	KeyTTSFailed                  ErrorKey = "tts_failed"
+	KeyTranscribeFailed           ErrorKey = "transcribe_failed"
+	KeyCreditsUnavailable         ErrorKey = "credits_unavailable"
+	KeyServerRestarting           ErrorKey = "server_restarting"
+)
+
+// Error is a failure the server reported, either as an HTTP status with an
+// error body or as an error event on a stream that had already opened.
+// [Client.FindAccount] also answers one, for a handle with no account.
+//
+// Compare with errors.Is against a value that carries only a key:
+//
+//	if errors.Is(err, plexon.ErrCreditsExhausted) { ... }
+type Error struct {
+	// Status is the HTTP status. On a stream it is the status the event
+	// carried, or 0 when it carried none.
+	Status int
+	// Key names the failure. It is empty for a stream error with no kind
+	// (a model that refused a clip, a song or a reading that failed) and
+	// for a protocol error of the hosted tools route.
+	Key ErrorKey
+	// Message is a sentence for a developer. It is not written for an end
+	// user: show your own words chosen by Key.
+	Message string
+	// RetryAfter is how long the server asked you to wait, when it said.
+	RetryAfter time.Duration
+	// ResetsAt and Window come with a daily limit.
+	ResetsAt time.Time
+	Window   string
+	// Limit and Count come with a prompt that is too long.
+	Limit, Count int
+	// Uncounted is set on a clip whose outcome is unknown and was not
+	// counted against the day's limit.
+	Uncounted bool
+	// RPCCode is the JSON-RPC code of a protocol error from the hosted
+	// tools route, or 0.
+	RPCCode int
+	// InStream reports that the stream had opened before the failure. A
+	// paid call that failed this way may still have been charged.
+	InStream bool
+}
+
+func (e *Error) Error() string {
+	var b strings.Builder
+	b.WriteString("plexon: ")
+	switch {
+	case e.Key != "":
+		b.WriteString(string(e.Key))
+	case e.RPCCode != 0:
+		fmt.Fprintf(&b, "tools error %d", e.RPCCode)
+	default:
+		b.WriteString("error")
+	}
+	if e.Status != 0 {
+		fmt.Fprintf(&b, " (%d)", e.Status)
+	}
+	if e.Message != "" {
+		b.WriteString(": " + e.Message)
+	}
+	return b.String()
+}
+
+// Is reports whether target is an [*Error] with the same key, so the
+// package's Err values work with errors.Is.
+func (e *Error) Is(target error) bool {
+	t, ok := target.(*Error)
+	return ok && t.Key != "" && t.Key == e.Key
+}
+
+// Retryable reports whether the same call may succeed later without any
+// change on your side. The library never retries by itself: a paid model call
+// takes no idempotency key, so decide with what you know about the call. An
+// [*Error] that came before the stream opened made nothing and charged
+// nothing.
+//
+// A daily limit answers false: the call does succeed later, but only after
+// ResetsAt, which is hours away.
+func (e *Error) Retryable() bool {
+	if e.RPCCode != 0 && e.Status == http.StatusOK {
+		// A hosted tool that failed on the server: send the call again
+		// shortly.
+		return true
+	}
+	switch e.Key {
+	case KeyServerRestarting, KeyRateLimited, KeyCreditsInUse, KeyProcessingFailed,
+		KeySummarizerFailed, KeyInternalError, KeyInternalErrorSpaced, KeyGenerationFailed,
+		KeyImageFailed, KeyImageBusy, KeyVideoFailed, KeyVideoBusy, KeyMusicFailed,
+		KeyTTSFailed, KeyTranscribeFailed, KeyCreditsUnavailable:
+		return true
+	}
+	return false
+}
+
+// Values to compare against with errors.Is. Each carries only its key.
+var (
+	ErrUnauthorized       = &Error{Key: KeyUnauthorized}
+	ErrAccessKeyInvalid   = &Error{Key: KeyAccessKeyInvalid}
+	ErrCreditsExhausted   = &Error{Key: KeyCreditsExhausted}
+	ErrCreditsInUse       = &Error{Key: KeyCreditsInUse}
+	ErrAccountNotFound    = &Error{Key: KeyAccountNotFound}
+	ErrNotFound           = &Error{Key: KeyNotFound}
+	ErrContextWindow      = &Error{Key: KeyContextWindowExceeded}
+	ErrDailyLimit         = &Error{Key: KeyDailyLimitExceeded}
+	ErrRateLimited        = &Error{Key: KeyRateLimited}
+	ErrServerRestarting   = &Error{Key: KeyServerRestarting}
+	ErrProcessingFailed   = &Error{Key: KeyProcessingFailed}
+	ErrModelUnavailable   = &Error{Key: KeyModelUnavailable}
+	ErrValidation         = &Error{Key: KeyValidationError}
+	ErrReserveTooLow      = &Error{Key: KeyCompanyBalanceInsufficient}
+	ErrIdempotencyReused  = &Error{Key: KeyIdempotencyKeyReused}
+	ErrEmailTaken         = &Error{Key: KeyEmailTaken}
+	ErrHandleTaken        = &Error{Key: KeyHandleTaken}
+	ErrPaygNotEnabled     = &Error{Key: KeyPaygNotEnabled}
+	ErrAccountDisabled    = &Error{Key: KeyAccountDisabled}
+	ErrAccountLeftCompany = &Error{Key: KeyAccountLeftCompany}
+)
+
+// ErrStreamCut is returned, alone or wrapped around the transport's error,
+// when a stream ended with neither its closing marker nor an error event: the
+// connection was lost on the way. A paid call
+// cut this way is still finished and charged by the server; its cost is the
+// debit in the account's history ([Client.AccountHistory]).
+var ErrStreamCut = errors.New("plexon: the stream ended before it was complete")
+
+// ErrIdleTimeout is returned when a stream stayed silent for longer than the
+// client's idle timeout. The same charging rule as [ErrStreamCut] applies.
+var ErrIdleTimeout = errors.New("plexon: the stream went silent")
+
+// errorBody is every field an error body or an error event may carry. Error
+// is raw because the hosted tools route answers a JSON-RPC object there.
+type errorBody struct {
+	Error      json.RawMessage `json:"error"`
+	Message    string          `json:"message"`
+	Code       int             `json:"code"`
+	Kind       string          `json:"kind"`
+	Status     int             `json:"status"`
+	RetryAfter int             `json:"retry_after"`
+	ResetsAt   string          `json:"resets_at"`
+	Window     string          `json:"window"`
+	Limit      int             `json:"limit"`
+	Count      int             `json:"count"`
+	Uncounted  bool            `json:"uncounted"`
+}
+
+func (b errorBody) fill(e *Error) {
+	if b.ResetsAt != "" {
+		if t, err := time.Parse(time.RFC3339, b.ResetsAt); err == nil {
+			e.ResetsAt = t
+		}
+	}
+	e.Window, e.Limit, e.Count, e.Uncounted = b.Window, b.Limit, b.Count, b.Uncounted
+	if b.RetryAfter > 0 {
+		e.RetryAfter = time.Duration(b.RetryAfter) * time.Second
+	}
+}
+
+// errorFromResponse reads a non-2xx answer. A body that is not Plexon's error
+// shape (the hosted tools route answers plain text and JSON-RPC errors for
+// protocol mistakes) is kept as the message.
+func errorFromResponse(resp *http.Response) *Error {
+	e := &Error{Status: resp.StatusCode}
+	if s := resp.Header.Get("Retry-After"); s != "" {
+		if n, err := strconv.Atoi(strings.TrimSpace(s)); err == nil && n > 0 {
+			e.RetryAfter = time.Duration(n) * time.Second
+		}
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	var b errorBody
+	if json.Unmarshal(raw, &b) != nil {
+		e.Message = strings.TrimSpace(string(raw))
+		return e
+	}
+	var key string
+	var rpc struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	}
+	switch {
+	case json.Unmarshal(b.Error, &key) == nil:
+		e.Key, e.Message = ErrorKey(key), b.Message
+	case json.Unmarshal(b.Error, &rpc) == nil && rpc.Code != 0:
+		e.RPCCode, e.Message = rpc.Code, rpc.Message
+	default:
+		e.Message = strings.TrimSpace(string(raw))
+	}
+	retry := e.RetryAfter
+	b.fill(e)
+	if e.RetryAfter == 0 {
+		e.RetryAfter = retry
+	}
+	return e
+}
+
+// errorFromEvent turns the error event of a stream into an [*Error].
+func errorFromEvent(data []byte) *Error {
+	e := &Error{InStream: true}
+	var b errorBody
+	if json.Unmarshal(data, &b) != nil {
+		e.Message = string(data)
+		return e
+	}
+	_ = json.Unmarshal(b.Error, &e.Message)
+	e.Key, e.Status = ErrorKey(b.Kind), b.Status
+	b.fill(e)
+	return e
+}

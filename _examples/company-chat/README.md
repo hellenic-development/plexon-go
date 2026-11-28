@@ -1,0 +1,35 @@
+# company-chat
+
+A company's own server in front of the Plexon API, with a chat page for the company's customers. The company here is a made-up bakery, Crumb & Kettle.
+
+```
+PLEXON_COMPANY_KEY=plx_c_... go run ./_examples/company-chat
+```
+
+Open http://localhost:8090. Set `ADDR` for another address and `PLEXON_BASE_URL` for another Plexon server.
+
+![The help desk page after three turns](screenshot.png)
+
+## Who talks to whom
+
+```
+browser  ──>  this Go server  ──>  Plexon
+ (page)       (key, history)       (models)
+```
+
+The browser only knows this server. It sends a message and reads the reply as it is written.
+
+This server holds the company key, decides who the visitor is, keeps each conversation, and calls Plexon with all of it. Plexon's model routes accept no calls from a browser, so this middle step is not optional: a company key in a page would be a key anyone can copy.
+
+## What to read
+
+- [`main.go`](main.go), `chat`: one turn. It adds the message to the history, opens a stream to Plexon, relays each piece of text, and keeps the reply only when the stream ended well.
+- `customerMessage`: Plexon's error text is for developers and mentions credits and keys. A customer gets one of four sentences chosen by the error's key, and the real error goes to the log.
+- [`static/app.js`](static/app.js): reads the stream with `fetch`, since `EventSource` cannot send a POST.
+
+## What a real one changes
+
+- **The login.** This example gives each browser a random id in a cookie and uses it as the handle. A real company uses its own customer id, so the same person is the same Plexon account on every device and shows up under one name in the usage history.
+- **The storage.** Conversations live in a map and are gone on restart. Use your database, and decide how long a conversation may grow: every turn sends all of it, and a very long one ends with `context_window_exceeded`.
+- **The developer panel.** The page shows the cost of the last turn and the credits left. That is for whoever reads this example. Take it out.
+- **Limits of your own.** Plexon sets no spending cap per account. If one customer must not use the whole pool, count their turns here.
