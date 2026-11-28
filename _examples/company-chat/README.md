@@ -32,6 +32,7 @@ This server holds the company key, decides who the visitor is, keeps each conver
 ## What to read
 
 - [`main.go`](main.go), `chat`: one turn. It adds the message to the history, opens a stream to Plexon, relays each piece of text, and keeps the reply only when the stream ended well.
+- The tool loop in `chat`: the assistant is offered the tools Plexon runs (`plexon_nutrition`, a food lookup). Ask "How many calories in a cinnamon bun?" and the model answers with a tool call in place of text. This server forwards the call with `RunToolCall`, adds the result to the history and calls the model again, up to three times in a turn. The tool call is free; each extra call to the model is charged.
 - `customerMessage`: Plexon's error text is for developers and mentions credits and keys. A customer gets one of four sentences chosen by the error's key, and the real error goes to the log.
 - [`static/app.js`](static/app.js): reads the stream with `fetch`, since `EventSource` cannot send a POST.
 
@@ -40,4 +41,5 @@ This server holds the company key, decides who the visitor is, keeps each conver
 - **The login.** This example gives each browser a random id in a cookie and uses it as the handle. A real company uses its own customer id, so the same person is the same Plexon account on every device and shows up under one name in the usage history.
 - **The storage.** Conversations live in a map and are gone on restart. Use your database, and decide how long a conversation may grow: every turn sends all of it, and a very long one ends with `context_window_exceeded`.
 - **The developer panel.** The page shows the cost of the last turn and the credits left. That is for whoever reads this example. Take it out.
+- **Tools of your own.** The same loop runs your tools: add a `plexon.Tool` to the request, and when the model calls it, run your code and add `plexon.ToolResult(call, text)` to the history in place of `RunToolCall`.
 - **Limits of your own.** Plexon sets no spending cap per account. If one customer must not use the whole pool, count their turns here.

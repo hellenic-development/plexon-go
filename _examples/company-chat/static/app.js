@@ -1,6 +1,6 @@
 // The page knows one server: the shop's own. It never sees a Plexon key, a
 // handle or the history format. It sends a message and reads the reply as
-// three kinds of event: delta, done, error.
+// four kinds of event: delta, tool, done, error.
 
 const log = document.getElementById('log');
 const empty = document.getElementById('empty');
@@ -89,7 +89,10 @@ async function send(text) {
       throw new Error(body.error || 'Something went wrong. Try again.');
     }
     await readEvents(res.body, (ev) => {
-      if (ev.type === 'delta') {
+      if (ev.type === 'tool') {
+        reply.classList.add('looking');
+      } else if (ev.type === 'delta') {
+        reply.classList.remove('looking');
         reply.textContent += ev.text;
         log.scrollTop = log.scrollHeight;
       } else if (ev.type === 'done') {
@@ -118,7 +121,7 @@ async function send(text) {
       if (!stopped) addNotice(err.message);
     }
   } finally {
-    reply.classList.remove('writing');
+    reply.classList.remove('writing', 'looking');
     setRunning(null);
     loadBalance();
   }

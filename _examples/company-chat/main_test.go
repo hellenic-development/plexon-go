@@ -71,6 +71,8 @@ func (v *visitor) history() []line {
 
 func setup(t *testing.T) (*fakeserver.Server, string) {
 	fs := fakeserver.New(t)
+	// Every turn first asks which tools Plexon runs (once per client).
+	fs.On("POST /api/v1/mcp", fakeserver.JSON(200, toolList))
 	shop := httptest.NewServer(newServer(plexon.New(testKey, plexon.WithBaseURL(fs.URL))))
 	t.Cleanup(shop.Close)
 	return fs, shop.URL
@@ -91,7 +93,7 @@ func TestTwoTurnsSendTheWholeHistoryUnderOneHandle(t *testing.T) {
 	}
 	v.say("And on Sunday?")
 
-	reqs := fs.Requests()
+	reqs := chatRequests(fs)
 	first, second := reqs[0], reqs[1]
 	handle := first.Header.Get("X-Plexon-Handle")
 	if !strings.HasPrefix(handle, "web-") || second.Header.Get("X-Plexon-Handle") != handle {
@@ -181,5 +183,118 @@ func TestBadMessagesAndTheKeyNeverReachThePage(t *testing.T) {
 		if res.StatusCode != 200 || strings.Contains(sb.String(), "plx_c_") {
 			t.Errorf("%s: status %d, or it carries a key", path, res.StatusCode)
 		}
+	}
+}
+
+const toolList = `{"jsonrpc":"2.0","id":1,"result":{"ttlMs":3600000,"cacheScope":"public","tools":[{"name":"plexon_nutrition","description":"Looks up foods.","inputSchema":{"type":"object"}}]}}`
+
+func chatRequests(fs *fakeserver.Server) []fakeserver.Request {
+	var out []fakeserver.Request
+	for _, r := range fs.Requests() {
+		if r.Path == "/api/v1/chat" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func TestANutritionQuestionRunsTheHostedToolBetweenTwoCalls(t *testing.T) {
+	fs, shop := setup(t)
+	fs.On("POST /api/v1/mcp",
+		fakeserver.JSON(200, `{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"cinnamon bun, 100 g: 370 kcal"}],"structuredContent":{}}}`))
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(
+			`data:{"type":"content","content":"Let me check."}`,
+			`data:{"type":"tool_call","tool_id":"call_1","name":"plexon_nutrition","args":"{\"items\":[{\"name\":\"cinnamon bun\","}`,
+			`data:{"type":"tool_call","tool_id":"call_1","name":"plexon_nutrition","args":"\"grams\":100}]}"}`,
+			`data:{"type":"usage","usage":{"total_tokens":3500}}`,
+			`data:{"type":"metered","metered":{"cost":0,"cost_microcredits":100000,"rate_card":"peak","purchased":0}}`, `data:[DONE]`),
+		fakeserver.Stream(
+			`data:{"type":"content","content":"About 370 kcal for a typical bun."}`,
+			`data:{"type":"usage","usage":{"total_tokens":3700}}`,
+			`data:{"type":"metered","metered":{"cost":0,"cost_microcredits":50000,"rate_card":"peak","purchased":0}}`, `data:[DONE]`))
+	v := newVisitor(t, shop)
+
+	evs := v.say("How many calories in a cinnamon bun?")
+	var kinds []string
+	var text strings.Builder
+	for _, ev := range evs {
+		kinds = append(kinds, ev.Type)
+		text.WriteString(ev.Text)
+	}
+	if got := strings.Join(kinds, " "); got != "delta tool delta delta done" {
+		t.Fatalf("events = %s", got)
+	}
+	if text.String() != "Let me check.\n\nAbout 370 kcal for a typical bun." {
+		t.Errorf("text = %q", text.String())
+	}
+	if done := evs[len(evs)-1]; done.Tokens != 7200 || done.Cost != 0.15 {
+		t.Errorf("the turn's cost must add up both calls: %+v", done)
+	}
+
+	var chats, calls []fakeserver.Request
+	for _, r := range fs.Requests() {
+		switch {
+		case r.Path == "/api/v1/chat":
+			chats = append(chats, r)
+		case r.Header.Get("Mcp-Method") == "tools/call":
+			calls = append(calls, r)
+		}
+	}
+	if len(chats) != 2 || len(calls) != 1 {
+		t.Fatalf("%d chat calls and %d tool calls", len(chats), len(calls))
+	}
+	if tools := chats[0].JSON(t)["mcp_tools"].([]any); len(tools) != 1 || tools[0].(map[string]any)["name"] != "plexon_nutrition" {
+		t.Errorf("the hosted tool was not offered: %v", tools)
+	}
+	args := calls[0].JSON(t)["params"].(map[string]any)["arguments"].(map[string]any)
+	if items := args["items"].([]any); items[0].(map[string]any)["name"] != "cinnamon bun" {
+		t.Errorf("tool arguments = %v", args)
+	}
+	msgs := chats[1].JSON(t)["messages"].([]any)
+	if len(msgs) != 3 {
+		t.Fatalf("the second call carried %d messages", len(msgs))
+	}
+	asst, tool := msgs[1].(map[string]any), msgs[2].(map[string]any)
+	if asst["role"] != "assistant" || len(asst["tool_calls"].([]any)) != 1 || tool["role"] != "tool" || tool["tool_call_id"] != "call_1" || tool["content"] != "cinnamon bun, 100 g: 370 kcal" {
+		t.Errorf("messages = %v", msgs)
+	}
+
+	// The page's transcript shows words only, never the tool traffic.
+	h := v.history()
+	if len(h) != 3 || h[1].Text != "Let me check." || h[2].Text != "About 370 kcal for a typical bun." {
+		t.Errorf("history = %+v", h)
+	}
+}
+
+func TestAToolThatFailsStillGetsAnAnswerAndTheLoopEnds(t *testing.T) {
+	fs, shop := setup(t)
+	fs.On("POST /api/v1/mcp", fakeserver.Error(429, "rate_limited", "Too many calls.", "Retry-After: 1"))
+	// A model that never stops asking for the tool.
+	fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"tool_call","tool_id":"call_1","name":"plexon_nutrition","args":"{}"}`, `data:[DONE]`))
+	v := newVisitor(t, shop)
+
+	evs := v.say("Calories?")
+	if last := evs[len(evs)-1]; last.Type != "error" {
+		t.Fatalf("events = %+v", evs)
+	}
+	var chats []fakeserver.Request
+	for _, r := range fs.Requests() {
+		if r.Path == "/api/v1/chat" {
+			chats = append(chats, r)
+		}
+	}
+	if len(chats) != maxToolRounds+1 {
+		t.Fatalf("%d chat calls, want %d", len(chats), maxToolRounds+1)
+	}
+	if _, offered := chats[maxToolRounds].JSON(t)["mcp_tools"]; offered {
+		t.Error("the last round still offered tools")
+	}
+	second := chats[1].JSON(t)["messages"].([]any)
+	if tool := second[2].(map[string]any); tool["role"] != "tool" || !strings.Contains(tool["content"].(string), "not available") {
+		t.Errorf("a failed tool call was left unanswered: %v", second)
+	}
+	if h := v.history(); len(h) != 0 {
+		t.Errorf("a turn that never answered stayed in the history: %+v", h)
 	}
 }

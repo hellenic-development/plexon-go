@@ -114,6 +114,14 @@ h1 {
   font-style: italic;
 }
 
+.msg.assistant.looking::after {
+  content: "Looking that up";
+  color: var(--soft);
+  font-style: italic;
+}
+
+.msg.assistant.looking:not(:empty)::after { content: " Looking that up"; }
+
 .msg.stopped::after {
   content: " (stopped)";
   color: var(--soft);

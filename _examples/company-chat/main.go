@@ -40,7 +40,8 @@ var staticFiles embed.FS
 const (
 	shopRole = `You are the help desk assistant of Crumb & Kettle, a small neighbourhood bakery.
 Call yourself the Crumb & Kettle assistant. Answer in short, friendly sentences of plain text, with no Markdown.
-Use only the shop facts you were given. When you do not know something about the shop, say so and suggest calling the shop.`
+Use only the shop facts you were given. When you do not know something about the shop, say so and suggest calling the shop.
+For a question about calories or nutrition, look the food up with the plexon_nutrition tool, and say that the figures are for a typical item, not the shop's own recipe.`
 
 	shopFacts = `Shop facts:
 - Crumb & Kettle, 12 Mill Lane. Phone 555 0142.
@@ -55,6 +56,9 @@ const (
 	cookieName    = "ck_session"
 	sessionIdle   = 2 * time.Hour
 	maxMessageLen = 2000
+	// maxToolRounds is how many times one turn may go back to the model
+	// with tool results. Each round is a charged call.
+	maxToolRounds = 3
 )
 
 // session is one customer's visit: the handle Plexon knows the customer by
@@ -145,7 +149,13 @@ func (s *server) history(w http.ResponseWriter, r *http.Request) {
 	sess := s.session(w, r)
 	lines := []line{}
 	for _, m := range sess.conv.Messages() {
-		lines = append(lines, line{Role: m.Role, Text: m.Content.String()})
+		// The history also holds tool calls and their results. They are
+		// for the model, not the page.
+		text := m.Content.String()
+		if m.Role == plexon.RoleTool || text == "" {
+			continue
+		}
+		lines = append(lines, line{Role: m.Role, Text: text})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"messages": lines})
 }
@@ -182,16 +192,17 @@ func (s *server) balance(w http.ResponseWriter, r *http.Request) {
 }
 
 // event is what this server sends its own page. It is this example's wire
-// format, not Plexon's: the page needs three things and learns nothing else.
+// format, not Plexon's: the page needs four things and learns nothing else.
 type event struct {
-	Type   string  `json:"type"` // delta, done, error
+	Type   string  `json:"type"` // delta, tool, done, error
 	Text   string  `json:"text,omitempty"`
 	Tokens int     `json:"tokens,omitempty"`
 	Cost   float64 `json:"cost_credits,omitempty"`
 }
 
 // chat takes the customer's message, asks Plexon for the reply with the whole
-// conversation, and passes the reply on as it is written.
+// conversation, and passes the reply on as it is written. When the model asks
+// for a tool Plexon runs, it runs the tool and asks again.
 func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	sess := s.session(w, r)
 	var in struct {
@@ -237,54 +248,130 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 
 	// The request's context ends when the customer closes the page or
 	// presses stop, and that ends the call to Plexon with it.
-	stream, err := s.client.Account(sess.handle).ChatStream(r.Context(), plexon.ChatRequest{
-		Messages:     sess.conv.Messages(),
-		Persona:      shopRole,
-		Instructions: shopFacts,
-		SmallPrompt:  true,
-		SessionID:    sess.handle,
-		SystemInfo:   &plexon.SystemInfo{DateTime: time.Now().Format(time.DateOnly)},
-	})
-	if err != nil {
+	ctx := r.Context()
+	acct := s.client.Account(sess.handle)
+	tools := s.hostedTools(ctx, acct)
+
+	var (
+		shown  strings.Builder // every piece of text the customer has seen
+		tokens int
+		micro  int64 // the turn's cost in microcredits, over all its calls
+	)
+	fail := func(err error) {
+		if errors.Is(err, context.Canceled) && shown.Len() > 0 {
+			// The customer stopped a reply part of the way. Keep their
+			// message and what they saw, and drop the tool traffic of
+			// the turn: a tool call with no result after it would make
+			// the history invalid.
+			sess.conv.Truncate(mark + 1)
+			sess.conv.Add(plexon.AssistantText(shown.String()))
+			return
+		}
 		sess.conv.Truncate(mark)
 		log.Printf("chat for %s: %v", sess.handle, err)
 		send(event{Type: "error", Text: customerMessage(err)})
-		return
 	}
-	defer stream.Close()
 
-	for stream.Next() {
-		if ev := stream.Event(); ev.Type == plexon.ChatContent {
-			send(event{Type: "delta", Text: ev.Text})
+	// One turn may take several calls. When the model asks for a tool, this
+	// server runs it and calls again with the result, until the model
+	// answers in words. The last round offers no tools, so it must.
+	for round := 0; ; round++ {
+		req := plexon.ChatRequest{
+			Messages:     sess.conv.Messages(),
+			Persona:      shopRole,
+			Instructions: shopFacts,
+			SmallPrompt:  true,
+			SessionID:    sess.handle,
+			SystemInfo:   &plexon.SystemInfo{DateTime: time.Now().Format(time.DateOnly)},
 		}
-	}
-	reply := stream.Response()
-	switch err := stream.Err(); {
-	case err == nil && reply.Response == "":
-		// Nothing to show and nothing worth keeping: an empty assistant
-		// message in the history would confuse every later turn.
-		sess.conv.Truncate(mark)
-		log.Printf("chat for %s: the reply was empty", sess.handle)
-		send(event{Type: "error", Text: "The assistant had no answer. Try asking in another way."})
-	case err == nil:
-		sess.conv.Add(reply.Message())
-		done := event{Type: "done"}
+		if round < maxToolRounds {
+			req.Tools = tools
+		}
+		stream, err := acct.ChatStream(ctx, req)
+		if err != nil {
+			fail(err)
+			return
+		}
+		wrote := false
+		for stream.Next() {
+			if ev := stream.Event(); ev.Type == plexon.ChatContent {
+				if !wrote && shown.Len() > 0 {
+					// A new round continues in the same bubble.
+					send(event{Type: "delta", Text: "\n\n"})
+					shown.WriteString("\n\n")
+				}
+				wrote = true
+				send(event{Type: "delta", Text: ev.Text})
+				shown.WriteString(ev.Text)
+			}
+		}
+		stream.Close()
+		reply := stream.Response()
+		if err := stream.Err(); err != nil {
+			fail(err)
+			return
+		}
 		if reply.Usage != nil {
-			done.Tokens = reply.Usage.TotalTokens
+			tokens += reply.Usage.TotalTokens
 		}
 		if reply.Metered != nil {
-			done.Cost = reply.Metered.Credits()
+			micro += reply.Metered.CostMicrocredits
 		}
-		send(done)
-	case errors.Is(err, context.Canceled) && reply.Response != "":
-		// The customer stopped a reply part of the way. Keep what they
-		// saw, so the next turn makes sense to the model too.
-		sess.conv.Add(plexon.AssistantText(reply.Response))
-	default:
-		sess.conv.Truncate(mark)
-		log.Printf("chat for %s: %v", sess.handle, err)
-		send(event{Type: "error", Text: customerMessage(err)})
+
+		if len(reply.ToolCalls) == 0 {
+			if reply.Response == "" {
+				// Nothing to show and nothing worth keeping: an empty
+				// assistant message would confuse every later turn.
+				fail(errors.New("the reply was empty"))
+				return
+			}
+			sess.conv.Add(reply.Message())
+			send(event{Type: "done", Tokens: tokens, Cost: float64(micro) / 1e6})
+			return
+		}
+
+		if round >= maxToolRounds {
+			// It was offered no tools this round and asked anyway.
+			fail(errors.New("the model kept asking for tools"))
+			return
+		}
+
+		// The model asked for tools. Its message goes into the history as
+		// it came, and every call in it gets a result, even a failed one:
+		// the model's side refuses a call left unanswered.
+		sess.conv.Add(reply.Message())
+		send(event{Type: "tool"})
+		for _, call := range reply.ToolCalls {
+			log.Printf("chat for %s: running %s", sess.handle, call.Function.Name)
+			result, err := acct.RunToolCall(ctx, call)
+			if err != nil {
+				if ctx.Err() != nil {
+					fail(ctx.Err())
+					return
+				}
+				log.Printf("tool %s for %s: %v", call.Function.Name, sess.handle, err)
+				result = plexon.ToolResult(call, "The tool is not available right now.")
+			}
+			sess.conv.Add(result)
+		}
 	}
+}
+
+// hostedTools answers the tools Plexon runs, in the shape a chat request
+// takes. Today that is plexon_nutrition, a food lookup. The library keeps the
+// list for an hour. A failure here is not worth losing the turn over: the
+// assistant then answers without tools.
+func (s *server) hostedTools(ctx context.Context, acct *plexon.Account) []plexon.Tool {
+	hosted, err := acct.HostedTools(ctx)
+	if err != nil {
+		log.Printf("hosted tools: %v", err)
+		return nil
+	}
+	tools := make([]plexon.Tool, 0, len(hosted))
+	for _, t := range hosted {
+		tools = append(tools, t.Tool())
+	}
+	return tools
 }
 
 // customerMessage picks the sentence a customer reads. Plexon's own message
