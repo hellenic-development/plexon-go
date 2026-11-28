@@ -355,6 +355,9 @@ func TestUserKeySendsNoAccountHeaders(t *testing.T) {
 	if _, err := c.Self().Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}}); err != nil {
 		t.Fatal(err)
 	}
+	if ua := fs.Last().Header.Get("User-Agent"); ua != "plexon-go/"+plexon.Version || plexon.Version == "" {
+		t.Errorf("User-Agent = %q, Version = %q", ua, plexon.Version)
+	}
 	if h := fs.Last().Header; h.Get("X-Plexon-Handle") != "" || h.Get("Authorization") != "Bearer "+userKey {
 		t.Errorf("headers = %v", h)
 	}

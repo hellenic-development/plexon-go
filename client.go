@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -23,8 +24,29 @@ const DefaultBaseURL = "https://server.plexon.ai"
 // so a longer silence means the connection is gone.
 const DefaultIdleTimeout = 45 * time.Second
 
-// Version is sent in the User-Agent header.
-const Version = "0.1.0"
+// Version is the version of this module as the build that uses it recorded
+// it, such as "v0.0.1", or "dev" when the build does not say (the module's
+// own tests, a replace directive). It is sent in the User-Agent header.
+var Version = moduleVersion()
+
+const modulePath = "github.com/hellenic-development/plexon-go"
+
+func moduleVersion() string {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		return versionFrom(info.Deps)
+	}
+	return "dev"
+}
+
+// versionFrom finds this module among a build's dependencies.
+func versionFrom(deps []*debug.Module) string {
+	for _, dep := range deps {
+		if dep.Path == modulePath && dep.Replace == nil && dep.Version != "" && dep.Version != "(devel)" {
+			return dep.Version
+		}
+	}
+	return "dev"
+}
 
 const (
 	companyKeyPrefix = "plx_c_"
