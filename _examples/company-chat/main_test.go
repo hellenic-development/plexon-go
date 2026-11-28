@@ -170,7 +170,7 @@ func TestBadMessagesAndTheKeyNeverReachThePage(t *testing.T) {
 	if n := len(fs.Requests()); n != 0 {
 		t.Errorf("%d calls went upstream", n)
 	}
-	for _, path := range []string{"/", "/app.js", "/style.css"} {
+	for _, path := range []string{"/", "/app.js", "/style.css", "/vendor/marked.umd.js", "/vendor/purify.min.js"} {
 		res, err := v.hc.Get(shop + path)
 		if err != nil {
 			t.Fatal(err)

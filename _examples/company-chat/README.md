@@ -36,6 +36,7 @@ This server holds the company key, decides who the visitor is, keeps each conver
 - The tool loop in `chat`: the assistant is offered the tools Plexon runs (`plexon_nutrition`, a food lookup). Ask "How many calories in a cinnamon bun?" and the model answers with a tool call in place of text. This server forwards the call with `RunToolCall`, adds the result to the history and calls the model again, up to three times in a turn. The tool call is free; each extra call to the model is charged.
 - `customerMessage`: Plexon's error text is for developers and mentions credits and keys. A customer gets one of four sentences chosen by the error's key, and the real error goes to the log.
 - [`static/app.js`](static/app.js): reads the stream with `fetch`, since `EventSource` cannot send a POST.
+- `renderMarkdown` in `app.js`: a reply is Markdown, and the page renders it (tables, lists, headings, code) with two libraries kept in [`static/vendor`](static/vendor): [marked](https://github.com/markedjs/marked) 18.3.0 parses and [DOMPurify](https://github.com/cure53/DOMPurify) 3.5.0 cleans the result. Do not drop the cleaning step. A model repeats what customers write and what tools return, so its reply is untrusted input. Pictures in a reply are shown as links, because a picture makes the browser fetch an address the model chose.
 
 ## What a real one changes
 

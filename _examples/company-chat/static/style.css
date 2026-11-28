@@ -109,6 +109,77 @@ h1 {
   border-bottom-left-radius: 4px;
 }
 
+/* A reply is rendered Markdown, so it lays out as a document. */
+.msg.assistant .text { white-space: normal; }
+.msg.assistant .text > :first-child { margin-top: 0; }
+.msg.assistant .text > :last-child { margin-bottom: 0; }
+
+.msg .text p, .msg .text ul, .msg .text ol, .msg .text blockquote,
+.msg .text pre, .msg .text .table-scroll, .msg .text hr { margin: 0 0 10px; }
+
+.msg .text h1, .msg .text h2, .msg .text h3, .msg .text h4, .msg .text h5, .msg .text h6 {
+  margin: 14px 0 6px;
+  font: 600 17px/1.3 Georgia, "Times New Roman", serif;
+}
+
+.msg .text h1 { font-size: 21px; }
+.msg .text h2 { font-size: 19px; }
+.msg .text h4, .msg .text h5, .msg .text h6 { font-size: 15px; }
+
+.msg .text ul, .msg .text ol { padding-left: 22px; }
+.msg .text li { margin: 2px 0; }
+.msg .text li > ul, .msg .text li > ol { margin: 2px 0; }
+.msg .text li:has(> input[type="checkbox"]) { list-style: none; margin-left: -20px; }
+.msg .text input[type="checkbox"] { margin: 0 6px 0 0; accent-color: var(--crust); }
+
+.msg .text a { color: var(--crust-dark); text-underline-offset: 2px; }
+.msg .text strong { font-weight: 650; }
+.msg .text hr { border: 0; border-top: 1px solid var(--line); }
+
+.msg .text blockquote {
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--line);
+  color: var(--soft);
+}
+
+.msg .text code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--mine);
+  font: 14px/1.4 Consolas, "SFMono-Regular", Menlo, monospace;
+}
+
+.msg .text pre {
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #f6f0e4;
+}
+
+.msg .text pre code { padding: 0; background: none; color: inherit; white-space: pre; }
+
+.table-scroll { overflow-x: auto; }
+
+.msg .text table {
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.msg .text th, .msg .text td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.msg .text [align="right"] { text-align: right; }
+.msg .text [align="center"] { text-align: center; }
+.msg .text th { border-bottom: 2px solid var(--ink); font-weight: 650; }
+.msg .text tr:last-child td { border-bottom: 0; }
+.msg .text td:first-child, .msg .text th:first-child { white-space: normal; min-width: 130px; }
+
 .msg.assistant.writing::after {
   content: "Writing";
   color: var(--soft);

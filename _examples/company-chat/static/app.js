@@ -71,6 +71,61 @@ function reseat() {
   toBottom();
 }
 
+// --- Markdown ---------------------------------------------------------------
+//
+// A reply is Markdown, and the page shows it as such: tables, lists, headings,
+// code. Two libraries do the work, both served by this server from /vendor:
+// marked turns Markdown into HTML, and DOMPurify removes anything from that
+// HTML that could act. The second step is not optional. A model repeats what
+// it reads, and it reads what customers write and what tools return, so a
+// reply is untrusted input like any other.
+
+marked.use({
+  gfm: true,
+  breaks: true, // a single line break in a reply is a line break on the page
+  walkTokens(token) {
+    // A picture in a reply would make the browser fetch an address the model
+    // chose, and an address can carry data out. Show it as a link instead.
+    if (token.type === 'image') {
+      const label = token.text || token.href;
+      token.type = 'link';
+      token.tokens = [{ type: 'text', raw: label, text: label, escaped: false }];
+    }
+  },
+});
+
+const CLEAN = {
+  FORBID_TAGS: ['img', 'picture', 'source', 'video', 'audio', 'iframe', 'object', 'embed', 'svg', 'math', 'style', 'form', 'button', 'textarea', 'select'],
+  FORBID_ATTR: ['style', 'class', 'id', 'name', 'srcset', 'background'],
+  // Links may be http, https, mailto or tel. The second half lets through
+  // values with no scheme at all, which is every attribute that is not a
+  // link (type="checkbox", align="right") and relative addresses.
+  ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+};
+
+// renderMarkdown shows text in el as Markdown. It is called again with the
+// whole reply so far each time a piece arrives: half a table reads as text
+// until its last row lands, then becomes a table.
+function renderMarkdown(el, text) {
+  el.innerHTML = DOMPurify.sanitize(marked.parse(text), CLEAN);
+  for (const a of el.querySelectorAll('a')) {
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer nofollow';
+  }
+  // A task list keeps its checkboxes, which only show state.
+  for (const box of el.querySelectorAll('input')) {
+    if (box.type === 'checkbox') box.disabled = true;
+    else box.remove();
+  }
+  // A wide table scrolls inside its message, not the whole page.
+  for (const table of el.querySelectorAll('table')) {
+    const wrap = document.createElement('div');
+    wrap.className = 'table-scroll';
+    table.replaceWith(wrap);
+    wrap.appendChild(table);
+  }
+}
+
 // --- Messages ---------------------------------------------------------------
 
 // addPicture shows a picture in a message, above its words.
@@ -94,9 +149,11 @@ function addMessage(role, text, pictures = []) {
   const el = document.createElement('div');
   el.className = 'msg ' + role;
   for (const src of pictures) addPicture(el, src);
-  const body = document.createElement('span');
+  const body = document.createElement('div');
   body.className = 'text';
-  body.textContent = text; // textContent, never innerHTML: a reply is text
+  // The customer's own words stay plain text. A reply is Markdown.
+  if (role === 'assistant') renderMarkdown(body, text);
+  else body.textContent = text;
   el.appendChild(body);
   log.appendChild(el);
   toBottom();
@@ -247,6 +304,7 @@ async function send(text, pictures = []) {
   const mine = addMessage('user', text, pictures);
   const reply = addMessage('assistant', '');
   const words = textOf(reply);
+  let raw = ''; // the reply as it was written, before it is rendered
   reply.classList.add('writing');
   const controller = new AbortController();
   setRunning(controller);
@@ -270,7 +328,8 @@ async function send(text, pictures = []) {
         reply.classList.add('looking');
       } else if (ev.type === 'delta') {
         reply.classList.remove('looking', 'writing');
-        words.textContent += ev.text;
+        raw += ev.text;
+        renderMarkdown(words, raw);
       } else if (ev.type === 'done') {
         finished = true;
         const tokens = (ev.tokens || 0).toLocaleString('en');
@@ -284,7 +343,7 @@ async function send(text, pictures = []) {
     const stopped = err.name === 'AbortError';
     // Any other failure may have left the server still writing: end the call.
     if (!stopped) controller.abort();
-    if (stopped && words.textContent !== '') {
+    if (stopped && raw !== '') {
       // The server keeps what the customer saw of a stopped reply.
       reply.classList.add('stopped');
     } else {
