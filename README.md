@@ -161,7 +161,7 @@ Company keys, saved cards and automatic top up are managed in the company panel 
 [`_examples/company-chat`](_examples/company-chat) is a small company server with a chat page for its customers: the browser talks to the Go server, the Go server holds the key and each customer's history and relays the reply as it is written.
 
 ```
-PLEXON_COMPANY_KEY=plx_c_... go run ./_examples/company-chat
+go run ./_examples/company-chat -key plx_c_...
 ```
 
 ## Options

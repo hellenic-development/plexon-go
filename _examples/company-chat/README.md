@@ -3,10 +3,18 @@
 A company's own server in front of the Plexon API, with a chat page for the company's customers. The company here is a made-up bakery, Crumb & Kettle.
 
 ```
-PLEXON_COMPANY_KEY=plx_c_... go run ./_examples/company-chat
+go run ./_examples/company-chat -key plx_c_...
 ```
 
-Open http://localhost:8090. Set `ADDR` for another address and `PLEXON_BASE_URL` for another Plexon server.
+Open http://localhost:8090.
+
+| Flag | Default | Environment variable |
+|---|---|---|
+| `-key` | none, required | `PLEXON_COMPANY_KEY` |
+| `-addr` | `localhost:8090` | `ADDR` |
+| `-server` | `https://server.plexon.ai` | `PLEXON_BASE_URL` |
+
+A flag wins over its variable. On a real server prefer the variable for the key: a command line shows in the process list and in shell history.
 
 ![The help desk page after three turns](screenshot.png)
 

@@ -5,9 +5,9 @@
 // conversation, and calls Plexon. Plexon never sees the browser, and the
 // browser never sees the key.
 //
-//	PLEXON_COMPANY_KEY=plx_c_... go run ./_examples/company-chat
+//	go run ./_examples/company-chat -key plx_c_...
 //
-// Then open http://localhost:8090.
+// Then open http://localhost:8090. Run it with -h for the other flags.
 package main
 
 import (
@@ -17,6 +17,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flag"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
@@ -306,19 +308,27 @@ func customerMessage(err error) string {
 }
 
 func main() {
-	key := os.Getenv("PLEXON_COMPANY_KEY")
-	if !strings.HasPrefix(key, "plx_c_") {
-		log.Fatal("set PLEXON_COMPANY_KEY to your company key (plx_c_...)")
+	// Each flag defaults to an environment variable, so a deployment can
+	// keep the key out of its command line.
+	key := flag.String("key", os.Getenv("PLEXON_COMPANY_KEY"), "your company key, plx_c_... (default $PLEXON_COMPANY_KEY)")
+	addr := flag.String("addr", envOr("ADDR", "localhost:8090"), "the address this server listens on")
+	base := flag.String("server", envOr("PLEXON_BASE_URL", plexon.DefaultBaseURL), "the Plexon server")
+	flag.Parse()
+
+	if !strings.HasPrefix(*key, "plx_c_") {
+		fmt.Fprintln(os.Stderr, "A company key is needed: -key plx_c_... or PLEXON_COMPANY_KEY.")
+		flag.Usage()
+		os.Exit(2)
 	}
-	opts := []plexon.Option{plexon.WithUserAgent("company-chat-example")}
-	if base := os.Getenv("PLEXON_BASE_URL"); base != "" {
-		opts = append(opts, plexon.WithBaseURL(base))
-	}
-	addr := os.Getenv("ADDR")
-	if addr == "" {
-		addr = "localhost:8090"
-	}
-	srv := &http.Server{Addr: addr, Handler: newServer(plexon.New(key, opts...)), ReadHeaderTimeout: 10 * time.Second}
-	log.Printf("Crumb & Kettle help desk on http://%s", addr)
+	client := plexon.New(*key, plexon.WithBaseURL(*base), plexon.WithUserAgent("company-chat-example"))
+	srv := &http.Server{Addr: *addr, Handler: newServer(client), ReadHeaderTimeout: 10 * time.Second}
+	log.Printf("Crumb & Kettle help desk on http://%s", *addr)
 	log.Fatal(srv.ListenAndServe())
+}
+
+func envOr(name, def string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return def
 }
