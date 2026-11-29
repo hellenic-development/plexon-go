@@ -30,6 +30,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -47,10 +48,13 @@ var staticFiles embed.FS
 // The assistant's role and the shop's facts. The role replaces Plexon's
 // built-in one; the facts are standing instructions that follow it.
 //
-// The role is built per turn by shopRole from these pieces, because it must
-// say exactly what that call can do. A model told about an ability its call
-// does not hold tends to write the call out as text in place of an answer,
-// and one line saying what it cannot do stops that.
+// The role is built per turn by shopRole from these pieces, because it says
+// what THIS call can do: the tools it holds, or the web inside the one call.
+// It carries no line that works around a missing tool: Plexon tells a call
+// that holds no tools that it has none, and does not serve a reply that is
+// the text of a tool call. The one call whose role names tools it does not
+// hold is the last round of the tool loop, which keeps the turn's role and
+// adds roleLastRound.
 const (
 	roleCommon = `You are the help desk assistant of Crumb & Kettle, a small neighbourhood bakery.
 Call yourself the Crumb & Kettle assistant. Answer in short, friendly sentences. Write Markdown where it helps the reader: a table for figures side by side, a list for steps or items.
@@ -60,41 +64,33 @@ Use only the shop facts you were given. When you do not know something about the
 	// sent as pictures, with or without the web.
 	rolePicture = `A link to a picture in the customer's message reaches you as that picture, so describe what you see and do not say you cannot open it.`
 
-	// roleTools is for a turn that holds Plexon's food lookup.
-	roleTools = `For a question about calories or nutrition, look the food up with the plexon_nutrition tool, and say that the figures are for a typical item, not the shop's own recipe.
-When the customer sends a picture of food, name each food you can see in it with your estimate of its weight in grams, look those up with the plexon_nutrition tool, and say that weights read from a photo are estimates.
-` + rolePicture + ` Any other link you cannot open: say so, and never guess what a link shows from its address.`
+	// roleFood is for a turn that holds Plexon's food lookup.
+	roleFood = `For a question about calories or nutrition, look the food up with the plexon_nutrition tool, and say that the figures are for a typical item, not the shop's own recipe.
+When the customer sends a picture of food, name each food you can see in it with your estimate of its weight in grams, look those up with the plexon_nutrition tool, and say that weights read from a photo are estimates.`
 
-	// roleToolsNoSearch is for a turn with tools on a server that offers the
-	// web: the customer can switch the search on, so the turn says it is off.
-	roleToolsNoSearch = `You cannot search the web on this turn: when a question needs a search, say so in words, and say that the customer can switch on Search the web.`
+	// roleTools is for a turn that holds the food lookup and not the web,
+	// the role this example has always sent.
+	roleTools = roleFood + "\n" + rolePicture + ` Any other link you cannot open: say so, and never guess what a link shows from its address.`
+
+	// roleWeb is for a turn that holds Plexon's web search and page reader.
+	roleWeb = `When a question needs more than the shop facts, search the web with the plexon_web_search tool. When the customer sends links, read them with the plexon_read_url tool, all of them in one call.`
 
 	// roleLastRound is for the last round of the tool loop, which offers no
-	// tools but keeps the role that names the food lookup.
-	roleLastRound = `No tools are left on this turn: answer in words from what you have.`
-
-	roleNoTools = `You have no tools on this turn: you cannot search the web, open a link or run a command. When a question needs one of those, say in words that you cannot do it here.`
-
-	// roleNoToolsSearch follows roleNoTools on a server that offers the web:
-	// the next message can switch the search on.
-	roleNoToolsSearch = `When a question needs a search, say that the customer can switch on Search the web.`
+	// tools but keeps the role that names them.
+	roleLastRound = `No more lookups on this turn: answer from what you already have.`
 
 	roleShopFirst = `Answer questions about the shop from the shop facts first.`
-	roleBoth      = `When a question needs more, you may search the web, and you may read the links in the customer's message.`
-	roleSearch    = `When a question needs more, you may search the web.`
-	// roleNoRead follows roleSearch on a plain search. A deep search opens
-	// pages, so it does not get this line.
-	roleNoRead = `You cannot open a link directly here: when a question needs a link opened, say so in words, and say that the customer can switch on Read links.`
-	roleRead   = `When a question needs more, you may read the links in the customer's message. You cannot search the web here: when a question needs a search, say so in words, and say that the customer can switch on Search the web.`
-	roleSay    = `Say where each answer came from: the shop facts, or the page you found it on.`
+	// roleBoth is for a turn sent with Search in one call.
+	roleBoth = `When a question needs more, you may search the web, and you may read the links in the customer's message.`
+	roleSay  = `Say where each answer came from: the shop facts, or the page you found it on.`
 
-	// roleEarlierWeb is for a turn without the search in a conversation that
-	// had a web turn. The history is plain text, so the model cannot tell an
-	// earlier reply came from a search, and asked about it without this line
-	// it withdrew that reply in 10 of 10 tries; with it, it stood by it in 9.
-	roleEarlierWeb = `Earlier replies in this conversation may have used a web search that is not available on this turn. They stand: do not withdraw or doubt them because you cannot search now.`
-
-	roleNoCalls = `Never write a tool call or a command as text: when something cannot be done here, say so in a sentence.`
+	// roleEarlierWeb ends the role of every turn that can reach the web in a
+	// conversation that had a one-call search. The history is plain text, so
+	// the model cannot see that an earlier reply came from a search. Asked
+	// "are you sure?" without this line, it searched again and confirmed in
+	// 5 of 5 conversations, and in 4 of them also said its first answer came
+	// from memory or went out unchecked.
+	roleEarlierWeb = `Earlier replies in this conversation may have come from a web search that this history does not show. They stand: do not say they came from memory or went unchecked. When the customer asks you to check one, search again.`
 
 	shopFacts = `Shop facts:
 - Crumb & Kettle, 12 Mill Lane. Phone 555 0142.
@@ -109,63 +105,51 @@ When the customer sends a picture of food, name each food you can see in it with
 type scope struct {
 	web   *plexon.WebTools // the call's web tools, nil when it uses none
 	tools bool             // the turn carries Plexon's tools
+	// hasWebTools is a turn whose tools include Plexon's web search and
+	// page reader.
+	hasWebTools bool
 	// lastRound is the last round of a turn with tools: this call offers
 	// none.
 	lastRound bool
-	// webOffered is a server started with -web, where the customer can
-	// switch the web on.
-	webOffered bool
-	// searchedBefore is a conversation that already had a web turn.
+	// searchedBefore is a conversation that kept a reply of a one-call turn
+	// the web served.
 	searchedBefore bool
 }
 
 // shopRole answers the role of one call.
 //
 // A turn with tools on a server without -web gets the role this example has
-// always sent, word for word, on every round but the last. A turn with
-// neither tools nor the web (Plexon's tool list could not be read) once got
-// that same role too, naming a tool its call did not hold; it now says it
-// has none, on purpose.
+// always sent, word for word, on every round but the last.
 func shopRole(c scope) string {
 	var lines []string
 	switch {
 	case c.web != nil:
-		lines = []string{roleCommon, roleShopFirst}
-		switch {
-		case c.web.Search && c.web.ReadURLs:
-			lines = append(lines, roleBoth)
-		case c.web.Search && c.web.Deep:
-			lines = append(lines, roleSearch)
-		case c.web.Search:
-			lines = append(lines, roleSearch+" "+roleNoRead)
-		default:
-			lines = append(lines, roleRead)
-		}
-		lines = append(lines, roleSay, rolePicture)
+		lines = []string{roleCommon, roleShopFirst, roleBoth, roleSay, rolePicture}
+	case c.hasWebTools:
+		lines = []string{roleCommon, roleShopFirst, roleFood, rolePicture, roleWeb, roleSay}
 	case c.tools:
 		lines = []string{roleCommon, roleTools}
-		if c.webOffered {
-			lines = append(lines, roleToolsNoSearch)
-		}
-		if c.lastRound {
-			lines = append(lines, roleLastRound)
-		}
 	default:
-		lines = []string{roleCommon, roleNoTools}
-		if c.webOffered {
-			lines = append(lines, roleNoToolsSearch)
-		}
-		lines = append(lines, rolePicture)
+		lines = []string{roleCommon, rolePicture}
 	}
-	if c.searchedBefore && (c.web == nil || !c.web.Search) {
+	if c.tools && c.lastRound {
+		lines = append(lines, roleLastRound)
+	}
+	if c.searchedBefore && (c.web != nil || c.hasWebTools) {
 		lines = append(lines, roleEarlierWeb)
-	}
-	// Today's tools turn never carried this line, and keeps without it.
-	if c.web != nil || !c.tools || c.webOffered {
-		lines = append(lines, roleNoCalls)
 	}
 	return strings.Join(lines, "\n")
 }
+
+// The two tools Plexon runs that reach the web. They are named here, once:
+// a server started without -web leaves them out of every call, and the tool
+// loop words their steps and lists the pages they found.
+const (
+	toolWebSearch = "plexon_web_search"
+	toolReadURL   = "plexon_read_url"
+)
+
+var webToolNames = map[string]bool{toolWebSearch: true, toolReadURL: true}
 
 const (
 	cookieName    = "ck_session"
@@ -177,7 +161,11 @@ const (
 	maxImageBytes = 5 << 20
 	maxBodyBytes  = maxImages*maxImageBytes*4/3 + 64<<10
 	// maxToolRounds is how many times one turn may go back to the model
-	// with tool results. Each round is a charged call.
+	// with tool results. Each round is a charged call to the model, and a
+	// search or a page read is charged too. A searched answer is typically a
+	// search, a read of one to three of its pages, then the answer. The
+	// last round holds: measured with one round, 4 of 4 turns answered from
+	// what the search had found.
 	maxToolRounds = 3
 )
 
@@ -196,9 +184,9 @@ type session struct {
 	mu    sync.Mutex
 	views map[int]view
 
-	// searched is set once a reply from a web turn is kept, so later turns
-	// without the search can be told that reply stands. Only a turn and a
-	// reset touch it, both under busy.
+	// searched is set once the reply of a one-call turn the web served is
+	// kept, so later turns that can reach the web are told that reply
+	// stands. Only a turn and a reset touch it, both under busy.
 	searched bool
 }
 
@@ -349,13 +337,25 @@ func (s *server) config(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"web": s.web})
 }
 
-// history answers the transcript, for a page that was reloaded.
+// history answers the transcript, for a page that was reloaded, as the live
+// page showed it.
+//
+// A turn with tools holds one assistant message per round, and the live page
+// shows them in one bubble: a new round continues after a blank line. So the
+// words of a turn's rounds are joined into one reply line the same way, and
+// the turn's view (the pages its tools found) goes with it. A one-call turn
+// and a stopped one hold a single reply, so their text, which the marks are
+// counted in, is the text that was shown.
 func (s *server) history(w http.ResponseWriter, r *http.Request) {
 	sess := s.session(w, r)
 	lines := []line{}
+	reply := -1 // the line of this turn's reply, -1 until its first round
 	for i, m := range sess.conv.Messages() {
-		// The history also holds tool calls and their results. They are
-		// for the model, not the page.
+		// The history also holds tool results. They are for the model, not
+		// the page.
+		if m.Role == plexon.RoleTool {
+			continue
+		}
 		l := line{Role: m.Role}
 		for _, p := range m.Content.Parts {
 			if p.ImageURL != nil {
@@ -367,16 +367,31 @@ func (s *server) history(w http.ResponseWriter, r *http.Request) {
 		} else {
 			l.Text = m.Content.Text
 		}
-		if m.Role == plexon.RoleTool || (l.Text == "" && len(l.Images) == 0) {
+		if m.Role != plexon.RoleAssistant {
+			reply = -1
+			if l.Text != "" || len(l.Images) > 0 {
+				lines = append(lines, l)
+			}
 			continue
 		}
-		if m.Role == plexon.RoleAssistant {
-			// The marks were placed in the text the page was shown.
-			l.Text = shownText(l.Text)
-			l.view = sess.viewAt(i)
+		if reply < 0 {
+			lines = append(lines, line{Role: m.Role})
+			reply = len(lines) - 1
 		}
-		lines = append(lines, l)
+		turn := &lines[reply]
+		// The marks were placed in the text the page was shown.
+		if text := shownText(l.Text); text != "" {
+			if turn.Text != "" {
+				turn.Text += "\n\n"
+			}
+			turn.Text += text
+		}
+		if v := sess.viewAt(i); !v.empty() {
+			turn.view = v
+		}
 	}
+	// A line with no words and no pictures shows nothing.
+	lines = slices.DeleteFunc(lines, func(l line) bool { return l.Text == "" && len(l.Images) == 0 })
 	writeJSON(w, http.StatusOK, map[string]any{"messages": lines})
 }
 
@@ -415,10 +430,11 @@ func (s *server) balance(w http.ResponseWriter, r *http.Request) {
 
 // event is what this server sends its own page. It is this example's wire
 // format, not Plexon's: the page needs these eight kinds and learns nothing
-// else. A step is a sentence this server words about one step on the web;
-// results are pages the web turn found that the page had not been sent yet,
-// with no number; a cite is a mark, by number, for the end of the text
-// written so far, and carries its source, numbered, on its first citation.
+// else. A tool is the food lookup running; a step is a sentence this server
+// words about one step on the web; results are pages the turn found that the
+// page had not been sent yet, with no number; a cite is a mark, by number,
+// for the end of the text written so far, and carries its source, numbered,
+// on its first citation.
 type event struct {
 	Type    string   `json:"type"` // picture, delta, tool, step, results, cite, done, error
 	Text    string   `json:"text,omitempty"`
@@ -441,12 +457,12 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		Message string `json:"message"`
 		// Images are pictures the customer attached, as data URIs.
 		Images []string `json:"images"`
-		// Web is the visitor's choice of web switches for this message.
-		// Without -web it is not read at all.
+		// Web is the visitor's choice of web switches for this message:
+		// Search in one call, and Deep search with it. Without -web it is
+		// not read at all.
 		Web struct {
-			Search   bool `json:"search"`
-			ReadURLs bool `json:"read_urls"`
-			Deep     bool `json:"deep"`
+			OneCall bool `json:"one_call"`
+			Deep    bool `json:"deep"`
 		} `json:"web"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes)).Decode(&in); err != nil {
@@ -475,12 +491,12 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	// refuses Deep without Search too, but only after the turn started:
 	// refusing here costs nothing and the customer reads why.
 	var web *plexon.WebTools
-	if s.web && (in.Web.Search || in.Web.ReadURLs || in.Web.Deep) {
-		if in.Web.Deep && !in.Web.Search {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Deep search needs Search the web. Turn both on, or neither."})
+	if s.web && (in.Web.OneCall || in.Web.Deep) {
+		if !in.Web.OneCall {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Deep search needs Search in one call. Turn both on, or neither."})
 			return
 		}
-		web = &plexon.WebTools{Search: in.Web.Search, ReadURLs: in.Web.ReadURLs, Deep: in.Web.Deep}
+		web = &plexon.WebTools{Search: true, ReadURLs: true, Deep: in.Web.Deep}
 	}
 	// One turn at a time per customer: two at once would both read the
 	// same history and one reply would be lost.
@@ -535,14 +551,16 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	acct := s.client.Account(sess.handle)
 
-	// A turn uses the web or Plexon's tools, never both: Plexon refuses web
-	// tools sent with tools of your own, before anything is spent. So a web
-	// turn sends no tools and the food lookup is not there for it, and its
-	// role says what it can do in place of naming the lookup.
+	// A turn holds Plexon's tools, or the web inside one call, never both:
+	// Plexon refuses web tools sent with tools, before anything is spent.
 	//
-	// The switches start off on the page and stay as the visitor set them.
-	// Every search adds its results to the turn's input tokens, so the web
-	// is the visitor's choice per message, not this server's default. And
+	// An ordinary message holds every tool Plexon runs, and the model picks
+	// by the question: the food lookup, and with -web the web search and the
+	// page reader beside it. Search in one call is the cheaper way for a
+	// message that needs no tool of the shop's own: one call that searches
+	// and reads links inside itself, so the food lookup is not there for it.
+	//
+	// That switch starts off on the page and stays as the visitor set it.
 	// Plexon caches a call with web tools apart from one without: a
 	// conversation that keeps one choice keeps its cached prompt, and one
 	// that switches back and forth pays for the whole prompt at each switch.
@@ -551,8 +569,16 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		tools = s.hostedTools(ctx, acct)
 	}
 	// The role follows what each call holds: the last round of the tool loop
-	// offers no tools, keeps the turn's role and is told no tools are left.
-	shape := scope{web: web, tools: len(tools) > 0, webOffered: s.web, searchedBefore: sess.searched}
+	// offers no tools, keeps the turn's role and is told to answer.
+	shape := scope{
+		web:            web,
+		tools:          len(tools) > 0,
+		hasWebTools:    slices.ContainsFunc(tools, func(t plexon.Tool) bool { return webToolNames[t.Name] }),
+		searchedBefore: sess.searched,
+	}
+	offered := func(name string) bool {
+		return slices.ContainsFunc(tools, func(t plexon.Tool) bool { return t.Name == name })
+	}
 
 	var (
 		shown  strings.Builder // every piece of text the customer has seen
@@ -654,8 +680,10 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 			}
 			// The model's history gets the reply as plain text. The marks
 			// and sources are kept beside it, for a page that reloads.
-			// A web turn has a single round, so the marks, placed in
-			// everything shown, fall in this one message.
+			// A one-call turn has a single round, so the marks, placed in
+			// everything shown, fall in this one message. A turn that used
+			// the web tools has no marks, only the pages they found: the
+			// model names its sources with their addresses in its words.
 			noWeb := web != nil && reply.Web != nil && !reply.Web.Served
 			sess.conv.Add(reply.Message())
 			sess.keepView(sess.conv.Len()-1, cites.view(noWeb))
@@ -673,18 +701,46 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		// The model asked for tools. Its message goes into the history as
 		// it came, and every call in it gets a result, even a failed one:
 		// the model's side refuses a call left unanswered.
+		//
+		// A tool refused because too much is running at once (429
+		// credits_in_use or rate_limited) is such a failure: the model is
+		// told the tool is not available and answers in words. With no
+		// credits left the tool is refused too, and so is the next call to
+		// the model, by the same check: the turn then fails, leaves no trace,
+		// and the customer reads the shop's sentence.
 		sess.conv.Add(reply.Message())
-		send(event{Type: "tool"})
 		for _, call := range reply.ToolCalls {
-			log.Printf("chat for %s: running %s", sess.handle, call.Function.Name)
+			name := call.Function.Name
+			// Only a tool this turn offered is run. Plexon runs the web
+			// tools for any call that names them, and charges for them.
+			if !offered(name) {
+				log.Printf("chat for %s: the model asked for %s, which this turn did not offer", sess.handle, name)
+				sess.conv.Add(plexon.ToolResult(call, "The tool is not available right now."))
+				continue
+			}
+			if webToolNames[name] {
+				send(event{Type: "step", Text: toolStep(call)})
+			} else {
+				send(event{Type: "tool"})
+			}
+			if args := strings.TrimSpace(call.Function.Arguments); args != "" && !json.Valid([]byte(args)) {
+				// Plexon would never see it. The model can correct it.
+				sess.conv.Add(plexon.ToolResult(call, "The arguments of that call were not valid JSON."))
+				continue
+			}
+			log.Printf("chat for %s: running %s", sess.handle, name)
 			result, err := acct.RunToolCall(ctx, call)
 			if err != nil {
 				if ctx.Err() != nil {
 					fail(ctx.Err())
 					return
 				}
-				log.Printf("tool %s for %s: %v", call.Function.Name, sess.handle, err)
+				log.Printf("tool %s for %s: %v", name, sess.handle, err)
 				result = plexon.ToolResult(call, "The tool is not available right now.")
+			} else if webToolNames[name] {
+				if fresh := cites.add(toolPages(result.Content.String())); len(fresh) > 0 {
+					send(event{Type: "results", Sources: fresh})
+				}
 			}
 			sess.conv.Add(result)
 		}
@@ -692,8 +748,9 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 }
 
 // hostedTools answers the tools Plexon runs, in the shape a chat request
-// takes. Today that is plexon_nutrition, a food lookup. The library keeps the
-// list for an hour. A failure here is not worth losing the turn over: the
+// takes: plexon_nutrition, a food lookup, and the two that reach the web,
+// which a server started without -web leaves out. The library keeps the list
+// for an hour. A failure here is not worth losing the turn over: the
 // assistant then answers without tools.
 func (s *server) hostedTools(ctx context.Context, acct *plexon.Account) []plexon.Tool {
 	hosted, err := acct.HostedTools(ctx)
@@ -703,9 +760,63 @@ func (s *server) hostedTools(ctx context.Context, acct *plexon.Account) []plexon
 	}
 	tools := make([]plexon.Tool, 0, len(hosted))
 	for _, t := range hosted {
+		if webToolNames[t.Name] && !s.web {
+			continue
+		}
 		tools = append(tools, t.Tool())
 	}
 	return tools
+}
+
+// toolStep words a call to one of the web tools for the page, as stepSentence
+// words a step of the one-call path. The model wrote the arguments; ones
+// that do not decode still get a sentence.
+func toolStep(call plexon.ToolCall) string {
+	var args struct {
+		Query string   `json:"query"`
+		URLs  []string `json:"urls"`
+	}
+	ok := call.DecodeArguments(&args) == nil
+	switch {
+	case call.Function.Name == toolWebSearch && ok && strings.TrimSpace(args.Query) != "":
+		return stepSentence(&plexon.WebStep{Action: plexon.WebActionSearch, Query: args.Query})
+	case call.Function.Name == toolWebSearch:
+		return "Searching the web"
+	case ok && len(args.URLs) == 1:
+		return stepSentence(&plexon.WebStep{Action: plexon.WebActionReadLink, URL: args.URLs[0]})
+	case ok && len(args.URLs) > 1:
+		return fmt.Sprintf("Reading %d pages", len(args.URLs))
+	default:
+		return "Reading a page"
+	}
+}
+
+// toolPages answers the pages a web tool's answer holds, for the list under
+// the reply: a search's results, and the pages a read returned. A page that
+// could not be read is left out. Text that does not decode, such as a
+// sentence that says what was wrong with the call, holds no pages.
+//
+// The addresses are as untrusted as the one-call path's: citer.add drops any
+// that is not a plain web address.
+func toolPages(text string) []plexon.Source {
+	var out struct {
+		Results []plexon.Source `json:"results"`
+		Pages   []struct {
+			URL   string `json:"url"`
+			Title string `json:"title"`
+			Error string `json:"error"`
+		} `json:"pages"`
+	}
+	if json.Unmarshal([]byte(text), &out) != nil {
+		return nil
+	}
+	pages := out.Results
+	for _, p := range out.Pages {
+		if p.Error == "" {
+			pages = append(pages, plexon.Source{Title: p.Title, URL: p.URL})
+		}
+	}
+	return pages
 }
 
 // citer keeps the pages one reply found, numbers the ones it cites and places
@@ -729,38 +840,59 @@ type citer struct {
 }
 
 // add keeps the pages not seen before and answers them.
+//
+// A page's title and site name come from the page itself, so the list under
+// a reply could show a link whose words hide where it goes. The site shown
+// therefore always names the address's host: the host alone when the page
+// gave no site name, and the site name followed by the host when they
+// differ. A title is clipped, so a page cannot fill the list with it.
 func (c *citer) add(src []plexon.Source) []source {
 	var fresh []source
 	for _, s := range src {
-		if _, ok := c.seen[s.URL]; ok || !webAddress(s.URL) {
+		u, ok := webURL(s.URL)
+		if _, seen := c.seen[s.URL]; seen || !ok {
 			continue
 		}
 		if c.seen == nil {
 			c.seen = map[string]int{}
 		}
 		c.seen[s.URL] = len(c.found)
-		r := source{Title: s.Title, URL: s.URL, Site: s.SiteName}
+		r := source{Title: clip(s.Title, 120), URL: s.URL, Site: siteLabel(s.SiteName, u)}
 		c.found = append(c.found, r)
 		fresh = append(fresh, r)
 	}
 	return fresh
 }
 
+// siteLabel answers what the list shows beside a link: the address's host,
+// after the name the page gives itself when that is something else. A page
+// chooses its own name and title, so the host is always there: the reader
+// sees where the link goes whatever the page calls itself.
+func siteLabel(name string, u *url.URL) string {
+	host := u.Hostname()
+	if name == "" || name == host {
+		return host
+	}
+	return clip(name, 60) + ", " + host
+}
+
 // cite answers the number of the citation's mark, placed at the offset at, 0
 // for none, and the source with its number when this is its first citation.
-// A page among the results keeps the title and site the search gave it.
+// A page among the results keeps the title and site the search gave it. One
+// that was never found is shown by its host, its title cut like any other.
 func (c *citer) cite(cit plexon.Citation, at int) (n int, first *source) {
-	if !webAddress(cit.URL) {
+	u, ok := webURL(cit.URL)
+	if !ok {
 		return 0, nil
 	}
-	n, ok := c.numbers[cit.URL]
+	n, ok = c.numbers[cit.URL]
 	if !ok {
 		if c.numbers == nil {
 			c.numbers = map[string]int{}
 		}
 		n = len(c.cited) + 1
 		c.numbers[cit.URL] = n
-		s := source{N: n, Title: cit.Title, URL: cit.URL}
+		s := source{N: n, Title: clip(cit.Title, 120), URL: cit.URL, Site: siteLabel("", u)}
 		if i, ok := c.seen[cit.URL]; ok {
 			s.Site = c.found[i].Site
 			if c.found[i].Title != "" {
@@ -862,14 +994,14 @@ var markChars = strings.NewReplacer("\uE000", "", "\uE001", "")
 // history gives back are all this text, so a mark lands where it was put.
 func shownText(s string) string { return markChars.Replace(s) }
 
-// textOnly answers the history as words alone, for a web turn: no tool
+// textOnly answers the history as words alone, for a one-call turn: no tool
 // results, an answer that called tools keeps its words only, and every kept
 // answer goes without its reasoning. The session still keeps the whole
 // history, since a later turn with tools needs it.
 //
-// Measured: a web turn whose history held tool calls and their results
-// searched in only 4 of 7 tries and twice answered with the text of a tool
-// call; the same history as words alone searched in 5 of 5.
+// Measured: a one-call turn whose history held tool calls and their results
+// searched in 7 of 20 tries; the same history as words alone searched in 10
+// of 10.
 func textOnly(msgs []plexon.Message) []plexon.Message {
 	out := make([]plexon.Message, 0, len(msgs))
 	for _, m := range msgs {
@@ -1040,7 +1172,7 @@ func main() {
 	key := flag.String("key", os.Getenv("PLEXON_COMPANY_KEY"), "your company key, plx_c_... (default $PLEXON_COMPANY_KEY)")
 	addr := flag.String("addr", envOr("ADDR", "localhost:8090"), "the address this server listens on")
 	base := flag.String("server", envOr("PLEXON_BASE_URL", plexon.DefaultBaseURL), "the Plexon server")
-	web := flag.Bool("web", false, "let the help desk search the web and read links")
+	web := flag.Bool("web", false, "let the help desk search the web and read links (each search or page read costs credits)")
 	flag.Parse()
 
 	if !strings.HasPrefix(*key, "plx_c_") {

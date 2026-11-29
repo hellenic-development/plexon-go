@@ -1,8 +1,9 @@
 // The page knows one server: the shop's own. It never sees a Plexon key, a
 // handle or the history format. It sends a message, with pictures when the
 // customer attached some and the web switches when the server offers them,
-// and reads the reply as eight kinds of event: picture, delta, tool, step,
-// results, cite, done, error.
+// and reads the reply as eight kinds of event: picture, delta, tool (the
+// food lookup is running), step (a sentence about a step on the web), results
+// (pages found, listed under the reply), cite, done, error.
 
 const log = document.getElementById('log');
 const empty = document.getElementById('empty');
@@ -17,8 +18,7 @@ const tray = document.getElementById('tray');
 const devTurn = document.getElementById('dev-turn');
 const devBalance = document.getElementById('dev-balance');
 const webBox = document.getElementById('web');
-const webSearch = document.getElementById('web-search');
-const webRead = document.getElementById('web-read');
+const webOneCall = document.getElementById('web-onecall');
 const webDeep = document.getElementById('web-deep');
 
 const MAX_PICTURES = 3;
@@ -562,7 +562,7 @@ async function send(text, pictures = []) {
   let finished = false;
   const ask = { message: text, images: pictures };
   if (webOffered) {
-    ask.web = { search: webSearch.checked, read_urls: webRead.checked, deep: webSearch.checked && webDeep.checked };
+    ask.web = { one_call: webOneCall.checked, deep: webOneCall.checked && webDeep.checked };
   }
   try {
     const res = await fetch('/api/chat', {
@@ -580,11 +580,16 @@ async function send(text, pictures = []) {
         // A picture link in the message, which the server downloaded.
         addPicture(mine, ev.text);
       } else if (ev.type === 'tool') {
+        // The food lookup is running. Only the latest status shows, so a
+        // step on the web before it goes.
+        reply.classList.remove('writing');
+        hideStep(reply);
         reply.classList.add('looking');
       } else if (ev.type === 'step') {
         // One step on the web, worded by the server. The latest one shows
-        // until text arrives, and again between the pieces of a deep search.
-        reply.classList.remove('writing');
+        // until text arrives, and again between the pieces of a deep search
+        // or between the calls of a searched turn.
+        reply.classList.remove('writing', 'looking');
         showStep(reply, ev.text);
       } else if (ev.type === 'results') {
         results.push(...(ev.sources || []));
@@ -650,10 +655,11 @@ async function loadHistory() {
   for (const m of messages) addMessage(m.role, m.text, m.images || [], m);
 }
 
-// loadConfig shows the web switches when the server offers them. They start
-// off, and stay as the visitor sets them for the next messages: every search
-// adds its results to the turn's cost, so using the web is the visitor's
-// choice, not the page's.
+// loadConfig shows the web switches when the server offers them. On such a
+// server every message may already search the web, through the tools the
+// model picks. The switches choose the other way: Search in one call, which
+// costs less and has no food lookup, and Deep search with it. They start off
+// and stay as the visitor sets them for the next messages.
 async function loadConfig() {
   try {
     const res = await fetch('/api/config');
@@ -666,10 +672,11 @@ async function loadConfig() {
   }
 }
 
-// Deep search is a kind of search: it can only be on while Search is.
-webSearch.addEventListener('change', () => {
-  webDeep.disabled = !webSearch.checked;
-  if (!webSearch.checked) webDeep.checked = false;
+// Deep search is a kind of search in one call: it can only be on while that
+// is.
+webOneCall.addEventListener('change', () => {
+  webDeep.disabled = !webOneCall.checked;
+  if (!webOneCall.checked) webDeep.checked = false;
 });
 
 async function loadBalance() {

@@ -1,0 +1,61 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "_meta": {
+   "io.modelcontextprotocol/serverInfo": {
+    "name": "plexon",
+    "version": "1.0.0"
+   }
+  },
+  "content": [
+   {
+    "text": "{\"query\":\"go release history\",\"results\":[{\"title\":\"Release History\",\"url\":\"https://tip.golang.org/doc/devel/release\",\"site_name\":\"The Go Programming Language\",\"snippet\":\"go1.21.0 (released 2023-08-08) Go 1.21.0 is a major release of Go. ... go1.20 (released 2023-02-01) Go 1.20 is a major release of Go.\",\"text\":\"## go1.21.0 (released 2023-08-08)\\n\\nGo 1.21.0 is a major\\n...\\nGo\\n...\\n## go1.20 (released 2023-02-01)\\n\\nGo 1.20 is a major release of Go.\"},{\"title\":\"Release History - Release History\",\"url\":\"https://oldstack-dot-golang-org.appspot.com/go.dev/doc/devel/release#1\",\"site_name\":\"oldstack-dot-golang-org.appspot.com\",\"published\":\"2026-08-19\",\"snippet\":\"Go 1.27.0 is a major release of Go. ... go1.26.0 (released 2026-02-10)¶ Go 1.26.0 is a major release of Go. ... go1.25.0 (released 2025-08-12)¶\",\"text\":\"## go1.27.0 (released 2026-08-19)¶\\n\\nGo 1.27.0 is a major release of Go.\"},{\"title\":\"unique\",\"url\":\"https://pkg.go.dev/unique@go1.26.3?tab=versions\",\"site_name\":\"Go Packages\",\"snippet\":\"Versions in this module Expand all Collapse all go1 go1.27.4 Nov 10, 2026 go1.27.3 Oct 20, 2026 go1.27.2 Oct 8 ... 2025 go1.25.14 Aug 19...\",\"text\":\"Versions in this module Expand all Collapse all go1 go1.27.4 Nov 10, 2026 go1.27.3 Oct 20,\\n...\\n2026 go1.27rc3 Aug\\n...\\n2\\n...\\n, 2025 go1.25.14 Aug 19,\"},{\"title\":\"Homebrew Formulae\",\"url\":\"https://formulae.brew.sh/formula/go\",\"site_name\":\"Homebrew Formulae\",\"published\":\"2026-10-23\",\"snippet\":\"go@1.27... ... Current versions... ... stable: head; ✅: ⚡️; 1.27.4: HEAD ... Other versions: go@1.26 | 1.26.11 | Open source programming language to build simple/reliable/efficient software\",\"text\":\"## go\\n...\\nAlso known as: go@1.27, golang, google-go\\n...\\nCurrent versions:\\n\\nstable | ✅ | 1.27.4\"},{\"title\":\"internal/history/release.go - website\",\"url\":\"https://go.itab.gvisor.googlesource.com/website/+/ad084207b3eb0a8b7705c4d58c67be0c48251bfa/internal/history/release.go\",\"site_name\":\"Go Telemetry\",\"snippet\":\"Date: Date{2026 ... \\u0026FixSummary{ Packages: []string{\\\"crypto/x509\\\" ... \\\"the \\u003ccode\\u003ego\\u003c/code\\u003e command\\\" ... []template.HTML{\\\"the \\u003ccode\\u003ego\\u003c/code\\u003e command\\\" ... \\u0026FixSummary{Quantifier: \\\"a\\\", Packages: []string{\\\"net/http\\\"}} ... \\u0026FixSummary{Packages ... \\\"one\\\", Packages: []string{\\\"cmd/go\\\"}} ... \\\"four\\\", Packages: []string{\\\"cmd/go\\\" ... // \\\"the go command\\\" omitted because its fix is test-only.\",\"text\":\"Date:\\n...\\nSecurity: \\u0026FixSummary{ \\nPackages:\\n...\\n\\u0026FixSummary{Quantifier: \\\"a\\\",\\n...\\n:\\n...\\nFixSummary{Packages:\\n...\\n\\\"one\\\", Packages:\\n...\\nfour\\\", Packages:\\n...\\nVersion{1, 19, 13},\\n...\\n\\\",\\n...\\n// \\\"the go command\\\" omitted because its fix is test-only.\\n...\\n/\\n...\\ndocumentation-\"}]}",
+    "type": "text"
+   }
+  ],
+  "resultType": "complete",
+  "structuredContent": {
+   "query": "go release history",
+   "results": [
+    {
+     "site_name": "The Go Programming Language",
+     "snippet": "go1.21.0 (released 2023-08-08) Go 1.21.0 is a major release of Go. ... go1.20 (released 2023-02-01) Go 1.20 is a major release of Go.",
+     "text": "## go1.21.0 (released 2023-08-08)\n\nGo 1.21.0 is a major\n...\nGo\n...\n## go1.20 (released 2023-02-01)\n\nGo 1.20 is a major release of Go.",
+     "title": "Release History",
+     "url": "https://tip.golang.org/doc/devel/release"
+    },
+    {
+     "published": "2026-08-19",
+     "site_name": "oldstack-dot-golang-org.appspot.com",
+     "snippet": "Go 1.27.0 is a major release of Go. ... go1.26.0 (released 2026-02-10)¶ Go 1.26.0 is a major release of Go. ... go1.25.0 (released 2025-08-12)¶",
+     "text": "## go1.27.0 (released 2026-08-19)¶\n\nGo 1.27.0 is a major release of Go.",
+     "title": "Release History - Release History",
+     "url": "https://oldstack-dot-golang-org.appspot.com/go.dev/doc/devel/release#1"
+    },
+    {
+     "site_name": "Go Packages",
+     "snippet": "Versions in this module Expand all Collapse all go1 go1.27.4 Nov 10, 2026 go1.27.3 Oct 20, 2026 go1.27.2 Oct 8 ... 2025 go1.25.14 Aug 19...",
+     "text": "Versions in this module Expand all Collapse all go1 go1.27.4 Nov 10, 2026 go1.27.3 Oct 20,\n...\n2026 go1.27rc3 Aug\n...\n2\n...\n, 2025 go1.25.14 Aug 19,",
+     "title": "unique",
+     "url": "https://pkg.go.dev/unique@go1.26.3?tab=versions"
+    },
+    {
+     "published": "2026-10-23",
+     "site_name": "Homebrew Formulae",
+     "snippet": "go@1.27... ... Current versions... ... stable: head; ✅: ⚡️; 1.27.4: HEAD ... Other versions: go@1.26 | 1.26.11 | Open source programming language to build simple/reliable/efficient software",
+     "text": "## go\n...\nAlso known as: go@1.27, golang, google-go\n...\nCurrent versions:\n\nstable | ✅ | 1.27.4",
+     "title": "Homebrew Formulae",
+     "url": "https://formulae.brew.sh/formula/go"
+    },
+    {
+     "site_name": "Go Telemetry",
+     "snippet": "Date: Date{2026 ... \u0026FixSummary{ Packages: []string{\"crypto/x509\" ... \"the \u003ccode\u003ego\u003c/code\u003e command\" ... []template.HTML{\"the \u003ccode\u003ego\u003c/code\u003e command\" ... \u0026FixSummary{Quantifier: \"a\", Packages: []string{\"net/http\"}} ... \u0026FixSummary{Packages ... \"one\", Packages: []string{\"cmd/go\"}} ... \"four\", Packages: []string{\"cmd/go\" ... // \"the go command\" omitted because its fix is test-only.",
+     "text": "Date:\n...\nSecurity: \u0026FixSummary{ \nPackages:\n...\n\u0026FixSummary{Quantifier: \"a\",\n...\n:\n...\nFixSummary{Packages:\n...\n\"one\", Packages:\n...\nfour\", Packages:\n...\nVersion{1, 19, 13},\n...\n\",\n...\n// \"the go command\" omitted because its fix is test-only.\n...\n/\n...\ndocumentation-",
+     "title": "internal/history/release.go - website",
+     "url": "https://go.itab.gvisor.googlesource.com/website/+/ad084207b3eb0a8b7705c4d58c67be0c48251bfa/internal/history/release.go"
+    }
+   ]
+  }
+ }
+}

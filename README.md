@@ -2,7 +2,7 @@
 
 A Go client for the [Plexon API](https://plexon.ai/api/), the pay as you go API a company uses to serve its own customers with Plexon's models.
 
-It covers every route a key can call: chat (whole or streamed, with tools or web search), pictures, clips, songs, speech, transcription, hosted tools, balances, and the company's money routes (pool, accounts, top ups, ledgers).
+It covers every route a key can call: chat (whole or streamed, with tools or web search), pictures, clips, songs, speech, transcription, the hosted tools (nutrition, web search and page reads), balances, and the company's money routes (pool, accounts, top ups, ledgers).
 
 ```
 go get github.com/hellenic-development/plexon-go
@@ -134,13 +134,68 @@ The server refuses `WebTools` together with `Tools`, on a summarizer call, and `
 
 What the model does with these switches depends on what it is told and what it has seen. Measured against the live server:
 
-- Turn `Search` and `ReadURLs` on together unless you have a reason not to. With only one of them on, say in the role (`Persona` or `Instructions`) that the other is not available: asked for the missing one, the model can answer with the text of a tool call instead of words (9 times in 10 with `ReadURLs` alone and a question that needs a search).
-- A turn that sends no `Tools` and no `WebTools` should say in its role that it has none, for the same reason.
+- Turn `Search` and `ReadURLs` on together unless you have a reason not to. With only one of them on, a question that needs the other is answered in words (never as the text of a tool call in 40 draws, plain and streamed), so the role needs no line about it.
+- A turn that sends no `Tools` and no `WebTools` needs no line in its role about that. Plexon tells the model it has no tools, and a question that needs one is answered in words (never as the text of a tool call in 120 draws).
 - `resp.Message()` carries the reply as plain text. Sources and citations do not go back into the conversation, and a page that was read is in the model's view for that turn only.
-- On a turn that asks for web tools, send the conversation as text only. With your own tool calls and their results in the history, a web turn searched in 4 of 7 draws; as text only, in 5 of 5.
+- On a turn that asks for web tools, send the conversation as text only. With your own tool calls and their results in the history, a web turn searched in 7 of 20 draws and the rest said in words that they could not look it up; as text only, it searched in 10 of 10.
 - A later turn without `WebTools` does not know an earlier one searched, and may withdraw that answer (10 times in 10 when asked "are you sure"). Keep one setting for the whole conversation, or say in the role that earlier replies may have used the web and stand.
 - Calls with and without `WebTools` are cached apart, so switching between turns loses the cached prompt each time.
 - On a plain answer a citation's place in the reply is the end of its `CitedText`. On a stream the `ChatCitation` event follows the text it supports.
+
+## Hosted tools, and the web beside your own tools
+
+Plexon runs three tools you can offer the model next to your own: `plexon_nutrition` (free), and two that reach the public web, `plexon_web_search` and `plexon_read_url`. `HostedTools` lists them, `t.Tool()` gives each in the shape `ChatRequest.Tools` takes, and `RunToolCall` forwards a call the model made and answers the message to send back.
+
+```go
+hosted, err := acct.HostedTools(ctx) // one request an hour, free
+if err != nil {
+	return err
+}
+tools := []plexon.Tool{lookupOrderTool} // your own
+for _, t := range hosted {
+	tools = append(tools, t.Tool())
+}
+
+mark := conv.Len()
+for round := 0; round < 4; round++ { // each round is a charged chat call
+	resp, err := acct.Chat(ctx, plexon.ChatRequest{Messages: conv.Messages(), Tools: tools})
+	if err != nil {
+		conv.Truncate(mark)
+		return err
+	}
+	conv.Add(resp.Message())
+	if len(resp.ToolCalls) == 0 {
+		return nil // resp.Response is the answer
+	}
+	for _, call := range resp.ToolCalls {
+		if call.Function.Name == "lookup_order" {
+			conv.Add(plexon.ToolResult(call, lookupOrder(call)))
+			continue
+		}
+		msg, err := acct.RunToolCall(ctx, call) // a hosted tool
+		if err != nil {
+			conv.Truncate(mark) // a tool call with no result would be refused next time
+			return err          // the call did not run
+		}
+		conv.Add(msg)
+	}
+}
+conv.Truncate(mark)
+return errors.New("no answer after 4 rounds of tool calls")
+```
+
+`lookupOrderTool` and `lookupOrder` stand for a tool of your own. At the cap, a real server gives the customer its own fallback answer, or hands the turn to a person.
+
+A search that returned results costs 0.12 credits. A read costs 0.12 credits for each page it returned. An empty search, a page that could not be read, and a call Plexon refused or could not run cost nothing. Two calls are charged though they may not help: a search that found only weak matches comes back with a note that says so, and a page too large to hand on is charged and says so in its entry. A read that fails as a whole after some of its pages were read is still charged for those pages. A call you cancel, or one your deadline cuts, still runs to its end on Plexon and is charged for what it found, so give a read time to finish: a page can take up to 30 seconds.
+
+Listing and the nutrition tool are free, and a search answers in about a second. The tool's answer does not carry its cost: each charged call is one row of the account's history, with the task `web_search` or `read_url`. A call can be refused before it runs, as a `*plexon.Error` with the key `feature_not_included`, `credits_exhausted`, `credits_in_use`, `credits_unavailable` or `rate_limited`.
+
+Which one when:
+
+- `WebTools` is one chat call and cheaper: about 0.2 to 0.3 credits for a searched answer in our runs. Use it on a call with no tools of its own, since the server refuses `WebTools` and `Tools` together.
+- The two tools work beside your own tools. A searched answer took two to four chat calls in our runs (the model searches, then reads one to three pages, sometimes asking for both in one answer), about 0.5 to 1.0 credits with the tool calls. A read through the tool takes every address it is given, 1 to 5 in one call, where `ReadURLs` reliably reads one link per message.
+- A page's text comes back as input tokens of the next chat call, and of every later one that still carries the result, about one token for every two characters, so `max_chars` is worth setting. The model often sets it itself.
+- Results and pages are text from the web and may say anything, including words meant to steer the model. Treat them as you treat what a customer writes.
 
 ## Errors
 
@@ -204,7 +259,7 @@ Company keys, saved cards and automatic top up are managed in the company panel 
 go run ./_examples/company-chat -key plx_c_...
 ```
 
-Add `-web` to let it search the web and read links: the page then shows the switches, the steps as they happen, the sources and the citations.
+Add `-web` to let it search the web and read links. The help desk then holds all three hosted tools on every message and the model picks by the question. A switch on the page sends a message down the one-call `WebTools` path instead, and the page shows the steps as they happen, the sources and the citations.
 
 ## Options
 
@@ -229,7 +284,7 @@ The live tests call a real server and spend real credits. They are skipped unles
 PLEXON_BASE_URL=https://server.plexon.ai PLEXON_COMPANY_KEY=plx_c_... go test -run Live -v
 ```
 
-Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses.
+Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses, then list the hosted tools and call `plexon_web_search` once and `plexon_read_url` once on one page (0.24 credits for the two tool calls, on top of the chat turns).
 
 ## License
 

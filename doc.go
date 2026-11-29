@@ -19,9 +19,14 @@
 // [Client.Company], [Client.TopUpPool], [Client.CreateAccount],
 // [Client.TopUpAccount] and the histories.
 //
-// A chat turn can also search the web or read the links it is sent: set
-// [ChatRequest.WebTools], and read [ChatResponse.Sources],
-// [ChatResponse.Citations] and [ChatResponse.Web] on the answer.
+// A chat turn can reach the web two ways. Set [ChatRequest.WebTools] and the
+// model searches or reads links within one chat call; read
+// [ChatResponse.Sources], [ChatResponse.Citations] and [ChatResponse.Web] on
+// the answer. Or offer the hosted tools plexon_web_search and plexon_read_url
+// from [Account.HostedTools] in [ChatRequest.Tools], beside tools of your
+// own, and forward each call the model makes with [Account.RunToolCall]. That
+// takes more chat calls, and each search that returns results and each page
+// a read returns is charged.
 //
 // Three rules of the API shape the library. The server keeps no conversation,
 // so every chat call sends all of it ([Conversation] holds one). A paid model

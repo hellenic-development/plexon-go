@@ -3,9 +3,11 @@ package plexon_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +19,8 @@ import (
 // unless PLEXON_BASE_URL and PLEXON_COMPANY_KEY are set.
 //
 //	PLEXON_LIVE_MEDIA=1  also makes one picture, one clip and one song
-//	PLEXON_LIVE_WEB=1    also runs four web tool turns (a search, a read, one without, one refused)
+//	PLEXON_LIVE_WEB=1    also runs four web tool turns (a search, a read, one without, one refused),
+//	                     and one call of each hosted web tool (0.24 credits for the two)
 //	PLEXON_LIVE_MONEY=1  also moves one dollar to the pool and one to an account
 //	PLEXON_LIVE_GROUP    a user group's id or slug, to send as X-Plexon-Group
 
@@ -518,5 +521,79 @@ func TestLive10WebTools(t *testing.T) {
 			t.Fatalf("err = %#v, want a 400 %s", err, plexon.KeyValidationError)
 		}
 		t.Logf("refused: %s (%s)", pe.Message, pe.Key)
+	})
+}
+
+func TestLive11HostedWebTools(t *testing.T) {
+	if os.Getenv("PLEXON_LIVE_WEB") == "" {
+		t.Skip("set PLEXON_LIVE_WEB=1 to call the hosted web tools")
+	}
+	_, acct := liveAccount(t)
+
+	tools, err := acct.HostedTools(liveCtx(t, time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tl := range tools {
+		names = append(names, tl.Name)
+	}
+	t.Logf("hosted tools: %v", names)
+	for _, want := range []string{"plexon_nutrition", "plexon_read_url", "plexon_web_search"} {
+		if !slices.Contains(names, want) {
+			t.Errorf("the list has no %s", want)
+		}
+	}
+
+	t.Run("search", func(t *testing.T) {
+		out, err := acct.CallHostedTool(liveCtx(t, time.Minute), "plexon_web_search", map[string]any{"query": "Go release history", "count": 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Query   string `json:"query"`
+			Results []struct {
+				URL string `json:"url"`
+			} `json:"results"`
+		}
+		if err := json.Unmarshal(out.StructuredContent, &got); err != nil {
+			t.Fatalf("structured content: %v (%d bytes of text)", err, len(out.Text()))
+		}
+		urls := make([]string, 0, len(got.Results))
+		for _, r := range got.Results {
+			urls = append(urls, r.URL)
+		}
+		t.Logf("search %q: isError %v, %d results %v", got.Query, out.IsError, len(got.Results), urls)
+		if out.IsError || len(got.Results) == 0 || len(got.Results) > 3 {
+			t.Errorf("a search for %q answered %d results (isError %v)", got.Query, len(got.Results), out.IsError)
+		}
+	})
+	t.Run("read", func(t *testing.T) {
+		// A page not read before can take up to 30 seconds.
+		out, err := acct.CallHostedTool(liveCtx(t, 2*time.Minute), "plexon_read_url", map[string]any{"urls": []string{"https://go.dev/doc/devel/release"}, "max_chars": 2000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Pages []struct {
+				URL        string `json:"url"`
+				Title      string `json:"title"`
+				Text       string `json:"text"`
+				Error      string `json:"error"`
+				Truncated  bool   `json:"truncated"`
+				TotalChars int    `json:"total_chars"`
+			} `json:"pages"`
+		}
+		if err := json.Unmarshal(out.StructuredContent, &got); err != nil {
+			t.Fatalf("structured content: %v (%d bytes of text)", err, len(out.Text()))
+		}
+		if out.IsError || len(got.Pages) != 1 {
+			t.Fatalf("isError %v, %d pages", out.IsError, len(got.Pages))
+		}
+		p := got.Pages[0]
+		t.Logf("read %s: title %q, %d characters of %d, truncated %v, error %q", p.URL, p.Title, len(p.Text), p.TotalChars, p.Truncated, p.Error)
+		if p.Text == "" || !p.Truncated || p.Error != "" {
+			t.Errorf("the page came back with %d characters, truncated %v, error %q", len(p.Text), p.Truncated, p.Error)
+		}
 	})
 }

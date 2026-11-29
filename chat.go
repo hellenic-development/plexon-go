@@ -267,11 +267,11 @@ type ChatRequest struct {
 // tools: [WebUsage.Served] is then false and the counts are zero.
 //
 // Turn Search and ReadURLs on together unless you have a reason not to: with
-// one alone, say in the role ([ChatRequest.Persona] or
-// [ChatRequest.Instructions]) that the other is not available, or a request
-// for it can come back as the text of a tool call instead of words. On a turn
+// one alone, a question that needs the other is answered in words. On a turn
 // that asks for web tools, send the conversation as text only: with your own
 // tool calls and their results in the history the model searches less often.
+// To reach the web beside tools of your own, offer the hosted tools
+// plexon_web_search and plexon_read_url instead ([Account.HostedTools]).
 //
 // [ChatResponse.Message] carries the reply as plain text, with no sources or
 // citations. A later turn without WebTools does not know an earlier one

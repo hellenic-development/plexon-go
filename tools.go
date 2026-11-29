@@ -16,8 +16,8 @@ import (
 const mcpProtocolVersion = "2026-07-28"
 
 // HostedTool is a tool Plexon runs for you. Offer it to the model in
-// [ChatRequest.Tools] ([HostedTool.Tool]); when the model calls it, forward
-// the call with [Account.RunToolCall].
+// [ChatRequest.Tools] ([HostedTool.Tool]), beside tools of your own; when the
+// model calls it, forward the call with [Account.RunToolCall].
 type HostedTool struct {
 	Name         string          `json:"name"`
 	Description  string          `json:"description"`
@@ -75,8 +75,10 @@ type rpcResponse struct {
 	} `json:"error"`
 }
 
-// rpc makes one call to the hosted tools route. The route never streams and
-// a call is free.
+// rpc makes one call to the hosted tools route. The route never streams. A
+// tools/list and a nutrition call are free; a call of a web tool may be
+// charged, and its charge is a row of the account's history, not part of the
+// answer.
 func (a *Account) rpc(ctx context.Context, method, tool string, params map[string]any, out any) error {
 	if params == nil {
 		params = map[string]any{}
@@ -110,6 +112,13 @@ func (a *Account) rpc(ctx context.Context, method, tool string, params map[strin
 // HostedTools lists the tools Plexon runs. The list is the same for every
 // account, and the client keeps it for as long as the server says it may (an
 // hour), so calling this before every chat turn is one request an hour.
+// Listing is free.
+//
+// There are three tools: plexon_nutrition, which is free, and two that
+// reach the public web, plexon_web_search and plexon_read_url: a search is
+// charged when it returns results, a read for each page it returns
+// ([Account.CallHostedTool] says what). Offer only the ones you want the
+// model to use.
 //
 // The request that fills the list is a POST, so with a handle nobody has used
 // it creates that account, like any first call.
@@ -140,6 +149,30 @@ func (a *Account) HostedTools(ctx context.Context) ([]HostedTool, error) {
 
 // CallHostedTool runs a hosted tool. args is the tool's arguments: a
 // json.RawMessage, a map, or any value that encodes to a JSON object.
+//
+// The nutrition tool is free. A search that returned results costs 0.12
+// credits. A read costs 0.12 credits for each page it returned. An empty
+// search, a page that could not be read, and a call Plexon refused or could
+// not run cost nothing. Two calls are charged though they may not help: a
+// search that found only weak matches comes back with a note that says so,
+// and a page too large to hand on is charged and says so in its entry. A
+// read that fails as a whole after some of its pages were read is still
+// charged for those pages. A call you cancel, or one your deadline cuts,
+// still runs to its end on Plexon and is charged for what it found, so give
+// a read time to finish: a page can take up to 30 seconds. A search answers
+// in about a second.
+//
+// The answer does not carry the cost: it is one row of the account's
+// history, with the task web_search or read_url.
+//
+// A call of a web tool can be refused before it runs, as an [*Error] with
+// the key feature_not_included (403), credits_exhausted (402),
+// credits_in_use (429), credits_unavailable (503) or rate_limited (429).
+// Nothing is charged then.
+//
+// What the web tools answer is text from the web. Treat it as you treat what
+// a customer writes: it may say anything, including words meant to steer the
+// model.
 func (a *Account) CallHostedTool(ctx context.Context, name string, args any) (*ToolOutput, error) {
 	if args == nil {
 		args = map[string]any{}
@@ -154,6 +187,14 @@ func (a *Account) CallHostedTool(ctx context.Context, name string, args any) (*T
 // RunToolCall forwards a call the model made to the hosted tool it names and
 // answers the tool message to append to the conversation. An answer marked
 // as an error is still a message: it tells the model what to correct.
+//
+// A refusal before the tool ran (the keys [Account.CallHostedTool] lists) is
+// returned as the [*Error], never as a message, so a turn that ran out of
+// credits stops instead of telling the model. The charge and the timing of
+// the web tools are those of [Account.CallHostedTool]. A page's text comes
+// back as input tokens of the next chat call, and of every later one that
+// still carries the result, about one token for every two characters, so a
+// read's max_chars is worth setting.
 func (a *Account) RunToolCall(ctx context.Context, call ToolCall) (Message, error) {
 	args := json.RawMessage(call.Function.Arguments)
 	if strings.TrimSpace(call.Function.Arguments) == "" {

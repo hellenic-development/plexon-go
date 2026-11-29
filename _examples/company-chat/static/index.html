@@ -29,12 +29,9 @@
     <form id="form" class="composer" autocomplete="off">
       <div id="tray" class="tray" hidden></div>
       <fieldset id="web" class="web" hidden>
-        <legend class="visually-hidden">Use the web for your messages</legend>
-        <label class="switch" title="Look things up online. Adds a few seconds">
-          <input id="web-search" type="checkbox"> Search the web
-        </label>
-        <label class="switch" title="Open the links in your message">
-          <input id="web-read" type="checkbox"> Read links
+        <legend class="visually-hidden">Web search options</legend>
+        <label class="switch" title="Search and read links inside one call. Cheaper, without the food lookup">
+          <input id="web-onecall" type="checkbox"> Search in one call
         </label>
         <label class="switch" title="Several searches and pages. Slower, and costs more">
           <input id="web-deep" type="checkbox" disabled> Deep search
@@ -54,7 +51,7 @@
 
     <details class="dev">
       <summary>For the developer</summary>
-      <p>This page talks only to the shop's own server. That server holds the Plexon company key and this visitor's history, and relays the reply as it is written. For a nutrition question it also runs Plexon's food lookup tool between two calls to the model. Started with -web, it shows switches to search the web and read links: a message sent with one on goes without the food lookup, and its reply names its sources.</p>
+      <p>This page talks only to the shop's own server. That server holds the Plexon company key and this visitor's history, and relays the reply as it is written. For a food question it runs Plexon's food lookup between two calls to the model. Started with -web, it also offers Plexon's web search and page reader on every message, and the model picks the tool by the question. "Search in one call" sends a message without those tools and lets the model search inside that one call, which costs less. The food lookup is not there for that message.</p>
       <dl>
         <dt>Last turn</dt><dd id="dev-turn">none yet</dd>
         <dt>Credits this visitor can use</dt><dd id="dev-balance">not read yet</dd>

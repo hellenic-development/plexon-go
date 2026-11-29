@@ -1,0 +1,464 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "_meta": {
+   "io.modelcontextprotocol/serverInfo": {
+    "name": "plexon",
+    "version": "1.0.0"
+   }
+  },
+  "cacheScope": "public",
+  "resultType": "complete",
+  "tools": [
+   {
+    "description": "Calories, protein, carbs, fat and fibre for foods by weight, from the USDA food tables served by Plexon. Returns each item and the plate total.\n\nFor a meal photo: look at the picture, list every item you can see with your best weight in grams, and call this once with all of them. Name foods in English with the cooking method, and add what a photo hides but the dish contains, such as cooking oil or dressing. Set grams_source to weighed or label when the user gave the weight; a weight they gave replaces your estimate.\n\nExpect two calls for a plate. The table answers only when a name means one food; a name that covers several (rice, bacon, grilled chicken breast with or without skin) comes back under unmatched with candidates. Choose the candidate that fits what you see and send the whole plate again with its food_id, or give a more exact name, or per_100g values (all four of kcal, protein_g, carbs_g, fat_g) from a label or another food database. Read each matched name too, and correct any that is not the food you meant. A mixed dish the table does not have works as its ingredients. Give the user the accuracy line with the numbers.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "description": "Every food on the plate, each with its weight.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "food_id": {
+          "description": "The food_id of a candidate from an earlier result. Skips name matching.",
+          "type": "integer"
+         },
+         "grams": {
+          "description": "Weight in grams of the part that is eaten.",
+          "type": "number"
+         },
+         "grams_source": {
+          "default": "estimated",
+          "description": "Where the weight came from: estimated from a photo or a description; weighed by the user; label for a weight printed on the pack.",
+          "enum": [
+           "estimated",
+           "weighed",
+           "label"
+          ],
+          "type": "string"
+         },
+         "name": {
+          "description": "The food in English with its cooking method, e.g. \"grilled chicken breast\", \"boiled potatoes\", \"feta cheese\".",
+          "type": "string"
+         },
+         "per_100g": {
+          "additionalProperties": false,
+          "description": "Composition per 100 g when you already have it from a label, a barcode or another database. Skips the food table.",
+          "properties": {
+           "carbs_g": {
+            "description": "Carbohydrate in grams per 100 g.",
+            "type": "number"
+           },
+           "fat_g": {
+            "description": "Fat in grams per 100 g.",
+            "type": "number"
+           },
+           "fibre_g": {
+            "description": "Fibre in grams per 100 g. Leave out when the source does not state it.",
+            "type": "number"
+           },
+           "kcal": {
+            "description": "Energy in kcal per 100 g.",
+            "type": "number"
+           },
+           "protein_g": {
+            "description": "Protein in grams per 100 g.",
+            "type": "number"
+           }
+          },
+          "required": [
+           "kcal",
+           "protein_g",
+           "carbs_g",
+           "fat_g"
+          ],
+          "type": "object"
+         }
+        },
+        "required": [
+         "name",
+         "grams"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "servings": {
+       "description": "How many people share the plate. Adds a per_serving total. Defaults to 1.",
+       "type": "number"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    },
+    "name": "plexon_nutrition",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "accuracy": {
+       "description": "How far to trust the figures, and what would tighten them. Pass it on to the user.",
+       "type": "string"
+      },
+      "items": {
+       "description": "The foods that resolved, in the order given.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "amount": {
+          "additionalProperties": false,
+          "description": "Energy and macros for the given weight.",
+          "properties": {
+           "carbs_g": {
+            "type": "number"
+           },
+           "fat_g": {
+            "type": "number"
+           },
+           "fibre_g": {
+            "description": "Absent when the source reports no fibre for the food. In a total: the sum over the items that report it.",
+            "type": "number"
+           },
+           "kcal": {
+            "type": "number"
+           },
+           "protein_g": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "kcal",
+           "protein_g",
+           "carbs_g",
+           "fat_g"
+          ],
+          "type": "object"
+         },
+         "dataset": {
+          "description": "foundation, fndds or sr for a USDA row; supplied when the values came with the request.",
+          "type": "string"
+         },
+         "food_id": {
+          "description": "The row's id. Absent for supplied values.",
+          "type": "integer"
+         },
+         "grams": {
+          "type": "number"
+         },
+         "grams_source": {
+          "type": "string"
+         },
+         "kcal_per_100g": {
+          "type": "number"
+         },
+         "matched": {
+          "description": "The table row the values come from. Check it is the food that was meant.",
+          "type": "string"
+         },
+         "name": {
+          "description": "The name as it was given.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "matched",
+         "dataset",
+         "grams",
+         "grams_source",
+         "kcal_per_100g",
+         "amount"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "per_serving": {
+       "additionalProperties": false,
+       "description": "Totals divided by servings. Present when the plate is shared.",
+       "properties": {
+        "carbs_g": {
+         "type": "number"
+        },
+        "fat_g": {
+         "type": "number"
+        },
+        "fibre_g": {
+         "description": "Absent when the source reports no fibre for the food. In a total: the sum over the items that report it.",
+         "type": "number"
+        },
+        "kcal": {
+         "type": "number"
+        },
+        "protein_g": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "kcal",
+        "protein_g",
+        "carbs_g",
+        "fat_g"
+       ],
+       "type": "object"
+      },
+      "servings": {
+       "description": "Present when the plate is shared.",
+       "type": "number"
+      },
+      "source": {
+       "description": "Where the values come from.",
+       "type": "string"
+      },
+      "totals": {
+       "additionalProperties": false,
+       "description": "The sum of items. Absent when no item resolved.",
+       "properties": {
+        "carbs_g": {
+         "type": "number"
+        },
+        "fat_g": {
+         "type": "number"
+        },
+        "fibre_g": {
+         "description": "Absent when the source reports no fibre for the food. In a total: the sum over the items that report it.",
+         "type": "number"
+        },
+        "kcal": {
+         "type": "number"
+        },
+        "protein_g": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "kcal",
+        "protein_g",
+        "carbs_g",
+        "fat_g"
+       ],
+       "type": "object"
+      },
+      "totals_note": {
+       "description": "What the totals leave out, when they leave something out.",
+       "type": "string"
+      },
+      "unmatched": {
+       "description": "The foods that did not. They are in no total.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "candidates": {
+          "description": "Foods to choose from. Send the item again with one food_id.",
+          "items": {
+           "additionalProperties": false,
+           "properties": {
+            "dataset": {
+             "type": "string"
+            },
+            "food_id": {
+             "type": "integer"
+            },
+            "kcal_per_100g": {
+             "type": "number"
+            },
+            "name": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "food_id",
+            "name",
+            "dataset",
+            "kcal_per_100g"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "grams": {
+          "type": "number"
+         },
+         "name": {
+          "type": "string"
+         },
+         "reason": {
+          "description": "Why it did not resolve and what to send next.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "grams",
+         "reason"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "items",
+      "accuracy",
+      "source"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "description": "Read web pages by address. Returns each page's title and its text as Markdown. Use it when the user gives a link, or to read a search result in full. Takes up to 5 addresses in one call. Reads web pages, not PDFs or images. A page that cannot be read comes back with a sentence that says why, and the others are still read. When you answer from a page, name it with its address.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "max_chars": {
+       "description": "The most characters of text to return for each page, 1000 to 100000. Default 12000.",
+       "type": "integer"
+      },
+      "urls": {
+       "description": "The addresses to read, 1 to 5, each starting with http:// or https://.",
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "urls"
+     ],
+     "type": "object"
+    },
+    "name": "plexon_read_url",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "pages": {
+       "description": "One entry per address, in the order they were sent.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "error": {
+          "description": "Why the page could not be read. Present instead of title and text.",
+          "type": "string"
+         },
+         "text": {
+          "description": "The page's text as Markdown.",
+          "type": "string"
+         },
+         "title": {
+          "description": "The page's title.",
+          "type": "string"
+         },
+         "total_chars": {
+          "description": "The length of the whole text in characters. Present only when the text was cut.",
+          "type": "integer"
+         },
+         "truncated": {
+          "description": "True when the text was cut at max_chars.",
+          "type": "boolean"
+         },
+         "url": {
+          "description": "The address as it was sent.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "pages"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "description": "Search the web. Returns pages with their title, address, site, date when known, and a text extract. Use it for anything that may have changed since your training: a latest release, a price, news, a schedule. Write a short query of search words, at most 128 characters, not a full question. `site:example.com` limits it to one site and `after:2026-01-31` to newer pages. When you answer from the results, name each page you used with its address.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "count": {
+       "description": "How many results to return, 1 to 10. Default 5.",
+       "type": "integer"
+      },
+      "query": {
+       "description": "Search words, at most 128 characters.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "plexon_web_search",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "note": {
+       "description": "Present when nothing was found, or when only weak matches were.",
+       "type": "string"
+      },
+      "query": {
+       "description": "The query as it was searched, after trimming and cutting to 128 characters.",
+       "type": "string"
+      },
+      "results": {
+       "description": "The results, best match first. Empty when nothing was found.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "published": {
+          "description": "The page's date as YYYY-MM-DD. Left out when the page carries none.",
+          "type": "string"
+         },
+         "site_name": {
+          "description": "The site the page is on.",
+          "type": "string"
+         },
+         "snippet": {
+          "description": "A short extract of the page.",
+          "type": "string"
+         },
+         "text": {
+          "description": "A longer extract of the page, at most 2000 characters.",
+          "type": "string"
+         },
+         "title": {
+          "description": "The page's title.",
+          "type": "string"
+         },
+         "url": {
+          "description": "The page's address.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "url",
+         "site_name",
+         "snippet",
+         "text"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "query",
+      "results"
+     ],
+     "type": "object"
+    }
+   }
+  ],
+  "ttlMs": 3600000
+ }
+}
