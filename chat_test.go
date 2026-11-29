@@ -1,11 +1,15 @@
 package plexon_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -562,5 +566,423 @@ func TestDebugOptionDoesNotHoldAStream(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("the first event did not arrive while the stream was open")
+	}
+}
+
+// fixture reads one of the server's pinned web tool answers under testdata/:
+// a JSON array, of frames in order for a stream, of one answer for a plain
+// call. Each element comes back compacted onto one line.
+func fixture(t *testing.T, name string) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw []json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		t.Fatal(err)
+	}
+	out := make([]string, len(raw))
+	for i, r := range raw {
+		var buf bytes.Buffer
+		if err := json.Compact(&buf, r); err != nil {
+			t.Fatal(err)
+		}
+		out[i] = buf.String()
+	}
+	return out
+}
+
+// streamFixture answers a stream fixture as event lines, closed well.
+func streamFixture(t *testing.T, name string) []string {
+	t.Helper()
+	var lines []string
+	for _, f := range fixture(t, name) {
+		lines = append(lines, "data:"+f)
+	}
+	return append(lines, "data:[DONE]")
+}
+
+func TestChatSendsWebToolsOnlyWhenAsked(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"Hi"}`))
+	acct := c.Account("a")
+	for _, tc := range []struct {
+		web  *plexon.WebTools
+		want string // the web_tools value, "" for none
+	}{
+		{nil, ""},
+		{&plexon.WebTools{}, ""},
+		{&plexon.WebTools{Search: true}, `{"search":true}`},
+		{&plexon.WebTools{ReadURLs: true}, `{"read_urls":true}`},
+		{&plexon.WebTools{Search: true, ReadURLs: true, Deep: true}, `{"search":true,"read_urls":true,"deep":true}`},
+		{&plexon.WebTools{Deep: true}, `{"deep":true}`}, // the server's refusal is the contract, not the client's
+	} {
+		if _, err := acct.Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, WebTools: tc.web}); err != nil {
+			t.Fatal(err)
+		}
+		var body map[string]json.RawMessage
+		if err := json.Unmarshal(fs.Last().Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(body["web_tools"]); got != tc.want {
+			t.Errorf("WebTools %+v sent web_tools %q, want %q", tc.web, got, tc.want)
+		}
+	}
+	want := `{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0"},"web_tools":{"search":true,"read_urls":true,"deep":true}}`
+	_, _ = acct.Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, WebTools: &plexon.WebTools{Search: true, ReadURLs: true, Deep: true}})
+	if got := string(fs.Last().Body); got != want {
+		t.Errorf("body:\n got %s\nwant %s", got, want)
+	}
+}
+
+// webWant is what a web tool turn gathers, as counted in its fixture.
+type webWant struct {
+	steps, sources, citations int
+	searches, pages           int
+	searchRequests, fetches   int
+}
+
+func checkWebAnswer(t *testing.T, resp *plexon.ChatResponse, want webWant) {
+	t.Helper()
+	if resp.Web == nil || !resp.Web.Served || resp.Web.Searches != want.searches || resp.Web.Pages != want.pages {
+		t.Errorf("web = %+v, want %d searches and %d pages, served", resp.Web, want.searches, want.pages)
+	}
+	if resp.Usage == nil || resp.Usage.WebSearchRequests != want.searchRequests || resp.Usage.WebFetchRequests != want.fetches {
+		t.Errorf("usage = %+v, want %d search and %d fetch requests", resp.Usage, want.searchRequests, want.fetches)
+	}
+	if len(resp.Sources) != want.sources || len(resp.Citations) != want.citations {
+		t.Errorf("%d sources and %d citations, want %d and %d", len(resp.Sources), len(resp.Citations), want.sources, want.citations)
+	}
+	// Every source of these fixtures happens to carry a title; a read page
+	// can also arrive as a link alone (TestChatDecodesALinkOnlySource).
+	seen := map[string]bool{}
+	for _, s := range resp.Sources {
+		if s.URL == "" || s.Title == "" || seen[s.URL] {
+			t.Errorf("source %+v has no link, no title as its fixture holds, or is seen twice", s)
+		}
+		seen[s.URL] = true
+	}
+	for _, c := range resp.Citations {
+		if c.URL == "" || c.CitedText == "" {
+			t.Errorf("citation %+v", c)
+		}
+	}
+}
+
+func TestChatDecodesWebToolAnswers(t *testing.T) {
+	for name, want := range map[string]webWant{
+		"webtools_client_search_plain.json": {sources: 4, citations: 5, searches: 1, searchRequests: 1},
+		"webtools_client_read_plain.json":   {sources: 1, pages: 1, fetches: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.JSON(200, fixture(t, name)[0]))
+			resp, err := c.Account("a").Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, WebTools: &plexon.WebTools{Search: true, ReadURLs: true}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkWebAnswer(t, resp, want)
+		})
+	}
+}
+
+func TestChatStreamGathersWebTools(t *testing.T) {
+	for name, want := range map[string]webWant{
+		"webtools_client_search_stream.json":       {steps: 3, sources: 4, citations: 3, searches: 1, searchRequests: 1},
+		"webtools_client_read_stream.json":         {steps: 1, sources: 1, pages: 1, fetches: 1},
+		"webtools_client_deep_search_stream.json":  {steps: 5, sources: 5, citations: 1, searches: 2, pages: 3, searchRequests: 2, fetches: 3},
+		"webtools_client_find_in_page_stream.json": {steps: 3, sources: 1, citations: 2, pages: 3, fetches: 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			frames := fixture(t, name)
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.Stream(streamFixture(t, name)...))
+			s := chatOnce(t, c)
+
+			// The events the client delivers, in the fixture's order: every
+			// frame the client keeps, with its own fields.
+			var wantTypes []string
+			for _, f := range frames {
+				var head struct{ Type, Content, Reasoning string }
+				_ = json.Unmarshal([]byte(f), &head)
+				switch head.Type {
+				case "service_tier":
+					continue
+				case "content", "reasoning":
+					if head.Content == "" && head.Reasoning == "" {
+						continue
+					}
+				}
+				wantTypes = append(wantTypes, head.Type)
+			}
+			var gotTypes []string
+			var steps []plexon.WebStep
+			var lastWeb *plexon.WebUsage
+			sources := 0
+			for ev, err := range s.All() {
+				if err != nil {
+					t.Fatal(err)
+				}
+				gotTypes = append(gotTypes, string(ev.Type))
+				switch ev.Type {
+				case plexon.ChatWebTool:
+					steps = append(steps, *ev.WebTool)
+				case plexon.ChatSources:
+					sources += len(ev.Sources)
+				case plexon.ChatCitation:
+					if ev.Citation == nil || ev.Citation.URL == "" {
+						t.Errorf("citation event = %+v", ev)
+					}
+				case plexon.ChatUsage:
+					if ev.Web == nil {
+						t.Errorf("a usage event of a web turn carries no web: %+v", ev)
+					}
+					lastWeb = ev.Web
+				}
+			}
+			if strings.Join(gotTypes, ",") != strings.Join(wantTypes, ",") {
+				t.Errorf("events:\n got %v\nwant %v", gotTypes, wantTypes)
+			}
+			if len(steps) != want.steps {
+				t.Errorf("%d web steps, want %d: %+v", len(steps), want.steps, steps)
+			}
+			for _, st := range steps {
+				switch st.Action {
+				case plexon.WebActionSearch:
+					if st.Tool != plexon.WebToolSearch || st.Query == "" {
+						t.Errorf("search step = %+v", st)
+					}
+				case plexon.WebActionFindInPage:
+					if st.Tool != plexon.WebToolSearch || st.Query == "" || st.URL == "" {
+						t.Errorf("find step = %+v", st)
+					}
+				case plexon.WebActionOpenPage:
+					if st.Tool != plexon.WebToolSearch || st.URL == "" {
+						t.Errorf("open step = %+v", st)
+					}
+				case plexon.WebActionReadLink:
+					if st.Tool != plexon.WebToolReadURL || st.URL == "" {
+						t.Errorf("read step = %+v", st)
+					}
+				default:
+					t.Errorf("step = %+v", st)
+				}
+			}
+			if sources != want.sources {
+				t.Errorf("%d sources in the events, want %d", sources, want.sources)
+			}
+			resp := s.Response()
+			checkWebAnswer(t, resp, want)
+			if lastWeb == nil || *lastWeb != *resp.Web {
+				t.Errorf("the gathered web %+v is not the last usage event's %+v", resp.Web, lastWeb)
+			}
+			if resp.Response == "" {
+				t.Error("no reply")
+			}
+		})
+	}
+}
+
+// A collected stream answers what Chat answers for the same turn.
+func TestChatStreamWholeWebAnswerQueuesItsEvents(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.JSON(200, fixture(t, "webtools_client_search_plain.json")[0]))
+	s := chatOnce(t, c)
+	counts := map[plexon.ChatEventType]int{}
+	var usage plexon.ChatEvent
+	for ev, err := range s.All() {
+		if err != nil {
+			t.Fatal(err)
+		}
+		counts[ev.Type]++
+		if ev.Type == plexon.ChatUsage {
+			usage = ev
+		}
+	}
+	if counts[plexon.ChatSources] != 1 || counts[plexon.ChatCitation] != 5 || counts[plexon.ChatContent] != 1 {
+		t.Errorf("events = %v", counts)
+	}
+	if usage.Web == nil || usage.Web.Searches != 1 {
+		t.Errorf("usage event = %+v", usage)
+	}
+	got := s.Response()
+	checkWebAnswer(t, got, webWant{sources: 4, citations: 5, searches: 1, searchRequests: 1})
+
+	plain, err := c.Account("a").Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Sources, plain.Sources) || !reflect.DeepEqual(got.Citations, plain.Citations) || !reflect.DeepEqual(got.Web, plain.Web) {
+		t.Errorf("the collected stream and Chat differ:\n stream %+v %+v %+v\n   chat %+v %+v %+v", got.Sources, got.Citations, got.Web, plain.Sources, plain.Citations, plain.Web)
+	}
+	if got.Usage == nil || plain.Usage == nil || got.Usage.WebSearchRequests != plain.Usage.WebSearchRequests || got.Usage.WebFetchRequests != plain.Usage.WebFetchRequests {
+		t.Errorf("usage: stream %+v, chat %+v", got.Usage, plain.Usage)
+	}
+}
+
+// A source of a read page can carry its link alone, as production sends it.
+func TestChatDecodesALinkOnlySource(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"go1.27","sources":[{"url":"https://go.dev/VERSION?m=text"}],"web":{"searches":0,"pages":1,"served":true}}`))
+	resp, err := c.Account("a").Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, WebTools: &plexon.WebTools{ReadURLs: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []plexon.Source{{URL: "https://go.dev/VERSION?m=text"}}; !reflect.DeepEqual(resp.Sources, want) {
+		t.Errorf("sources = %+v, want %+v", resp.Sources, want)
+	}
+}
+
+// What Response answers is the caller's own: editing it mid-stream leaves
+// the gathered answer as it was.
+func TestChatStreamResponseIsACopy(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(
+		`data:{"type":"sources","sources":[{"title":"A","url":"https://example.com/"}]}`,
+		`data:{"type":"content","content":"Hello."}`,
+		`data:{"type":"citation","citation":{"url":"https://example.com/","cited_text":"Hello."}}`,
+		`data:{"type":"sources","sources":[{"title":"B","url":"https://example.org/"}]}`,
+		`data:[DONE]`))
+	s := chatOnce(t, c)
+	for range 3 {
+		if !s.Next() {
+			t.Fatal(s.Err())
+		}
+	}
+	mid := s.Response()
+	mid.Sources[0].Title = "changed"
+	mid.Citations[0].CitedText = "changed"
+	resp, err := s.Collect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Sources) != 2 || resp.Sources[0].Title != "A" || resp.Citations[0].CitedText != "Hello." {
+		t.Errorf("an edit of a mid-stream response reached the stream: %+v %+v", resp.Sources, resp.Citations)
+	}
+}
+
+// A tool call read in the middle of a stream is the caller's own: editing
+// its arguments leaves the call the stream is still gathering as it was.
+func TestChatStreamResponseToolCallsAreACopy(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(
+		`data:{"type":"tool_call","tool_id":"call_a","name":"get_weather","args":"{\"city\":"}`,
+		`data:{"type":"tool_call","tool_id":"call_a","name":"get_weather","args":"\"Athens\"}"}`,
+		`data:[DONE]`))
+	s := chatOnce(t, c)
+	if !s.Next() {
+		t.Fatal(s.Err())
+	}
+	mid := s.Response()
+	mid.ToolCalls[0].Function.Arguments = "changed"
+	resp, err := s.Collect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.ToolCalls) != 1 || resp.ToolCalls[0].Function.Arguments != `{"city":"Athens"}` {
+		t.Errorf("an edit of a mid-stream response reached the gathered call: %+v", resp.ToolCalls)
+	}
+}
+
+// The web counts of a usage event and of a response are the caller's own.
+func TestChatStreamWebCountsAreCopies(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(
+		`data:{"type":"usage","usage":{"prompt_tokens":10,"completion_tokens":2,"total_tokens":12},"web":{"searches":1,"pages":2,"served":true}}`,
+		`data:{"type":"content","content":"Hello."}`,
+		`data:[DONE]`))
+	s := chatOnce(t, c)
+	if !s.Next() {
+		t.Fatal(s.Err())
+	}
+	if ev := s.Event(); ev.Web != nil {
+		ev.Web.Searches = 99
+	}
+	if mid := s.Response(); mid.Web != nil {
+		mid.Web.Pages = 99
+	}
+	resp, err := s.Collect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Web == nil || resp.Web.Searches != 1 || resp.Web.Pages != 2 {
+		t.Errorf("an edit of an event or a response reached the gathered web counts: %+v", resp.Web)
+	}
+}
+
+// On a whole answer the queued events are the caller's own too.
+func TestChatStreamWholeAnswerEventsAreCopies(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"Hello.","sources":[{"title":"A","url":"https://example.com/"}],"citations":[{"url":"https://example.com/","cited_text":"Hello."}],"usage":{"prompt_tokens":10,"completion_tokens":2,"total_tokens":12},"web":{"searches":1,"pages":0,"served":true}}`))
+	s := chatOnce(t, c)
+	for ev, err := range s.All() {
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch ev.Type {
+		case plexon.ChatSources:
+			ev.Sources[0].Title = "changed"
+		case plexon.ChatCitation:
+			ev.Citation.CitedText = "changed"
+		case plexon.ChatUsage:
+			ev.Web.Searches = 99
+		}
+	}
+	resp := s.Response()
+	if resp.Sources[0].Title != "A" || resp.Citations[0].CitedText != "Hello." || resp.Web.Searches != 1 {
+		t.Errorf("an edit of an event reached the gathered answer: %+v %+v %+v", resp.Sources, resp.Citations, resp.Web)
+	}
+}
+
+func TestChatStreamWebNotServed(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(
+		`data:{"type":"content","content":"From what I know, Go 1.27."}`,
+		`data:{"type":"usage","usage":{"prompt_tokens":10,"completion_tokens":2,"total_tokens":12},"web":{"searches":0,"pages":0,"served":false}}`,
+		`data:[DONE]`))
+	resp, err := chatOnce(t, c).Collect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Web == nil || resp.Web.Served || resp.Web.Searches != 0 || resp.Web.Pages != 0 {
+		t.Errorf("web = %+v, want asked and not served", resp.Web)
+	}
+}
+
+func TestChatWithoutWebToolsHasNoWeb(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(bakeryStream...))
+	resp, err := chatOnce(t, c).Collect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Web != nil || resp.Sources != nil || resp.Citations != nil {
+		t.Errorf("a turn without web tools: web %+v, sources %v, citations %v", resp.Web, resp.Sources, resp.Citations)
+	}
+}
+
+func TestChatStreamDeliversAnUnknownWebAction(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(
+		`data:{"type":"web_tool","web_tool":{"tool":"web_map","action":"scroll_page","url":"https://example.com/"}}`,
+		`data:{"type":"sources","sources":[{"title":"A","url":"https://example.com/"},{"title":"B","url":"https://example.org/"}]}`,
+		`data:{"type":"sources","sources":[{"title":"A again","url":"https://example.com/"}]}`,
+		`data:[DONE]`))
+	s := chatOnce(t, c)
+	var steps []plexon.WebStep
+	for ev, err := range s.All() {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ev.Type == plexon.ChatWebTool {
+			steps = append(steps, *ev.WebTool)
+		}
+	}
+	if len(steps) != 1 || steps[0].Action != "scroll_page" || steps[0].Tool != "web_map" || steps[0].URL != "https://example.com/" {
+		t.Errorf("steps = %+v", steps)
+	}
+	if got := s.Response().Sources; len(got) != 2 || got[0].Title != "A" || got[1].URL != "https://example.org/" {
+		t.Errorf("sources = %+v, want each address once, first seen first", got)
 	}
 }

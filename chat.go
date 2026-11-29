@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
@@ -242,11 +243,135 @@ type ChatRequest struct {
 	// Send it on the first turn only.
 	ToolChoice string
 
+	// WebTools lets the model look things up on the web for this turn. Nil,
+	// or all false, asks for nothing. See [WebTools] for what each costs.
+	WebTools *WebTools
+
 	// ResponseStyle is "concise" or "detailed".
 	ResponseStyle string
 	// InputModality is "voice" for short replies that read well aloud.
 	InputModality string
 	Examples      []Example
+}
+
+// WebTools are the web tools the model may use on a turn (web_tools). The
+// model decides whether to use them: a turn that asks may still answer from
+// what it knows. A search answer usually cites its sources, not always.
+//
+// The server refuses with a validation error, before anything is spent,
+// WebTools sent with [ChatRequest.Tools], WebTools on a [ModeSummarizer] call,
+// and Deep without Search. [ChatRequest.ToolChoice] is ignored on a call that
+// asks for web tools.
+//
+// A turn that asks is answered even when the model that serves it runs no web
+// tools: [WebUsage.Served] is then false and the counts are zero.
+//
+// Turn Search and ReadURLs on together unless you have a reason not to: with
+// one alone, say in the role ([ChatRequest.Persona] or
+// [ChatRequest.Instructions]) that the other is not available, or a request
+// for it can come back as the text of a tool call instead of words. On a turn
+// that asks for web tools, send the conversation as text only: with your own
+// tool calls and their results in the history the model searches less often.
+//
+// [ChatResponse.Message] carries the reply as plain text, with no sources or
+// citations. A later turn without WebTools does not know an earlier one
+// searched and may withdraw that answer, so keep one setting per
+// conversation. Calls with and without WebTools are cached apart. The
+// README's "Searching the web" section lists the rest of what to know.
+type WebTools struct {
+	// Search lets the model run a search, done by a search service outside
+	// Plexon. A plain search is one search and adds about two seconds.
+	Search bool `json:"search,omitempty"`
+	// ReadURLs reads the links in the last user message. One link per
+	// message is read reliably; with several only some are, and
+	// [WebUsage.Pages] and [ChatResponse.Sources] say which came through. A
+	// link that cannot be read is not an error: the model says so, and the
+	// attempt still counts in [WebUsage.Pages].
+	ReadURLs bool `json:"read_urls,omitempty"`
+	// Deep makes several searches, opens pages and finds text in them, in one
+	// turn. It took 6 to 41 seconds when measured, and every result and
+	// opened page is read as input, so it reads more tokens than a plain
+	// search. It needs Search.
+	Deep bool `json:"deep,omitempty"`
+}
+
+// copyWeb answers a copy of w, nil for nil.
+func copyWeb(w *WebUsage) *WebUsage {
+	if w == nil {
+		return nil
+	}
+	c := *w
+	return &c
+}
+
+// asks reports whether w asks for anything.
+func (w *WebTools) asks() bool { return w != nil && (w.Search || w.ReadURLs || w.Deep) }
+
+// WebToolName names the web tool a [WebStep] used. The server may add a
+// name; an unknown one is still delivered.
+type WebToolName string
+
+const (
+	// WebToolSearch is the search tool: searches, and on a deep search the
+	// pages it opens and the text it finds in them.
+	WebToolSearch WebToolName = "web_search"
+	// WebToolReadURL reads a link of the user's message.
+	WebToolReadURL WebToolName = "read_url"
+)
+
+// WebAction is what a [WebStep] did. The server may add an action; an unknown
+// one is still delivered.
+type WebAction string
+
+const (
+	// WebActionSearch is one search. Query holds it.
+	WebActionSearch WebAction = "search"
+	// WebActionOpenPage opens a page. URL holds it.
+	WebActionOpenPage WebAction = "open_page"
+	// WebActionFindInPage looks for a text in a page. Query holds the text,
+	// and URL the page when the server knows it.
+	WebActionFindInPage WebAction = "find_in_page"
+	// WebActionReadLink reads a link of the user's message. URL holds it.
+	WebActionReadLink WebAction = "read_link"
+)
+
+// WebStep is one step the model took on the web, as it happens. A search step
+// with three queries is three steps.
+type WebStep struct {
+	Tool   WebToolName `json:"tool"`
+	Action WebAction   `json:"action"`
+	Query  string      `json:"query,omitempty"`
+	URL    string      `json:"url,omitempty"`
+}
+
+// Source is a page the turn found or read. A page that was read or opened
+// carries its link, with a title when the page has one, and nothing else: a
+// read page can arrive as a link alone.
+type Source struct {
+	Title    string `json:"title,omitempty"`
+	URL      string `json:"url"`
+	SiteName string `json:"site_name,omitempty"`
+	Snippet  string `json:"snippet,omitempty"`
+}
+
+// Citation ties a part of the reply to the page that supports it. CitedText
+// is that part of the reply.
+type Citation struct {
+	URL       string `json:"url"`
+	Title     string `json:"title,omitempty"`
+	CitedText string `json:"cited_text,omitempty"`
+}
+
+// WebUsage counts what a turn did on the web. It is set only on a turn that
+// asked for web tools.
+type WebUsage struct {
+	Searches int `json:"searches"`
+	// Pages counts the pages opened or read, a link that could not be read
+	// included.
+	Pages int `json:"pages"`
+	// Served is false when the model that answered runs no web tools: the
+	// turn was answered without them, and the counts are zero.
+	Served bool `json:"served"`
 }
 
 type chatWire struct {
@@ -272,6 +397,7 @@ type chatWire struct {
 	ResponseStyle        string      `json:"response_style,omitempty"`
 	InputModality        string      `json:"input_modality,omitempty"`
 	Examples             []Example   `json:"examples,omitempty"`
+	WebTools             *WebTools   `json:"web_tools,omitempty"`
 }
 
 func (r ChatRequest) wire(stream bool) (chatWire, error) {
@@ -297,6 +423,9 @@ func (r ChatRequest) wire(stream bool) (chatWire, error) {
 	w.ResponseStyle = r.ResponseStyle
 	w.InputModality = r.InputModality
 	w.Examples = r.Examples
+	if r.WebTools.asks() {
+		w.WebTools = r.WebTools
+	}
 	return w, nil
 }
 
@@ -314,6 +443,10 @@ type Usage struct {
 	CompletionTokens    int                  `json:"completion_tokens"`
 	TotalTokens         int                  `json:"total_tokens"`
 	PromptTokensDetails *PromptTokensDetails `json:"prompt_tokens_details,omitempty"`
+	// WebSearchRequests and WebFetchRequests count the searches and the pages
+	// of a turn that asked for web tools, the same as [WebUsage].
+	WebSearchRequests int `json:"web_search_requests,omitempty"`
+	WebFetchRequests  int `json:"web_fetch_requests,omitempty"`
 }
 
 // PromptTokensDetails breaks the prompt's tokens down.
@@ -339,6 +472,16 @@ type ChatResponse struct {
 	// at once. Compare it with Usage.PromptTokens to know when to condense
 	// a long conversation ([ModeSummarizer]) before it is refused.
 	ContextWindow int `json:"context_window,omitempty"`
+
+	// Sources are the pages a turn with [WebTools] found or read, each
+	// address once, in the order they were first seen.
+	Sources []Source `json:"sources,omitempty"`
+	// Citations tie parts of the reply to their pages, in reply order.
+	Citations []Citation `json:"citations,omitempty"`
+	// Web is nil on a turn that did not ask for web tools. After a stream
+	// that was cut it holds the counts of the last usage event that arrived,
+	// which for a turn cut early are the first event's zeros.
+	Web *WebUsage `json:"web,omitempty"`
 
 	Marketplaces []string `json:"-"`
 }
@@ -387,11 +530,19 @@ const (
 	ChatReasoning ChatEventType = "reasoning"
 	// ChatToolCall carries a piece of a tool call in ToolCall.
 	ChatToolCall ChatEventType = "tool_call"
-	// ChatUsage carries the token counts. It can arrive more than once;
-	// the last one counts.
+	// ChatUsage carries the token counts, and Web on a turn that asked for
+	// web tools. It can arrive more than once; the last one counts.
 	ChatUsage ChatEventType = "usage"
 	// ChatMetered carries the charge.
 	ChatMetered ChatEventType = "metered"
+	// ChatWebTool carries one step on the web in WebTool, as it happens.
+	ChatWebTool ChatEventType = "web_tool"
+	// ChatSources carries pages found or read in Sources. An address is
+	// sent once per turn.
+	ChatSources ChatEventType = "sources"
+	// ChatCitation carries one citation in Citation. It follows the text it
+	// supports.
+	ChatCitation ChatEventType = "citation"
 )
 
 // ChatEvent is one event of a streamed turn.
@@ -403,7 +554,12 @@ type ChatEvent struct {
 	// piece of its arguments. [ChatStream.Response] holds the whole calls.
 	ToolCall *ToolCallPiece
 	Usage    *Usage
+	// Web rides a usage event of a turn that asked for web tools.
+	Web      *WebUsage
 	Metered  *Metered
+	WebTool  *WebStep
+	Sources  []Source
+	Citation *Citation
 }
 
 // ToolCallPiece is one piece of a streamed tool call.
@@ -425,6 +581,8 @@ type ChatStream struct {
 	// set after a marker, until the reply's first visible character.
 	started  bool
 	trimLead bool
+	// seen holds the addresses of the sources gathered so far.
+	seen map[string]bool
 }
 
 type chatFrame struct {
@@ -437,6 +595,10 @@ type chatFrame struct {
 	Metered        *Metered        `json:"metered"`
 	ReasoningItems json.RawMessage `json:"reasoning_items"`
 	ContextWindow  int             `json:"context_window"`
+	Web            *WebUsage       `json:"web"`
+	WebTool        *WebStep        `json:"web_tool"`
+	Sources        []Source        `json:"sources"`
+	Citation       *Citation       `json:"citation"`
 }
 
 // ChatStream sends one turn and answers its events as they arrive.
@@ -475,11 +637,19 @@ func (a *Account) ChatStream(ctx context.Context, req ChatRequest) (*ChatStream,
 		cs.text.WriteString(whole.Response)
 		cs.reason.WriteString(whole.Reasoning)
 		cs.started = true
+		// The events get their own copies: a caller that edits one must not
+		// change the gathered answer.
+		if len(whole.Sources) > 0 {
+			s.queue = append(s.queue, ChatEvent{Type: ChatSources, Sources: slices.Clone(whole.Sources)})
+		}
 		if whole.Response != "" {
 			s.queue = append(s.queue, ChatEvent{Type: ChatContent, Text: whole.Response})
 		}
+		for _, c := range whole.Citations {
+			s.queue = append(s.queue, ChatEvent{Type: ChatCitation, Citation: &c})
+		}
 		if whole.Usage != nil {
-			s.queue = append(s.queue, ChatEvent{Type: ChatUsage, Usage: whole.Usage})
+			s.queue = append(s.queue, ChatEvent{Type: ChatUsage, Usage: whole.Usage, Web: copyWeb(whole.Web)})
 		}
 		if whole.Metered != nil {
 			s.queue = append(s.queue, ChatEvent{Type: ChatMetered, Metered: whole.Metered})
@@ -542,7 +712,29 @@ func (cs *ChatStream) decode(typ string, data []byte) (ChatEvent, bool, error) {
 		if f.ContextWindow > 0 {
 			cs.resp.ContextWindow = f.ContextWindow
 		}
-		return ChatEvent{Type: ChatUsage, Usage: f.Usage}, true, nil
+		if f.Web != nil {
+			// The first usage event counts only the question: the last
+			// one holds the turn's searches and pages.
+			cs.resp.Web = f.Web
+		}
+		return ChatEvent{Type: ChatUsage, Usage: f.Usage, Web: copyWeb(f.Web)}, true, nil
+	case ChatWebTool:
+		if f.WebTool == nil {
+			return ChatEvent{}, false, nil
+		}
+		return ChatEvent{Type: ChatWebTool, WebTool: f.WebTool}, true, nil
+	case ChatSources:
+		if len(f.Sources) == 0 {
+			return ChatEvent{}, false, nil
+		}
+		cs.addSources(f.Sources)
+		return ChatEvent{Type: ChatSources, Sources: f.Sources}, true, nil
+	case ChatCitation:
+		if f.Citation == nil {
+			return ChatEvent{}, false, nil
+		}
+		cs.resp.Citations = append(cs.resp.Citations, *f.Citation)
+		return ChatEvent{Type: ChatCitation, Citation: f.Citation}, true, nil
 	case ChatMetered:
 		if f.Metered == nil {
 			return ChatEvent{}, false, nil
@@ -571,6 +763,24 @@ func (cs *ChatStream) flush() (ChatEvent, bool) {
 	return ChatEvent{Type: ChatContent, Text: text}, true
 }
 
+// addSources gathers the sources whose address was not seen yet. The server
+// already sends an address once per turn; this keeps the gathered answer
+// right if it ever does not. A source with no address is kept as it is.
+func (cs *ChatStream) addSources(src []Source) {
+	if cs.seen == nil {
+		cs.seen = map[string]bool{}
+	}
+	for _, s := range src {
+		if s.URL != "" {
+			if cs.seen[s.URL] {
+				continue
+			}
+			cs.seen[s.URL] = true
+		}
+		cs.resp.Sources = append(cs.resp.Sources, s)
+	}
+}
+
 func (cs *ChatStream) addToolPiece(id, name, args string) {
 	if n := len(cs.resp.ToolCalls); id == "" && n > 0 {
 		// Some models send a call's later pieces with no id: they belong
@@ -591,10 +801,18 @@ func (cs *ChatStream) addToolPiece(id, name, args string) {
 }
 
 // Response answers what the stream has gathered so far: the reply, the tool
-// calls rebuilt from their pieces, the usage and the charge. After a stream
-// that failed it holds the part that arrived.
+// calls rebuilt from their pieces, the usage and the charge, and on a turn
+// with [WebTools] the sources, the citations and the last usage event's web
+// counts. After a stream that failed it holds the part that arrived; see
+// [ChatResponse.Web] for what its counts are then. The sources and citations
+// are copies, and so are the tool calls and the web counts: editing them does
+// not change what the stream gathers.
 func (cs *ChatStream) Response() *ChatResponse {
 	out := cs.resp
+	out.ToolCalls = slices.Clone(cs.resp.ToolCalls)
+	out.Sources = slices.Clone(cs.resp.Sources)
+	out.Citations = slices.Clone(cs.resp.Citations)
+	out.Web = copyWeb(cs.resp.Web)
 	out.Response = cs.text.String()
 	if !cs.started {
 		// Only a prefix of the marker ever arrived: it was the whole reply.

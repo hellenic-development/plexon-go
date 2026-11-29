@@ -19,6 +19,10 @@
 // [Client.Company], [Client.TopUpPool], [Client.CreateAccount],
 // [Client.TopUpAccount] and the histories.
 //
+// A chat turn can also search the web or read the links it is sent: set
+// [ChatRequest.WebTools], and read [ChatResponse.Sources],
+// [ChatResponse.Citations] and [ChatResponse.Web] on the answer.
+//
 // Three rules of the API shape the library. The server keeps no conversation,
 // so every chat call sends all of it ([Conversation] holds one). A paid model
 // call takes no idempotency key, so the library never retries: see

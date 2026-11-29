@@ -28,6 +28,18 @@
 
     <form id="form" class="composer" autocomplete="off">
       <div id="tray" class="tray" hidden></div>
+      <fieldset id="web" class="web" hidden>
+        <legend class="visually-hidden">Use the web for your messages</legend>
+        <label class="switch" title="Look things up online. Adds a few seconds">
+          <input id="web-search" type="checkbox"> Search the web
+        </label>
+        <label class="switch" title="Open the links in your message">
+          <input id="web-read" type="checkbox"> Read links
+        </label>
+        <label class="switch" title="Several searches and pages. Slower, and costs more">
+          <input id="web-deep" type="checkbox" disabled> Deep search
+        </label>
+      </fieldset>
       <div class="row">
         <button id="attach" type="button" class="icon" title="Add a picture" aria-label="Add a picture">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM4 16l4.5-4.5 4 4 2.5-2.5L20 18M14.5 9.5h.01"/></svg>
@@ -42,7 +54,7 @@
 
     <details class="dev">
       <summary>For the developer</summary>
-      <p>This page talks only to the shop's own server. That server holds the Plexon company key and this visitor's history, and relays the reply as it is written. For a nutrition question it also runs Plexon's food lookup tool between two calls to the model.</p>
+      <p>This page talks only to the shop's own server. That server holds the Plexon company key and this visitor's history, and relays the reply as it is written. For a nutrition question it also runs Plexon's food lookup tool between two calls to the model. Started with -web, it shows switches to search the web and read links: a message sent with one on goes without the food lookup, and its reply names its sources.</p>
       <dl>
         <dt>Last turn</dt><dd id="dev-turn">none yet</dd>
         <dt>Credits this visitor can use</dt><dd id="dev-balance">not read yet</dd>

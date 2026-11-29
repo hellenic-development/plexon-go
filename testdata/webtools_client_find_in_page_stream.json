@@ -1,0 +1,202 @@
+[
+ {
+  "args": "",
+  "content": "",
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "usage",
+  "usage": {
+   "completion_tokens": 0,
+   "prompt_tokens": 59,
+   "total_tokens": 59
+  },
+  "web": {
+   "pages": 0,
+   "searches": 0,
+   "served": true
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "We need answer. Need",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "open_page",
+   "tool": "web_search",
+   "url": "https://go.dev/doc/devel/release"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "sources": [
+   {
+    "title": "Release History",
+    "url": "https://go.dev/doc/devel/release"
+   }
+  ],
+  "tool_id": "",
+  "type": "sources"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "Page huge. Need find",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "find_in_page",
+   "query": "go1.22.3",
+   "tool": "web_search",
+   "url": "https://go.dev/doc/devel/release"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "Need quote full sentence around",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "open_page",
+   "tool": "web_search",
+   "url": "https://go.dev/doc/devel/release"
+  }
+ },
+ {
+  "args": "",
+  "content": "On the Go Release History page, the sentence containing `go1.22.3` reads:\n\n\u003e “go1.22.3 (released 2024-05-07) includes security fixes to thego command and the net package, as well as bug fixes to the compiler, the runtime, and the net/http package.”",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "content"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "Need answer quote exact full",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "citation": {
+   "cited_text": "On the Go Release History page, the sentence containing `go1.22.3` reads:\n\n\u003e “go1.22.3 (released 2024-05-07) includes security fixes to thego command and the net package, as well as bug fixes to the compiler, the runtime, and the net/http package.”",
+   "title": "Release History",
+   "url": "https://go.dev/doc/devel/release"
+  },
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "citation"
+ },
+ {
+  "args": "",
+  "content": "\n\nThe following sentence adds: “See the Go 1.22.3 milestone on our issue tracker for details.”",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "content"
+ },
+ {
+  "args": "",
+  "citation": {
+   "cited_text": "The following sentence adds: “See the Go 1.22.3 milestone on our issue tracker for details.”",
+   "title": "Release History",
+   "url": "https://go.dev/doc/devel/release"
+  },
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "citation"
+ },
+ {
+  "args": "",
+  "content": "",
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "usage",
+  "usage": {
+   "completion_tokens": 794,
+   "prompt_tokens": 8918,
+   "prompt_tokens_details": {
+    "cached_tokens": 5760
+   },
+   "total_tokens": 9712,
+   "web_fetch_requests": 3
+  },
+  "web": {
+   "pages": 3,
+   "searches": 0,
+   "served": true
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "service_tier": "premium",
+  "tool_id": "",
+  "type": "service_tier"
+ }
+]

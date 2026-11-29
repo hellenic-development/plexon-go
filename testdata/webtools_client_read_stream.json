@@ -1,0 +1,96 @@
+[
+ {
+  "args": "",
+  "content": "",
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "usage",
+  "usage": {
+   "completion_tokens": 0,
+   "prompt_tokens": 36,
+   "total_tokens": 36
+  },
+  "web": {
+   "pages": 0,
+   "searches": 0,
+   "served": true
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "read_link",
+   "tool": "read_url",
+   "url": "https://go.dev/doc/devel/release"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "sources": [
+   {
+    "title": "Release History",
+    "url": "https://go.dev/doc/devel/release"
+   }
+  ],
+  "tool_id": "",
+  "type": "sources"
+ },
+ {
+  "args": "",
+  "content": "The release policy states that each major Go release is supported until there are two newer major releases. During that support window, critical problems (including critical security problems) are fixed in supported releases as needed by issuing minor revisions.",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "content"
+ },
+ {
+  "args": "",
+  "content": "",
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "usage",
+  "usage": {
+   "completion_tokens": 44,
+   "prompt_tokens": 20719,
+   "prompt_tokens_details": {
+    "cached_tokens": 20480
+   },
+   "total_tokens": 20763,
+   "web_fetch_requests": 1
+  },
+  "web": {
+   "pages": 1,
+   "searches": 0,
+   "served": true
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "service_tier": "premium",
+  "tool_id": "",
+  "type": "service_tier"
+ }
+]

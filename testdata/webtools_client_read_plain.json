@@ -1,0 +1,26 @@
+[
+ {
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "response": "The release policy states that each major Go release is supported until there are two newer major releases (for example, Go 1.5 was supported until the Go 1.7 release). During that support window, critical problems—including critical security problems—are fixed in supported releases as needed by issuing minor revisions.",
+  "service_tier": "premium",
+  "sources": [
+   {
+    "title": "Release History",
+    "url": "https://go.dev/doc/devel/release"
+   }
+  ],
+  "success": true,
+  "usage": {
+   "completion_tokens": 63,
+   "prompt_tokens": 20719,
+   "total_tokens": 20782,
+   "web_fetch_requests": 1
+  },
+  "web": {
+   "pages": 1,
+   "searches": 0,
+   "served": true
+  }
+ }
+]

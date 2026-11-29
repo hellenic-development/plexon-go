@@ -2,7 +2,7 @@
 
 A Go client for the [Plexon API](https://plexon.ai/api/), the pay as you go API a company uses to serve its own customers with Plexon's models.
 
-It covers every route a key can call: chat (whole or streamed, with tools), pictures, clips, songs, speech, transcription, hosted tools, balances, and the company's money routes (pool, accounts, top ups, ledgers).
+It covers every route a key can call: chat (whole or streamed, with tools or web search), pictures, clips, songs, speech, transcription, hosted tools, balances, and the company's money routes (pool, accounts, top ups, ledgers).
 
 ```
 go get github.com/hellenic-development/plexon-go
@@ -102,6 +102,46 @@ defer f.Close()
 _, err = plexon.Download(ctx, img.URL, f) // the link is temporary: fetch it now
 ```
 
+## Searching the web
+
+`WebTools` lets the model search the web, or read the links in the user's message, on one turn.
+
+```go
+resp, err := acct.Chat(ctx, plexon.ChatRequest{
+	Messages: []plexon.Message{plexon.UserText("What is the latest stable release of Go?")},
+	WebTools: &plexon.WebTools{Search: true}, // or ReadURLs, or Deep with Search
+})
+if err != nil {
+	return err
+}
+fmt.Println(resp.Response)
+for _, s := range resp.Sources { // each address once, first seen first
+	fmt.Println(s.Title, s.URL)
+}
+for _, c := range resp.Citations { // CitedText is the part of the reply the page supports
+	fmt.Printf("%q: %s\n", c.CitedText, c.URL)
+}
+if resp.Web != nil {
+	fmt.Println(resp.Web.Searches, resp.Web.Pages, resp.Web.Served)
+}
+```
+
+The model decides whether to search, and a search answer is usually cited but not always. A plain search adds about two seconds. `Deep` makes several searches, opens pages and finds text in them in one turn: it took 6 to 41 seconds when measured, and every result and opened page is read as input, so it reads more tokens than a plain search.
+
+`ReadURLs` reads the links of the last user message. One link per message is read reliably; with several only some are, and `Web.Pages` and `Sources` say which came through. A link that cannot be read is not an error: the model says so.
+
+The server refuses `WebTools` together with `Tools`, on a summarizer call, and `Deep` without `Search`. When the model that answers runs no web tools the turn is still served, with `Web.Served` false and zero counts. On a stream the steps arrive as `ChatWebTool` events, then `ChatSources` and `ChatCitation`, and `stream.Response()` gathers them the same way.
+
+What the model does with these switches depends on what it is told and what it has seen. Measured against the live server:
+
+- Turn `Search` and `ReadURLs` on together unless you have a reason not to. With only one of them on, say in the role (`Persona` or `Instructions`) that the other is not available: asked for the missing one, the model can answer with the text of a tool call instead of words (9 times in 10 with `ReadURLs` alone and a question that needs a search).
+- A turn that sends no `Tools` and no `WebTools` should say in its role that it has none, for the same reason.
+- `resp.Message()` carries the reply as plain text. Sources and citations do not go back into the conversation, and a page that was read is in the model's view for that turn only.
+- On a turn that asks for web tools, send the conversation as text only. With your own tool calls and their results in the history, a web turn searched in 4 of 7 draws; as text only, in 5 of 5.
+- A later turn without `WebTools` does not know an earlier one searched, and may withdraw that answer (10 times in 10 when asked "are you sure"). Keep one setting for the whole conversation, or say in the role that earlier replies may have used the web and stand.
+- Calls with and without `WebTools` are cached apart, so switching between turns loses the cached prompt each time.
+- On a plain answer a citation's place in the reply is the end of its `CitedText`. On a stream the `ChatCitation` event follows the text it supports.
+
 ## Errors
 
 Every failure the server reports is a `*plexon.Error` with a stable `Key`. Branch on the key, never on the status or the message: a 429 is not always the same problem.
@@ -164,6 +204,8 @@ Company keys, saved cards and automatic top up are managed in the company panel 
 go run ./_examples/company-chat -key plx_c_...
 ```
 
+Add `-web` to let it search the web and read links: the page then shows the switches, the steps as they happen, the sources and the citations.
+
 ## Options
 
 ```go
@@ -187,7 +229,7 @@ The live tests call a real server and spend real credits. They are skipped unles
 PLEXON_BASE_URL=https://server.plexon.ai PLEXON_COMPANY_KEY=plx_c_... go test -run Live -v
 ```
 
-Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), and `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account.
+Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses.
 
 ## License
 

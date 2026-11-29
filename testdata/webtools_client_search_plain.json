@@ -1,0 +1,73 @@
+[
+ {
+  "citations": [
+   {
+    "cited_text": "The newest stable Go release as of today is Go 1.27.4, released on November 10, 2026",
+    "title": "format - Versions in this module Expand all Collapse all go1 go1.27.4 Nov 10, 2026 go1.27.3 Oct 20, 2026 go1.27.2 Oct 8, 2026 go1.27.1 Se...",
+    "url": "https://pkg.go.dev/internal/trace/traceviewer/format@go1.22.0?tab=versions#1"
+   },
+   {
+    "cited_text": "The newest stable Go release as of today is Go 1.27.4, released on November 10, 2026",
+    "title": "internal",
+    "url": "https://pkg.go.dev/encoding/json/internal@go1.26.5?tab=versions"
+   },
+   {
+    "cited_text": "The newest stable Go release as of today is Go 1.27.4, released on November 10, 2026",
+    "title": "weak package versions - weak",
+    "url": "https://pkg.go.dev/weak@go1.25.1?tab=versions"
+   },
+   {
+    "cited_text": ". This information is sourced from the Go Packages version history pages",
+    "title": "format - Versions in this module Expand all Collapse all go1 go1.27.4 Nov 10, 2026 go1.27.3 Oct 20, 2026 go1.27.2 Oct 8, 2026 go1.27.1 Se...",
+    "url": "https://pkg.go.dev/internal/trace/traceviewer/format@go1.22.0?tab=versions#1"
+   },
+   {
+    "cited_text": ". This information is sourced from the Go Packages version history pages",
+    "title": "weak package versions - weak",
+    "url": "https://pkg.go.dev/weak@go1.25.1?tab=versions"
+   }
+  ],
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "response": "The newest stable Go release as of today is Go 1.27.4, released on November 10, 2026 . This information is sourced from the Go Packages version history pages .",
+  "service_tier": "premium",
+  "sources": [
+   {
+    "site_name": "The Go Programming Language",
+    "snippet": "go1.20 (released 2023-02-01)¶ ... go1.20.1 (released 2023-02-14) ... go1.20.5 (released 2023-06-06) includes four security fixes to thecmd/go and runtime packages ... go1.20.6 (released 2023-07-11) ... thenet/http package, as well as ... go1.20.7 (released 2023-08-01) includes a security fix to thecrypto/tls package, as well as ... go1.20.8 (released 2023-09-06) includes two security fixes to thehtml/template package, as well as ... go1.20.9 (released 2023-10-05) includes one security fix to thecmd/go package, as well as ... go1.20.10 (released 2023-10-10) includes a security fix to thenet/http package. ... go1.20.11 (released 2023-11-07) includes security fixes to thepath/filepath package, as well as",
+    "title": "Release History",
+    "url": "https://go.dev/doc/devel/release?data=us"
+   },
+   {
+    "site_name": "The Go Programming Language",
+    "snippet": "go1.21.0 (released 2023-08-08) Go 1.21.0 is a major release of Go. ... go1.20 (released 2023-02-01) Go 1.20 is a major release of Go.",
+    "title": "Release History",
+    "url": "https://go.dev/doc/devel/release?me=130Wiki\u0026where=CaelLabWiki"
+   },
+   {
+    "site_name": "Go Packages",
+    "snippet": "Versions in this module Expand all Collapse all go1 go1.27.4 Nov 10, 2026 go1.27.3 Oct 20 ... 2026 Changes in this version + type ... uint64 go1.26rc3 Feb 4...",
+    "title": "format - Versions in this module Expand all Collapse all go1 go1.27.4 Nov 10, 2026 go1.27.3 Oct 20, 2026 go1.27.2 Oct 8, 2026 go1.27.1 Se...",
+    "url": "https://pkg.go.dev/internal/trace/traceviewer/format@go1.22.0?tab=versions#1"
+   },
+   {
+    "site_name": "Google",
+    "snippet": "Go 1.9 is released, 24 August 2017 ... Go 1.8 is released, 16 February 2017 ... Go 1.7 is released, 15 August 2016 ... Go 1.6 is released, 17 February 2016 ... Go 1.5 is released, 19 August 2015",
+    "title": "Blog Index - The Go Programming Language",
+    "url": "https://golang.google.cn/blog/all"
+   }
+  ],
+  "success": true,
+  "usage": {
+   "completion_tokens": 59,
+   "prompt_tokens": 5120,
+   "total_tokens": 5179,
+   "web_search_requests": 1
+  },
+  "web": {
+   "pages": 0,
+   "searches": 1,
+   "served": true
+  }
+ }
+]

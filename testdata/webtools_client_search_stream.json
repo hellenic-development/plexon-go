@@ -1,0 +1,201 @@
+[
+ {
+  "args": "",
+  "content": "",
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "usage",
+  "usage": {
+   "completion_tokens": 0,
+   "prompt_tokens": 32,
+   "total_tokens": 32
+  },
+  "web": {
+   "pages": 0,
+   "searches": 0,
+   "served": true
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "search",
+   "query": "When was the latest stable version of Go released",
+   "tool": "web_search"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "search",
+   "query": "site:go.dev release history",
+   "tool": "web_search"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "search",
+   "query": "Go programming language latest release date 2026年3月16日",
+   "tool": "web_search"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "sources": [
+   {
+    "site_name": "The Go Programming Language",
+    "snippet": "go1.21.0 (released 2023-08-08) Go 1.21.0 is a major release of Go. ... go1.20 (released 2023-02-01) Go 1.20 is a major release of Go.",
+    "title": "Release History",
+    "url": "https://tip.golang.org/doc/devel/release"
+   },
+   {
+    "site_name": "Go Packages",
+    "snippet": "Versions in this module Expand all Collapse all v1 v1.17.1 Nov 13, 2026 v1.17.0 Oct 13, 2026 v1.17.0-rc2 Oct 13, 2026 v1.16.2 Jul 30...",
+    "title": "versionservice - Versions in this module Expand all Collapse all v1 v1.17.1 Nov 13, 2026 v1.17.0 Oct 13, 2026 v1.17.0-rc2 Oct 13, 2026 v1.16.2 Ju...",
+    "url": "https://pkg.go.dev/github.com/percona/everest@v1.16.0-rc1/pkg/version_service?tab=versions#1"
+   },
+   {
+    "site_name": "The Go Programming Language",
+    "snippet": "Minor revisions¶ ... Go 1.21.0 is a major release of Go. ... go1.20 (released 2023-02-01)¶ Go 1.20 is a major release of Go. ... go1.20.1",
+    "title": "Release History",
+    "url": "https://go.dev/doc/devel/release?data=us"
+   },
+   {
+    "site_name": "oldstack-dot-golang-org.appspot.com",
+    "snippet": "go1.26.0 (released 2026-02-10)¶ ... go1.26.1 (released 2026-03-05) includes security fixes to thecrypto/x509 ... go1.26.2 (released 2026-04-07) includes security fixes to thego command...",
+    "title": "Release History - Release History",
+    "url": "https://oldstack-dot-golang-org.appspot.com/go.dev/doc/devel/release#1"
+   }
+  ],
+  "tool_id": "",
+  "type": "sources"
+ },
+ {
+  "args": "",
+  "content": "Based on the search results, there is conflicting information about the latest stable Go release, so a definitive answer cannot be provided from the available sources. One source indicates **Go 1.26** was released on **February 10, 2026** ",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "content"
+ },
+ {
+  "args": "",
+  "citation": {
+   "cited_text": "Based on the search results, there is conflicting information about the latest stable Go release, so a definitive answer cannot be provided from the available sources. One source indicates **Go 1.26** was released on **February 10, 2026**",
+   "title": "_content/blog/go1.26.md - title: Go 1.26 is released date: 2026-02-10 by:",
+   "url": "https://go.googlesource.com/website/+/7a7f59d531aa75c41fc908545dc24623610b1ba6/_content/blog/go1.26.md#1"
+  },
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "citation"
+ },
+ {
+  "args": "",
+  "citation": {
+   "cited_text": "Based on the search results, there is conflicting information about the latest stable Go release, so a definitive answer cannot be provided from the available sources. One source indicates **Go 1.26** was released on **February 10, 2026**",
+   "title": "Go 1.26 is released",
+   "url": "https://golang.google.cn/blog/go1.26"
+  },
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "citation"
+ },
+ {
+  "args": "",
+  "content": ", while another source lists **Go 1.27.0** as released on **August 19, 2026** ",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "content"
+ },
+ {
+  "args": "",
+  "citation": {
+   "cited_text": ", while another source lists **Go 1.27.0** as released on **August 19, 2026**",
+   "title": "Release History - Release History",
+   "url": "https://oldstack-dot-golang-org.appspot.com/go.dev/doc/devel/release#1"
+  },
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "citation"
+ },
+ {
+  "args": "",
+  "content": ".",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "content"
+ },
+ {
+  "args": "",
+  "content": "",
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "usage",
+  "usage": {
+   "completion_tokens": 90,
+   "prompt_tokens": 7261,
+   "total_tokens": 7351,
+   "web_search_requests": 1
+  },
+  "web": {
+   "pages": 0,
+   "searches": 1,
+   "served": true
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "service_tier": "premium",
+  "tool_id": "",
+  "type": "service_tier"
+ }
+]

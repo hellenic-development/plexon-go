@@ -194,6 +194,55 @@ h1 {
 
 .msg.assistant.looking:has(.text:not(:empty))::after { content: " Looking that up"; }
 
+/* A step on the web, in the server's words. A real element, so a screen
+   reader reads it out. */
+.msg .step {
+  margin: 0;
+  color: var(--soft);
+  font-style: italic;
+}
+
+/* A citation mark, and the sources listed under a reply. */
+.msg .text sup.cite { line-height: 0; }
+
+.msg .text .cite a {
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--mine);
+  color: var(--crust-dark);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.msg .text .cite a:hover { background: var(--line); }
+
+.sources {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  white-space: normal;
+}
+
+.sources ol, .sources ul { margin: 0; padding-left: 22px; }
+.sources ul { list-style: disc; }
+.sources details { margin-top: 4px; }
+.sources details ul { margin-top: 2px; }
+.sources summary { color: var(--soft); cursor: pointer; }
+.sources li { margin: 2px 0; }
+.sources a { color: var(--crust-dark); text-underline-offset: 2px; }
+.sources .site { color: var(--soft); }
+
+.web-note {
+  margin: 8px 0 0;
+  color: var(--soft);
+  font-size: 13px;
+  font-style: italic;
+  white-space: normal;
+}
+
 .msg.stopped::after {
   content: " (stopped)";
   color: var(--soft);
@@ -253,6 +302,42 @@ h1 {
   font-size: 14px;
   line-height: 20px;
   cursor: pointer;
+}
+
+/* The web switches. Each is a checkbox in a pill; a pill that is on takes
+   the colour of the composer's focus. */
+.web {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--soft);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.switch:hover { border-color: var(--crust); color: var(--crust-dark); }
+.switch:has(input:checked) { border-color: var(--crust); background: var(--mine); color: var(--crust-dark); }
+.switch:has(input:disabled) { opacity: 0.5; cursor: default; }
+.switch:has(input:disabled):hover { border-color: var(--line); color: var(--soft); }
+.switch input { margin: 0; accent-color: var(--crust); }
+
+.switch input:focus-visible {
+  outline: 2px solid var(--crust);
+  outline-offset: 2px;
 }
 
 .icon {

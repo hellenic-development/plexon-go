@@ -1,0 +1,273 @@
+[
+ {
+  "args": "",
+  "content": "",
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "usage",
+  "usage": {
+   "completion_tokens": 0,
+   "prompt_tokens": 58,
+   "total_tokens": 58
+  },
+  "web": {
+   "pages": 0,
+   "searches": 0,
+   "served": true
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "We need answer newest stable",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "search",
+   "query": "Go latest stable release June 2025 release date official",
+   "tool": "web_search"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "sources": [
+   {
+    "site_name": "20210216t214745-dot-golang-org.appspot.com",
+    "snippet": "This page summarizes the changes between official stable releases of Go. ... go1.25.0 (released 2025-08-12)¶ ... go1.24.4 (released 2025-06-05) includes security fixes to thecrypto/x509, net/http, and os packages...",
+    "title": "Release History",
+    "url": "https://20210216t214745-dot-golang-org.appspot.com/go.dev/doc/devel/release"
+   },
+   {
+    "site_name": "GitHub",
+    "snippet": "Go 1.27 (2026-08-19) ... - Go 1.25 (2025-08-12) - Go 1.24 (2025-02-11)",
+    "title": "Go语言版本发布记录",
+    "url": "https://github.com/gogf/gf-site/blob/9a0e42465298078c7e089605c45de8a4a3bc7838/docs/release/golang/index.md"
+   },
+   {
+    "site_name": "GitHub",
+    "snippet": "Go maintains a release cadence of a major version every six months, typically in February and August. ## Version List - Go 1.27 (2026-08-19) ... - Go 1.25 (2025-08-12) - Go 1.24 (2025-02-11)",
+    "title": "Go Release Notes",
+    "url": "https://github.com/gogf/gf-site/blob/9a0e42465298078c7e089605c45de8a4a3bc7838/i18n/en/release/golang/index"
+   },
+   {
+    "site_name": "Go Telemetry",
+    "snippet": "// Releases summarizes the changes between official stable releases of Go. ... Date: Date{2025, 11, 5}, Version: Version{1, 25, 4}, Bug: \u0026FixSummary{ ... Date{2025, 6, 5}, Version: Version{1...",
+    "title": "internal/history/release.go - website",
+    "url": "https://go.itab.gvisor.googlesource.com/website/+/5713397e2f6aae1a14d9b1e141292be78fc626eb/internal/history/release.go"
+   }
+  ],
+  "tool_id": "",
+  "type": "sources"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "Search results confusing because future",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "open_page",
+   "tool": "web_search",
+   "url": "https://20210216t214745-dot-golang-org.appspot.com/go.dev/doc/devel/release"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "This is weird snapshot from",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "search",
+   "query": "site:go.dev/doc/devel/release go1.24.4 released 2025-06-05",
+   "tool": "web_search"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "sources": [
+   {
+    "site_name": "The Go Programming Language",
+    "snippet": "This page summarizes the changes between official stable releases of Go. ... go1.26.4 (released 2026-06-02) includes security fixes to thecrypto/x509, mime, and net/textproto packages, as well as",
+    "title": "Release History",
+    "url": "https://go.dev/doc/devel/release?me=130Wiki\u0026where=CaelLabWiki"
+   }
+  ],
+  "tool_id": "",
+  "type": "sources"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "Open official.",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "open_page",
+   "tool": "web_search",
+   "url": "https://go.dev/doc/devel/release?me=130Wiki\u0026where=CaelLabWiki"
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "Official current page has future",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "web_tool",
+  "web_tool": {
+   "action": "open_page",
+   "tool": "web_search",
+   "url": "https://go.dev/doc/devel/release?me=130Wiki\u0026where=CaelLabWiki"
+  }
+ },
+ {
+  "args": "",
+  "content": "As of June 9, 2025, the newest stable Go release is **Go 1.24.4**, released on **June 5, 2025**. The official Go Release History lists `go1.24.4` as released on 2025-06-05",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "content"
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "reasoning": "Need answer exactly two sentences",
+  "tool_id": "",
+  "type": "reasoning"
+ },
+ {
+  "args": "",
+  "citation": {
+   "cited_text": "As of June 9, 2025, the newest stable Go release is **Go 1.24.4**, released on **June 5, 2025**. The official Go Release History lists `go1.24.4` as released on 2025-06-05",
+   "title": "Release History",
+   "url": "https://go.dev/doc/devel/release?me=130Wiki\u0026where=CaelLabWiki"
+  },
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "citation"
+ },
+ {
+  "args": "",
+  "content": ".",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "content"
+ },
+ {
+  "args": "",
+  "content": "",
+  "context_limit": 1000000,
+  "context_window": 872000,
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "tool_id": "",
+  "type": "usage",
+  "usage": {
+   "completion_tokens": 773,
+   "prompt_tokens": 31474,
+   "prompt_tokens_details": {
+    "cached_tokens": 20992
+   },
+   "total_tokens": 32247,
+   "web_fetch_requests": 3,
+   "web_search_requests": 2
+  },
+  "web": {
+   "pages": 3,
+   "searches": 2,
+   "served": true
+  }
+ },
+ {
+  "args": "",
+  "content": "",
+  "error": "",
+  "is_done": false,
+  "name": "",
+  "service_tier": "premium",
+  "tool_id": "",
+  "type": "service_tier"
+ }
+]

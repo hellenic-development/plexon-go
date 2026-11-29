@@ -1,7 +1,8 @@
 // The page knows one server: the shop's own. It never sees a Plexon key, a
 // handle or the history format. It sends a message, with pictures when the
-// customer attached some, and reads the reply as five kinds of event: picture,
-// delta, tool, done, error.
+// customer attached some and the web switches when the server offers them,
+// and reads the reply as eight kinds of event: picture, delta, tool, step,
+// results, cite, done, error.
 
 const log = document.getElementById('log');
 const empty = document.getElementById('empty');
@@ -15,19 +16,25 @@ const fileInput = document.getElementById('file');
 const tray = document.getElementById('tray');
 const devTurn = document.getElementById('dev-turn');
 const devBalance = document.getElementById('dev-balance');
+const webBox = document.getElementById('web');
+const webSearch = document.getElementById('web-search');
+const webRead = document.getElementById('web-read');
+const webDeep = document.getElementById('web-deep');
 
 const MAX_PICTURES = 3;
 const MAX_SIDE = 1568; // a photo is shrunk to this before it is sent
 
 let running = null; // the AbortController of the turn in flight
 let pending = []; // pictures attached to the message being written, as data URIs
+let webOffered = false; // the server was started with -web
 
 // --- Following the bottom ---------------------------------------------------
 //
 // The log follows new text as long as the customer is at the bottom. Scrolling
 // up to read an older message lets go of it; scrolling back down takes hold
 // again. One observer covers every way the log grows: a new message, a piece
-// of a reply, a picture that finished loading, a status line.
+// of a reply, a picture that finished loading, a status line, a list of
+// results opened.
 
 let following = true;
 let placedAt = 0; // where the last toBottom left the log
@@ -58,7 +65,7 @@ log.addEventListener('scroll', settle);
 new MutationObserver(() => {
   if (following && log.scrollTop >= placedAt - 40) toBottom();
   else following = false;
-}).observe(log, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+}).observe(log, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'open'] });
 
 new ResizeObserver(() => {
   if (following) toBottom();
@@ -79,6 +86,21 @@ function reseat() {
 // HTML that could act. The second step is not optional. A model repeats what
 // it reads, and it reads what customers write and what tools return, so a
 // reply is untrusted input like any other.
+//
+// A citation mark is kept in the reply's text as a placeholder: two
+// private-use characters around this page load's random value and the mark's
+// number. Markdown leaves it alone, and placeMarks turns it into a link after
+// the Markdown is rendered. Text in a reply cannot spell out a mark, since it
+// cannot know the value.
+
+const NONCE = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
+const MARK_OPEN = '\u{E000}' + NONCE + ':';
+const MARK_CLOSE = '\u{E001}';
+const MARK_BODY = MARK_OPEN + '\\d+' + MARK_CLOSE;
+const MARK = new RegExp('^' + MARK_OPEN + '(\\d+)' + MARK_CLOSE + '$');
+const MARKS = new RegExp('(' + MARK_BODY + ')');
+const ALL_MARKS = new RegExp(MARK_BODY, 'g');
+const markOf = (n) => MARK_OPEN + n + MARK_CLOSE;
 
 marked.use({
   gfm: true,
@@ -91,6 +113,10 @@ marked.use({
       token.type = 'link';
       token.tokens = [{ type: 'text', raw: label, text: label, escaped: false }];
     }
+    // A mark right after a bare address is read as part of it. It leaves the
+    // address here, before the cleaning: taken out after it, a mark in the
+    // middle of an address could leave one the cleaning never saw.
+    if (token.type === 'link') token.href = token.href.replace(ALL_MARKS, '');
   },
 });
 
@@ -126,6 +152,218 @@ function renderMarkdown(el, text) {
   }
 }
 
+// --- Sources and citation marks ---------------------------------------------
+//
+// A reply that used the web carries marks: a small number at the end of the
+// text a source supports. The server numbers a source at its first citation,
+// so the marks read 1, 2, 3 in order. Under the reply the page lists the
+// cited sources by those numbers, and folds the other pages the web turn
+// found below them, unnumbered.
+//
+// Every address and title here came from a search result or a page the model
+// read, so they are untrusted like the reply itself. They go into the page
+// through DOM calls and textContent, never into HTML as a string, and an
+// address is only ever a link the customer may open in a new tab: the page
+// never loads it.
+
+const isWebAddress = (address) => /^https?:\/\//i.test(address);
+
+function hostOf(address) {
+  try {
+    return new URL(address).hostname;
+  } catch {
+    return address;
+  }
+}
+
+// sourceLink answers a link to a source, opened in a new tab that learns
+// nothing about this page.
+function sourceLink(src, text) {
+  const a = document.createElement('a');
+  a.href = src.url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer nofollow';
+  a.textContent = text;
+  return a;
+}
+
+function citeMark(src) {
+  const sup = document.createElement('sup');
+  sup.className = 'cite';
+  const a = sourceLink(src, String(src.n));
+  const name = src.title || hostOf(src.url);
+  a.title = name;
+  a.setAttribute('aria-label', `Source ${src.n}: ${name}`);
+  sup.appendChild(a);
+  return sup;
+}
+
+// placeMarks turns the placeholders in a rendered reply into marks. A mark
+// for a number the page has no source for, or one that is not a web address,
+// is dropped. A mark that falls inside a link of the reply goes right after
+// that link, since a link cannot hold another.
+function placeMarks(el, sources) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const found = [];
+  while (walker.nextNode()) {
+    if (walker.currentNode.nodeValue.includes(MARK_OPEN)) found.push(walker.currentNode);
+  }
+  for (const node of found) {
+    const words = document.createDocumentFragment();
+    const marks = [];
+    for (const piece of node.nodeValue.split(MARKS)) {
+      const m = MARK.exec(piece);
+      if (!m) {
+        if (piece) words.append(piece);
+        continue;
+      }
+      const src = sources.get(Number(m[1]));
+      if (!src || !isWebAddress(src.url)) continue;
+      if (node.parentElement.closest('a')) marks.push(citeMark(src));
+      else words.append(citeMark(src));
+    }
+    const link = node.parentElement.closest('a');
+    node.replaceWith(words);
+    if (link && marks.length) link.after(...marks);
+  }
+}
+
+// renderReply shows a reply with its marks.
+function renderReply(el, raw, sources) {
+  renderMarkdown(el, raw);
+  placeMarks(el, sources);
+}
+
+// A line a mark must not be glued to: a code fence, a rule, a heading's
+// underline.
+const BLOCK_LINE = /^ {0,3}(?:`{3,}|~{3,}|(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,}|=+) *$/;
+const TABLE_ROW = /^ {0,3}\|.*\|$/;
+
+// withMark answers text with a mark put at its end, where the Markdown still
+// reads it. Both the live reply and a reloaded one place their marks through
+// it, so the two always render alike.
+//
+// Glued to a fence, a rule or a heading's underline, the mark turns that line
+// into words: the rest of a reply would render inside a code block. So it
+// goes on the next line. After a table row it would be a cell past the last
+// column and be dropped, so it goes inside the row's last cell. Right after
+// closing underscores it stops them closing, so it goes just inside them.
+// After a line break it would open the next line: it would fold the next list
+// item into the last one, or start the next paragraph. So it goes before the
+// break, at the end of the words.
+function withMark(text, mark) {
+  const body = text.replace(/\s+$/, '');
+  const tail = text.slice(body.length);
+  const broken = tail.includes('\n');
+  const last = body.slice(body.lastIndexOf('\n') + 1);
+  if (body !== '' && BLOCK_LINE.test(last)) {
+    return body + (broken ? tail : '\n') + mark;
+  }
+  if (TABLE_ROW.test(last)) {
+    let at = body.length - 1;
+    while (body[at - 1] === ' ') at--;
+    return body.slice(0, at) + mark + body.slice(at) + tail;
+  }
+  const closing = (tail === '' || broken) && /(?<=[^\s_])_+$/.exec(body);
+  if (closing) return body.slice(0, closing.index) + mark + body.slice(closing.index) + tail;
+  if (broken) return body + mark + tail;
+  return text + mark;
+}
+
+// withMarks puts a reply's kept marks back into its text, for a page that was
+// reloaded. A mark's place counts the text as this page's strings do, and it
+// is placed the way the live reply placed it.
+function withMarks(text, marks) {
+  let out = '';
+  let at = 0;
+  for (const m of [...marks].sort((a, b) => a.at - b.at)) {
+    const cut = Math.min(Math.max(m.at, at), text.length);
+    out = withMark(out + text.slice(at, cut), markOf(m.n));
+    at = cut;
+  }
+  return out + text.slice(at);
+}
+
+// sourceList answers a list of sources: the title as the link, the site name
+// beside it, and the number when the source has one.
+function sourceList(tag, sources, label) {
+  const list = document.createElement(tag);
+  if (label) list.setAttribute('aria-label', label);
+  for (const src of sources) {
+    const item = document.createElement('li');
+    if (src.n) item.value = src.n;
+    const name = src.title || hostOf(src.url);
+    if (isWebAddress(src.url)) item.appendChild(sourceLink(src, name));
+    else item.append(name);
+    if (src.site && src.site !== name) {
+      const site = document.createElement('span');
+      site.className = 'site';
+      site.textContent = src.site;
+      item.append(' ', site);
+    }
+    list.appendChild(item);
+  }
+  return list;
+}
+
+// addSources lists under a reply the sources it cited, in number order, and
+// folds the other pages the web turn found below them. A reply that cites
+// nothing lists the pages found: the first five, the rest folded the same way.
+function addSources(el, cited, results) {
+  const numbered = [...cited.values()].sort((a, b) => a.n - b.n);
+  const citedURLs = new Set(numbered.map((s) => s.url));
+  let rest = results.filter((r) => !citedURLs.has(r.url));
+  if (numbered.length === 0 && rest.length === 0) return;
+  const box = document.createElement('div');
+  box.className = 'sources';
+  if (numbered.length > 0) {
+    box.appendChild(sourceList('ol', numbered, 'Sources'));
+  } else {
+    box.appendChild(sourceList('ul', rest.slice(0, 5), 'Pages found'));
+    rest = rest.slice(5);
+  }
+  if (rest.length > 0) {
+    const more = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = rest.length === 1 ? '1 more result' : `${rest.length} more results`;
+    more.append(summary, sourceList('ul', rest, 'More results'));
+    box.appendChild(more);
+  }
+  el.appendChild(box);
+}
+
+// addStep puts an empty, hidden status line under a new reply's text. It is
+// there before the first step arrives: some screen readers skip a status line
+// that is created and filled in the same task.
+function addStep(reply) {
+  const step = document.createElement('p');
+  step.className = 'step';
+  step.setAttribute('role', 'status');
+  step.hidden = true;
+  textOf(reply).after(step);
+}
+
+// showStep shows one step on the web in the reply's status line, in the
+// server's words. A screen reader reads it out as it changes.
+function showStep(reply, text) {
+  const step = reply.querySelector('.step');
+  if (!step) return;
+  step.hidden = false;
+  step.textContent = text;
+}
+
+function hideStep(reply) {
+  const step = reply.querySelector('.step');
+  if (step) step.hidden = true;
+}
+
+function addWebNote(el) {
+  const note = document.createElement('p');
+  note.className = 'web-note';
+  note.textContent = 'The web was not available for this answer.';
+  el.appendChild(note);
+}
+
 // --- Messages ---------------------------------------------------------------
 
 // addPicture shows a picture in a message, above its words.
@@ -143,7 +381,10 @@ function addPicture(el, src) {
   row.appendChild(img);
 }
 
-function addMessage(role, text, pictures = []) {
+// addMessage shows a message. A reply from the history may carry what it had
+// when it was written: its marks, the sources they number, the other pages
+// found, and the note that the web was not available.
+function addMessage(role, text, pictures = [], view = {}) {
   empty.hidden = true;
   following = true; // a new message always comes into view
   const el = document.createElement('div');
@@ -151,10 +392,16 @@ function addMessage(role, text, pictures = []) {
   for (const src of pictures) addPicture(el, src);
   const body = document.createElement('div');
   body.className = 'text';
-  // The customer's own words stay plain text. A reply is Markdown.
-  if (role === 'assistant') renderMarkdown(body, text);
-  else body.textContent = text;
   el.appendChild(body);
+  // The customer's own words stay plain text. A reply is Markdown.
+  if (role === 'assistant') {
+    const cited = new Map((view.sources || []).map((s) => [s.n, s]));
+    renderReply(body, withMarks(text, view.marks || []), cited);
+    addSources(el, cited, view.results || []);
+    if (view.no_web) addWebNote(el);
+  } else {
+    body.textContent = text;
+  }
   log.appendChild(el);
   toBottom();
   return el;
@@ -303,17 +550,25 @@ async function readEvents(body, onEvent) {
 async function send(text, pictures = []) {
   const mine = addMessage('user', text, pictures);
   const reply = addMessage('assistant', '');
+  addStep(reply);
   const words = textOf(reply);
-  let raw = ''; // the reply as it was written, before it is rendered
+  let raw = ''; // the reply as it was written, with its marks, before it is rendered
+  const cited = new Map(); // the reply's cited sources by number
+  const results = []; // the pages the web turn found, in the order found
+  let noWeb = false; // the turn asked for the web and the model had none
   reply.classList.add('writing');
   const controller = new AbortController();
   setRunning(controller);
   let finished = false;
+  const ask = { message: text, images: pictures };
+  if (webOffered) {
+    ask.web = { search: webSearch.checked, read_urls: webRead.checked, deep: webSearch.checked && webDeep.checked };
+  }
   try {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text, images: pictures }),
+      body: JSON.stringify(ask),
       signal: controller.signal,
     });
     if (!res.ok) {
@@ -326,12 +581,27 @@ async function send(text, pictures = []) {
         addPicture(mine, ev.text);
       } else if (ev.type === 'tool') {
         reply.classList.add('looking');
+      } else if (ev.type === 'step') {
+        // One step on the web, worded by the server. The latest one shows
+        // until text arrives, and again between the pieces of a deep search.
+        reply.classList.remove('writing');
+        showStep(reply, ev.text);
+      } else if (ev.type === 'results') {
+        results.push(...(ev.sources || []));
+      } else if (ev.type === 'cite') {
+        // The mark goes at the end of the text written so far. Its first
+        // citation brings the source, with its number.
+        if (ev.source) cited.set(ev.source.n, ev.source);
+        raw = withMark(raw, markOf(ev.n));
+        renderReply(words, raw, cited);
       } else if (ev.type === 'delta') {
         reply.classList.remove('looking', 'writing');
+        hideStep(reply);
         raw += ev.text;
-        renderMarkdown(words, raw);
+        renderReply(words, raw, cited);
       } else if (ev.type === 'done') {
         finished = true;
+        noWeb = ev.no_web === true;
         const tokens = (ev.tokens || 0).toLocaleString('en');
         devTurn.textContent = `${tokens} tokens, ${(ev.cost_credits || 0).toFixed(4)} credits`;
       } else if (ev.type === 'error') {
@@ -362,6 +632,12 @@ async function send(text, pictures = []) {
     }
   } finally {
     reply.classList.remove('writing', 'looking');
+    reply.querySelector('.step')?.remove();
+    // A reply that stays, whole or stopped, lists the sources it used.
+    if (reply.isConnected) {
+      addSources(reply, cited, results);
+      if (noWeb) addWebNote(reply);
+    }
     setRunning(null);
     loadBalance();
   }
@@ -371,8 +647,30 @@ async function loadHistory() {
   const res = await fetch('/api/history');
   if (!res.ok) return;
   const { messages } = await res.json();
-  for (const m of messages) addMessage(m.role, m.text, m.images || []);
+  for (const m of messages) addMessage(m.role, m.text, m.images || [], m);
 }
+
+// loadConfig shows the web switches when the server offers them. They start
+// off, and stay as the visitor sets them for the next messages: every search
+// adds its results to the turn's cost, so using the web is the visitor's
+// choice, not the page's.
+async function loadConfig() {
+  try {
+    const res = await fetch('/api/config');
+    if (!res.ok) return;
+    const body = await res.json();
+    webOffered = body.web === true;
+    webBox.hidden = !webOffered;
+  } catch {
+    // Without the config the page offers what it always did.
+  }
+}
+
+// Deep search is a kind of search: it can only be on while Search is.
+webSearch.addEventListener('change', () => {
+  webDeep.disabled = !webSearch.checked;
+  if (!webSearch.checked) webDeep.checked = false;
+});
 
 async function loadBalance() {
   try {
@@ -431,6 +729,7 @@ document.querySelectorAll('.starter').forEach((btn) => {
   });
 });
 
+loadConfig();
 loadHistory();
 loadBalance();
 input.focus();
