@@ -170,7 +170,7 @@ func TestHistoryPagesByCursor(t *testing.T) {
 
 	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	var ids []int64
-	for e, err := range c.PoolUsage(context.Background(), plexon.HistoryQuery{Limit: 2, From: from, Customer: "order+77"}) {
+	for e, err := range c.PoolUsage(context.Background(), plexon.PoolUsageQuery{HistoryQuery: plexon.HistoryQuery{Limit: 2, From: from, Customer: "order+77"}}) {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -199,7 +199,7 @@ func TestHistoryStopsOnARepeatedCursor(t *testing.T) {
 	fs.On("GET /auth/company/payg/pool-usage", fakeserver.JSON(200, `{"entries": [], "next_cursor": "same"}`))
 	var last error
 	n := 0
-	for _, err := range c.PoolUsage(context.Background(), plexon.HistoryQuery{}) {
+	for _, err := range c.PoolUsage(context.Background(), plexon.PoolUsageQuery{}) {
 		last = err
 		if n++; n > 5 {
 			t.Fatal("the loop did not stop")

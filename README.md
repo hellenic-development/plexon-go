@@ -2,7 +2,7 @@
 
 A Go client for the [Plexon API](https://plexon.ai/api/), the pay as you go API a company uses to serve its own customers with Plexon's models.
 
-It covers every route a key can call: chat (whole or streamed, with tools or web search), pictures, clips, songs, speech, transcription, the hosted tools (nutrition, web search and page reads), balances, and the company's money routes (pool, accounts, top ups, ledgers).
+It covers every route a key can call: chat (whole or streamed, with tools or web search), pictures, clips, songs, speech, transcription, the hosted tools (nutrition, web search and page reads), balances, and the company's money routes (pool, accounts, top ups, ledgers, desktop access).
 
 ```
 go get github.com/hellenic-development/plexon-go
@@ -251,6 +251,41 @@ Amounts you send are `plexon.USD`, held as whole cents (`plexon.Dollars(20)`, `p
 
 Company keys, saved cards and automatic top up are managed in the company panel on plexon.ai. A key cannot call those routes, so they are not in this library.
 
+## Desktop access
+
+Your people can use the Plexon desktop app from your pool, inside amounts you set for each calendar month (UTC). The switch turns it on, the share caps what the desktop app as a whole may draw in a month, and an amount caps each person: the highest amount among their groups, else your company's own amount.
+
+```go
+// On, with at most 500 dollars a month for the desktop app and 20 for each person in no group.
+access, err := client.SetDesktopAccess(ctx,
+	plexon.WithDesktopEnabled(true),
+	plexon.WithMonthlyShare(plexon.Dollars(500)),
+	plexon.WithMemberAmount(plexon.Dollars(20)))
+fmt.Println(access.DesktopThisMonth.Credits, access.SoftwareThisMonth.Credits)
+
+// A change names only what it changes: this one empties the share and keeps the rest.
+_, err = client.SetDesktopAccess(ctx, plexon.WithoutMonthlyShare())
+
+// The sales group gets 50 dollars each. ClearGroupAmount makes it follow the company amount again.
+_, err = client.SetGroupAmount(ctx, salesGroupID, plexon.Dollars(50))
+
+for m, err := range client.DesktopMembers(ctx, plexon.DesktopMembersQuery{GroupID: salesGroupID}) {
+	if err != nil {
+		return err
+	}
+	fmt.Println(m.Email, m.AmountFrom, m.Drawn.Credits, m.Left.Credits)
+}
+
+// Only what the desktop app drew from the pool.
+for e, err := range client.PoolUsage(ctx, plexon.PoolUsageQuery{Use: plexon.PoolUseDesktop}) {
+	...
+}
+```
+
+An amount of 0 is a real amount: it lets nobody draw the pool under it (people still spend their own credits). Taking an amount away has its own call (`WithoutMonthlyShare`, `WithoutMemberAmount`, `ClearGroupAmount`), so a zero value never empties one by accident. Amounts go in with at most two decimals, up to 1,000,000 dollars; anything else answers `invalid_amount` and changes nothing.
+
+The amounts bind a person's own use: the desktop app, and the calls of a user key that person made themselves. A call with your company key, or with a user key your company made for an account, is your software, and only the pool bounds it. When a limit stops a person's call, the error is `credits_exhausted` with `CompanyLimit` set to `member`, `share` or `off`, and `ResetsAt` for the first two; a refusal that arrives on a stream that is already open carries only the sentence (`InStream` is then true).
+
 ## The example
 
 [`_examples/company-chat`](_examples/company-chat) is a small company server with a chat page for its customers: the browser talks to the Go server, the Go server holds the key and each customer's history and relays the reply as it is written.
@@ -281,10 +316,10 @@ Read the note on `WithHTTPOptions` before setting `httpclient.Retry` or `httpcli
 The live tests call a real server and spend real credits. They are skipped unless both variables are set:
 
 ```
-PLEXON_BASE_URL=https://server.plexon.ai PLEXON_COMPANY_KEY=plx_c_... go test -run Live -v
+PLEXON_BASE_URL=https://server.plexon.ai PLEXON_COMPANY_KEY=plx_c_... go test -run Live -v -timeout 30m
 ```
 
-Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses, then list the hosted tools and call `plexon_web_search` once and `plexon_read_url` once on one page (0.24 credits for the two tool calls, on top of the chat turns).
+Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and to test desktop access (it reads every desktop access route; only when your company's switch is off does it also change every setting and put it back, and `PLEXON_LIVE_GROUP` then names a group whose amount is changed too; with the switch on it changes nothing), and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses, then list the hosted tools and call `plexon_web_search` once and `plexon_read_url` once on one page (0.24 credits for the two tool calls, on top of the chat turns).
 
 ## License
 

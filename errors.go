@@ -97,11 +97,20 @@ type Error struct {
 	Message string
 	// RetryAfter is how long the server asked you to wait, when it said.
 	RetryAfter time.Duration
-	// ResetsAt and Window come with a daily limit.
+	// ResetsAt and Window come with a daily limit. ResetsAt also comes with
+	// a CompanyLimit of member or share: the start of next month.
 	ResetsAt time.Time
 	Window   string
 	// Limit and Count come with a prompt that is too long.
 	Limit, Count int
+	// CompanyLimit comes with [KeyCreditsExhausted] when one of your
+	// company's desktop access limits stopped the call. Only a person's own
+	// use meets it: a call with a user key the person made themselves. A
+	// call with your company key never does, and neither does one with a
+	// user key your company made: the pool alone bounds those. A refusal
+	// that arrives on a stream that is already open carries the sentence in
+	// Message and no CompanyLimit (InStream is then true).
+	CompanyLimit CompanyLimit
 	// Uncounted is set on a clip whose outcome is unknown and was not
 	// counted against the day's limit.
 	Uncounted bool
@@ -112,6 +121,23 @@ type Error struct {
 	// paid call that failed this way may still have been charged.
 	InStream bool
 }
+
+// CompanyLimit names the desktop access limit that stopped a call. A refusal
+// that arrives on a stream that is already open carries the sentence and no
+// CompanyLimit ([Error.InStream] is then true).
+type CompanyLimit string
+
+const (
+	// CompanyLimitMember is the person's own monthly amount: it stopped the
+	// call, either used up or with less left than the call needs.
+	CompanyLimitMember CompanyLimit = "member"
+	// CompanyLimitShare is the company's monthly share for the desktop app:
+	// it stopped the call, either used up or with less left than the call
+	// needs.
+	CompanyLimitShare CompanyLimit = "share"
+	// CompanyLimitOff is desktop access turned off. It carries no ResetsAt.
+	CompanyLimitOff CompanyLimit = "off"
+)
 
 func (e *Error) Error() string {
 	var b strings.Builder
@@ -171,6 +197,7 @@ var (
 	ErrCreditsExhausted   = &Error{Key: KeyCreditsExhausted}
 	ErrCreditsInUse       = &Error{Key: KeyCreditsInUse}
 	ErrAccountNotFound    = &Error{Key: KeyAccountNotFound}
+	ErrGroupNotFound      = &Error{Key: KeyGroupNotFound}
 	ErrNotFound           = &Error{Key: KeyNotFound}
 	ErrContextWindow      = &Error{Key: KeyContextWindowExceeded}
 	ErrDailyLimit         = &Error{Key: KeyDailyLimitExceeded}
@@ -213,6 +240,8 @@ type errorBody struct {
 	Limit      int             `json:"limit"`
 	Count      int             `json:"count"`
 	Uncounted  bool            `json:"uncounted"`
+	// CompanyLimit is a word where Limit, on the same body, is a number.
+	CompanyLimit string `json:"company_limit"`
 }
 
 func (b errorBody) fill(e *Error) {
@@ -222,6 +251,7 @@ func (b errorBody) fill(e *Error) {
 		}
 	}
 	e.Window, e.Limit, e.Count, e.Uncounted = b.Window, b.Limit, b.Count, b.Uncounted
+	e.CompanyLimit = CompanyLimit(b.CompanyLimit)
 	if b.RetryAfter > 0 {
 		e.RetryAfter = time.Duration(b.RetryAfter) * time.Second
 	}

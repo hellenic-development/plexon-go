@@ -19,6 +19,15 @@
 // [Client.Company], [Client.TopUpPool], [Client.CreateAccount],
 // [Client.TopUpAccount] and the histories.
 //
+// Desktop access lets your people use the Plexon desktop app from your pool,
+// inside monthly amounts: [Client.DesktopAccess] reads it,
+// [Client.SetDesktopAccess] changes the switch, the share and your company's
+// own amount, [Client.SetGroupAmount] and [Client.ClearGroupAmount] set a
+// group's amount, and [Client.DesktopMembers] lists what each person may
+// still draw. The amounts bind a person's own use only, never a call your
+// software makes with the company key: [Error.CompanyLimit] says which one
+// stopped a call.
+//
 // A chat turn can reach the web two ways. Set [ChatRequest.WebTools] and the
 // model searches or reads links within one chat call; read
 // [ChatResponse.Sources], [ChatResponse.Citations] and [ChatResponse.Web] on

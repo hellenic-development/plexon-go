@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -122,6 +123,15 @@ func Text(status int, body string) http.HandlerFunc {
 // Error answers Plexon's error body.
 func Error(status int, key, message string, headers ...string) http.HandlerFunc {
 	b, _ := json.Marshal(map[string]any{"error": key, "message": message, "code": status})
+	return JSON(status, string(b), headers...)
+}
+
+// ErrorWith answers Plexon's error body with more fields beside the key, the
+// message and the code, such as the company_limit and resets_at of a refusal.
+func ErrorWith(status int, key, message string, fields map[string]any, headers ...string) http.HandlerFunc {
+	body := map[string]any{"error": key, "message": message, "code": status}
+	maps.Copy(body, fields)
+	b, _ := json.Marshal(body)
 	return JSON(status, string(b), headers...)
 }
 

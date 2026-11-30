@@ -21,8 +21,10 @@ import (
 //	PLEXON_LIVE_MEDIA=1  also makes one picture, one clip and one song
 //	PLEXON_LIVE_WEB=1    also runs four web tool turns (a search, a read, one without, one refused),
 //	                     and one call of each hosted web tool (0.24 credits for the two)
-//	PLEXON_LIVE_MONEY=1  also moves one dollar to the pool and one to an account
-//	PLEXON_LIVE_GROUP    a user group's id or slug, to send as X-Plexon-Group
+//	PLEXON_LIVE_MONEY=1  also moves one dollar to the pool and one to an account, and changes
+//	                     the desktop access settings and puts each back as it found it
+//	PLEXON_LIVE_GROUP    a user group's id or slug, to send as X-Plexon-Group; with
+//	                     PLEXON_LIVE_MONEY its desktop amount is changed and put back too
 
 func liveClient(t *testing.T) *plexon.Client {
 	t.Helper()
@@ -275,7 +277,7 @@ func TestLive07CompanyAndHistories(t *testing.T) {
 	}
 
 	n := 0
-	for e, err := range c.PoolUsage(ctx, plexon.HistoryQuery{Customer: "live+test", From: time.Now().Add(-time.Hour)}) {
+	for e, err := range c.PoolUsage(ctx, plexon.PoolUsageQuery{HistoryQuery: plexon.HistoryQuery{Customer: "live+test", From: time.Now().Add(-time.Hour)}}) {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -596,4 +598,233 @@ func TestLive11HostedWebTools(t *testing.T) {
 			t.Errorf("the page came back with %d characters, truncated %v, error %q", len(p.Text), p.Truncated, p.Error)
 		}
 	})
+}
+
+// liveUSD answers the dollars an amount was set with, and false when its
+// microcredits are not a whole number of cents (it could not be put back
+// exactly).
+func liveUSD(a *plexon.Amount, ucPerCent int64) (plexon.USD, bool) {
+	if a == nil {
+		return 0, true
+	}
+	if ucPerCent <= 0 || a.Microcredits%ucPerCent != 0 {
+		return 0, false
+	}
+	return plexon.Cents(a.Microcredits / ucPerCent), true
+}
+
+func sameAmount(a, b *plexon.Amount) bool {
+	return a == nil && b == nil || a != nil && b != nil && a.Microcredits == b.Microcredits
+}
+
+// desktopAsFound answers the changes that name the switch, the share and the
+// company's own amount as before holds them.
+func desktopAsFound(before *plexon.DesktopAccess, share, member plexon.USD) []plexon.DesktopChange {
+	changes := []plexon.DesktopChange{plexon.WithDesktopEnabled(before.Enabled), plexon.WithMonthlyShare(share), plexon.WithMemberAmount(member)}
+	if before.MonthlyShare == nil {
+		changes[1] = plexon.WithoutMonthlyShare()
+	}
+	if before.MemberAmount == nil {
+		changes[2] = plexon.WithoutMemberAmount()
+	}
+	return changes
+}
+
+// sameDesktop reports whether a holds the switch and the two amounts of b.
+func sameDesktop(a, b *plexon.DesktopAccess) bool {
+	return a.Enabled == b.Enabled && sameAmount(a.MonthlyShare, b.MonthlyShare) && sameAmount(a.MemberAmount, b.MemberAmount)
+}
+
+// liveTry runs do up to three times and answers the last error.
+func liveTry(do func() error) error {
+	var err error
+	for range 3 {
+		if err = do(); err == nil {
+			return nil
+		}
+	}
+	return err
+}
+
+// TestLive12DesktopAccess reads every desktop access route. It changes the
+// settings only when the company's switch is off: then it changes every
+// setting and puts each back as it found it, in a cleanup that also runs when
+// the test fails. When the switch is on it skips the write half, because a
+// reply already in flight for one of the company's people would be charged
+// to their own credits while the switch is off, and other server instances
+// keep the cached "off" for up to 30 seconds after the restore. It then
+// sends one change that names the values the server already holds (the
+// server answers the view and writes nothing, unless a setting changed
+// between this test's read and that write) and keeps every read, both
+// pool usage filters, the members page, the unknown group and the refused
+// amount. A run that is interrupted puts nothing back: with the switch off
+// it can leave the amounts emptied or set to the test's own figures, never
+// the switch on without a share of 0.
+func TestLive12DesktopAccess(t *testing.T) {
+	if os.Getenv("PLEXON_LIVE_MONEY") == "" {
+		t.Skip("set PLEXON_LIVE_MONEY=1 to change the desktop access settings")
+	}
+	c := liveClient(t)
+	ctx := liveCtx(t, 2*time.Minute)
+	co, err := c.Company(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := c.DesktopAccess(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("desktop access before: on %v, share %+v, member amount %+v, %d groups", before.Enabled, before.MonthlyShare, before.MemberAmount, len(before.Groups))
+	ucPerCent := co.CreditsPerUSD * 10_000
+	share, okShare := liveUSD(before.MonthlyShare, ucPerCent)
+	member, okMember := liveUSD(before.MemberAmount, ucPerCent)
+	if !okShare || !okMember {
+		t.Fatalf("an amount is not a whole number of cents and could not be put back: %+v %+v", before.MonthlyShare, before.MemberAmount)
+	}
+	var group *plexon.DesktopGroup
+	var groupAmount plexon.USD
+	if g := os.Getenv("PLEXON_LIVE_GROUP"); g != "" {
+		for i := range before.Groups {
+			if before.Groups[i].GroupID == g || before.Groups[i].Slug == g {
+				group = &before.Groups[i]
+			}
+		}
+		if group == nil {
+			t.Fatalf("PLEXON_LIVE_GROUP %q is none of the company's groups", g)
+		}
+		var ok bool
+		if groupAmount, ok = liveUSD(group.Amount, ucPerCent); !ok {
+			t.Fatalf("the group's amount is not a whole number of cents: %+v", group.Amount)
+		}
+	}
+
+	if before.Enabled {
+		t.Log("the company's switch is on: the write half is skipped (a reply in flight would be charged to a person's own credits, and other server instances would keep a cached off); one change names the values the server already holds")
+		same, err := c.SetDesktopAccess(ctx, desktopAsFound(before, share, member)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !sameDesktop(same, before) {
+			t.Errorf("a change that names the values held moved them: on %v share %+v member amount %+v", same.Enabled, same.MonthlyShare, same.MemberAmount)
+		}
+	} else {
+		// A timeout of the test binary (10 minutes by default for all the live
+		// tests together) ends the process without running any cleanup, so
+		// the settings would stay changed. Four minutes cover this test's
+		// context and the cleanup's.
+		if d, ok := t.Deadline(); ok && time.Until(d) < 4*time.Minute {
+			t.Skip("less than four minutes are left before the test binary times out, and a timeout runs no cleanup: run with -timeout 30m")
+		}
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			if group != nil {
+				err := liveTry(func() error {
+					var g *plexon.DesktopGroup
+					var err error
+					if group.Amount == nil {
+						g, err = c.ClearGroupAmount(ctx, group.GroupID)
+					} else {
+						g, err = c.SetGroupAmount(ctx, group.GroupID, groupAmount)
+					}
+					if err == nil && !sameAmount(g.Amount, group.Amount) {
+						err = fmt.Errorf("the group's amount reads %+v", g.Amount)
+					}
+					return err
+				})
+				if err != nil {
+					t.Errorf("LEFT BEHIND: group %s amount, want %+v (%v)", group.GroupID, group.Amount, err)
+				}
+			}
+			if err := liveTry(func() error {
+				after, err := c.SetDesktopAccess(ctx, desktopAsFound(before, share, member)...)
+				if err == nil && !sameDesktop(after, before) {
+					err = fmt.Errorf("desktop access reads on %v share %+v member amount %+v", after.Enabled, after.MonthlyShare, after.MemberAmount)
+				}
+				return err
+			}); err != nil {
+				t.Errorf("LEFT BEHIND: desktop access, want on %v share %+v member amount %+v (%v)", before.Enabled, before.MonthlyShare, before.MemberAmount, err)
+			}
+		})
+
+		// The switch off, the share at 0, the company amount at 1.23 dollars.
+		// What follows turns the switch on, which is safe only with this
+		// answer seen: a failure here ends the test.
+		off, err := c.SetDesktopAccess(ctx, plexon.WithDesktopEnabled(false), plexon.WithMonthlyShare(plexon.Cents(0)), plexon.WithMemberAmount(plexon.Cents(123)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if off.Enabled || off.MonthlyShare == nil || off.MonthlyShare.Microcredits != 0 || off.MemberAmount == nil || off.MemberAmount.Microcredits != 123*ucPerCent {
+			t.Fatalf("after the first change: %+v share %+v member %+v", off, off.MonthlyShare, off.MemberAmount)
+		}
+		// The switch on alone: the share of 0 still lets nobody draw, and the
+		// amounts are not changed.
+		on, err := c.SetDesktopAccess(ctx, plexon.WithDesktopEnabled(true))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !on.Enabled || !sameAmount(on.MonthlyShare, off.MonthlyShare) || !sameAmount(on.MemberAmount, off.MemberAmount) {
+			t.Errorf("turning the switch on changed more: %+v", on)
+		}
+		// Off again, with both amounts emptied.
+		if _, err := c.SetDesktopAccess(ctx, plexon.WithDesktopEnabled(false), plexon.WithoutMonthlyShare(), plexon.WithoutMemberAmount()); err != nil {
+			t.Fatal(err)
+		}
+		read, err := c.DesktopAccess(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if read.Enabled || read.MonthlyShare != nil || read.MemberAmount != nil || read.ShareLeft != nil {
+			t.Errorf("read back: %+v share %+v member %+v share left %+v", read, read.MonthlyShare, read.MemberAmount, read.ShareLeft)
+		}
+		if group != nil {
+			g, err := c.SetGroupAmount(ctx, group.GroupID, plexon.Cents(456))
+			if err != nil || g.Amount == nil || g.Amount.Microcredits != 456*ucPerCent {
+				t.Errorf("group amount set: %+v (%v)", g, err)
+			}
+			if g, err = c.ClearGroupAmount(ctx, group.GroupID); err != nil || g.Amount != nil {
+				t.Errorf("group amount emptied: %+v (%v)", g, err)
+			}
+		}
+	}
+
+	// The server checks every field before it writes any, so a refused
+	// amount changes nothing, with the switch on or off.
+	var pe *plexon.Error
+	if _, err := c.SetDesktopAccess(ctx, plexon.WithMonthlyShare(plexon.Dollars(1_000_001))); !errors.As(err, &pe) || pe.Key != plexon.KeyInvalidAmount {
+		t.Errorf("a share above the ceiling: %v", err)
+	}
+	if _, err := c.SetGroupAmount(ctx, "00000000-0000-4000-8000-000000000000", plexon.Dollars(1)); !errors.Is(err, plexon.ErrGroupNotFound) {
+		t.Errorf("a group nobody has: %v", err)
+	}
+
+	members, total, err := c.DesktopMembersPage(ctx, plexon.DesktopMembersQuery{Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d of %d members", len(members), total)
+	if total < len(members) {
+		t.Errorf("total %d under the page's %d", total, len(members))
+	}
+	for _, m := range members {
+		if !before.Enabled && m.Left.Microcredits != 0 {
+			t.Errorf("with the switch off %s may still draw %+v", m.UserID, m.Left)
+		}
+	}
+
+	for use, want := range map[plexon.PoolUse]bool{plexon.PoolUseDesktop: true, plexon.PoolUseSoftware: false} {
+		rows, _, err := c.PoolUsagePage(ctx, plexon.PoolUsageQuery{HistoryQuery: plexon.HistoryQuery{Limit: 20}, Use: use})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%d pool usage rows for %s", len(rows), use)
+		for _, r := range rows {
+			if r.Desktop != want {
+				t.Errorf("a %s row: %+v", use, r)
+			}
+		}
+	}
+	if _, _, err := c.PoolUsagePage(ctx, plexon.PoolUsageQuery{HistoryQuery: plexon.HistoryQuery{Limit: 1}}); err != nil {
+		t.Fatal(err)
+	}
 }

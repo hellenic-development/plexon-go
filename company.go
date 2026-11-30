@@ -33,6 +33,20 @@ type Company struct {
 	// AutoTopUp is the automatic top up of the pool from a saved card,
 	// when one was set up in the company panel.
 	AutoTopUp *AutoTopUp `json:"auto_topup,omitempty"`
+	// Desktop is the short form of [Client.DesktopAccess]. The server fills
+	// it on the answers of [Client.Company] and [Client.SetStartAmount] only.
+	// It is nil on the Company that a money move answers ([Client.TopUpPool],
+	// [Client.TopUpAccount], [Client.TopUpAll]) and on a server that has no
+	// desktop access: check it before you read it.
+	Desktop *CompanyDesktop `json:"desktop,omitempty"`
+}
+
+// CompanyDesktop is the desktop access switch and this month's two sums:
+// what people's own use drew from the pool, and what your software drew.
+type CompanyDesktop struct {
+	Enabled           bool   `json:"enabled"`
+	DesktopThisMonth  Amount `json:"desktop_this_month"`
+	SoftwareThisMonth Amount `json:"software_this_month"`
 }
 
 // AutoTopUp is the rule that refills the pool from a saved card. It is set in
@@ -297,17 +311,56 @@ type PoolUsageEntry struct {
 	UserEmail string `json:"user_email"`
 	Amount    Amount `json:"amount"`
 	// Task is the kind of call, such as "text".
-	Task      string    `json:"task"`
-	Customer  string    `json:"customer"`
-	GroupID   string    `json:"group_id"`
+	Task     string `json:"task"`
+	Customer string `json:"customer"`
+	GroupID  string `json:"group_id"`
+	// Desktop is set on a person's own use (the desktop app, or a user key
+	// the person made), and false on a call of your software.
+	Desktop   bool      `json:"desktop"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// PoolUse selects which calls a pool usage read keeps.
+type PoolUse string
+
+const (
+	// PoolUseAll keeps every call. It is the zero value.
+	PoolUseAll PoolUse = ""
+	// PoolUseDesktop keeps people's own use: the desktop app, and the calls
+	// of a user key the person made themselves.
+	PoolUseDesktop PoolUse = "desktop"
+	// PoolUseSoftware keeps your software's calls: every call with your
+	// company key, and with a user key your company made.
+	PoolUseSoftware PoolUse = "software"
+)
+
+// PoolUsageQuery selects part of the pool usage. The other histories have no
+// such filter, so it is a type of its own rather than a field they would
+// ignore.
+type PoolUsageQuery struct {
+	HistoryQuery
+	Use PoolUse
+}
+
+func (q PoolUsageQuery) values() url.Values {
+	v := q.HistoryQuery.values()
+	switch q.Use {
+	case PoolUseDesktop:
+		v.Set("desktop", "true")
+	case PoolUseSoftware:
+		v.Set("desktop", "false")
+	}
+	return v
 }
 
 // PoolUsagePage reads one page of what drew on the pool, newest first, and
 // answers the cursor of the next page, empty at the end.
-func (c *Client) PoolUsagePage(ctx context.Context, q HistoryQuery) ([]PoolUsageEntry, string, error) {
+func (c *Client) PoolUsagePage(ctx context.Context, q PoolUsageQuery) ([]PoolUsageEntry, string, error) {
 	if err := c.money(); err != nil {
 		return nil, "", err
+	}
+	if q.Use != PoolUseAll && q.Use != PoolUseDesktop && q.Use != PoolUseSoftware {
+		return nil, "", fmt.Errorf("plexon: pool use %q is not one of desktop or software", q.Use)
 	}
 	var out struct {
 		Entries    []PoolUsageEntry `json:"entries"`
@@ -322,8 +375,8 @@ func (c *Client) PoolUsagePage(ctx context.Context, q HistoryQuery) ([]PoolUsage
 // PoolUsage ranges over what drew on the pool, newest first, across pages.
 // Calls made while you read show only on a fresh read, and a charge still
 // being written can be missing: read the newest pages again to reconcile.
-func (c *Client) PoolUsage(ctx context.Context, q HistoryQuery) iter.Seq2[PoolUsageEntry, error] {
-	return pages(q, func(q HistoryQuery) ([]PoolUsageEntry, string, error) {
-		return c.PoolUsagePage(ctx, q)
+func (c *Client) PoolUsage(ctx context.Context, q PoolUsageQuery) iter.Seq2[PoolUsageEntry, error] {
+	return pages(q.HistoryQuery, func(h HistoryQuery) ([]PoolUsageEntry, string, error) {
+		return c.PoolUsagePage(ctx, PoolUsageQuery{HistoryQuery: h, Use: q.Use})
 	})
 }
