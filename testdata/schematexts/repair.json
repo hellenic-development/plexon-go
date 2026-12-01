@@ -1,0 +1,72 @@
+[
+  {
+    "name": "one problem, with an answer",
+    "answer": "{\"items\":[{\"qty\":\"2\"}]}",
+    "problems": [
+      {
+        "path": "/items/0/qty",
+        "keyword": "type",
+        "message": "expected integer, got string"
+      }
+    ],
+    "message": "Your previous answer did not match the required JSON schema. Problems: /items/0/qty: expected integer, got string. Answer again with the JSON document only: no Markdown code fence and no other text."
+  },
+  {
+    "name": "a root problem, with an answer",
+    "answer": "{\"carrier\":\"ACS\"}",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required",
+        "message": "missing required property \"eta_days\""
+      }
+    ],
+    "message": "Your previous answer did not match the required JSON schema. Problems: (root): missing required property \"eta_days\". Answer again with the JSON document only: no Markdown code fence and no other text."
+  },
+  {
+    "name": "three problems, with an answer",
+    "answer": "{\"a\":1,\"b\":\"x\",\"note\":true}",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required",
+        "message": "missing required property \"c\""
+      },
+      {
+        "path": "/b",
+        "keyword": "type",
+        "message": "expected integer, got string"
+      },
+      {
+        "path": "/note",
+        "keyword": "additionalProperties",
+        "message": "property is not allowed"
+      }
+    ],
+    "message": "Your previous answer did not match the required JSON schema. Problems: (root): missing required property \"c\"; /b: expected integer, got string; /note: property is not allowed. Answer again with the JSON document only: no Markdown code fence and no other text."
+  },
+  {
+    "name": "a root problem, without an answer",
+    "answer": "",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "",
+        "message": "empty answer"
+      }
+    ],
+    "message": "Your previous answer did not match the required JSON schema. Problems: (root): empty answer. Answer again with the JSON document only: no Markdown code fence and no other text."
+  },
+  {
+    "name": "one problem, without an answer",
+    "answer": "",
+    "problems": [
+      {
+        "path": "/a~1b",
+        "keyword": "minimum",
+        "message": "must be at least 1.50"
+      }
+    ],
+    "message": "Your previous answer did not match the required JSON schema. Problems: /a~1b: must be at least 1.50. Answer again with the JSON document only: no Markdown code fence and no other text."
+  }
+]

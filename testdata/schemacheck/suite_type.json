@@ -1,0 +1,1077 @@
+[
+  {
+    "name": "type: integer type matches integers: an integer is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: integer type matches integers: a float is not an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1.1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: integer type matches integers: a string is not an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: integer type matches integers: a string is still not an integer, even if it looks like one",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "\"1\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: integer type matches integers: an object is not an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: integer type matches integers: an array is not an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: integer type matches integers: a boolean is not an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "true",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: integer type matches integers: null is not an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: integer type matches integers (6): a float with zero fractional part is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: number type matches numbers: an integer is a number",
+    "schema": {
+      "type": "number"
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: number type matches numbers: a float with zero fractional part is a number",
+    "schema": {
+      "type": "number"
+    },
+    "text": "1.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: number type matches numbers: a float is a number",
+    "schema": {
+      "type": "number"
+    },
+    "text": "1.1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: number type matches numbers: a string is not a number",
+    "schema": {
+      "type": "number"
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: number type matches numbers: a string is still not a number, even if it looks like one",
+    "schema": {
+      "type": "number"
+    },
+    "text": "\"1\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: number type matches numbers: an object is not a number",
+    "schema": {
+      "type": "number"
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: number type matches numbers: an array is not a number",
+    "schema": {
+      "type": "number"
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: number type matches numbers: a boolean is not a number",
+    "schema": {
+      "type": "number"
+    },
+    "text": "true",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: number type matches numbers: null is not a number",
+    "schema": {
+      "type": "number"
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: string type matches strings: 1 is not a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: string type matches strings: a float is not a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "1.1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: string type matches strings: a string is a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "\"foo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: string type matches strings: a string is still a string, even if it looks like a number",
+    "schema": {
+      "type": "string"
+    },
+    "text": "\"1\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: string type matches strings: an empty string is still a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "\"\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: string type matches strings: an object is not a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: string type matches strings: an array is not a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: string type matches strings: a boolean is not a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "true",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: string type matches strings: null is not a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: object type matches objects: an integer is not an object",
+    "schema": {
+      "type": "object"
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: object type matches objects: a float is not an object",
+    "schema": {
+      "type": "object"
+    },
+    "text": "1.1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: object type matches objects: a string is not an object",
+    "schema": {
+      "type": "object"
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: object type matches objects: an object is an object",
+    "schema": {
+      "type": "object"
+    },
+    "text": "{}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: object type matches objects: an array is not an object",
+    "schema": {
+      "type": "object"
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: object type matches objects: a boolean is not an object",
+    "schema": {
+      "type": "object"
+    },
+    "text": "true",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: object type matches objects: null is not an object",
+    "schema": {
+      "type": "object"
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: array type matches arrays: an integer is not an array",
+    "schema": {
+      "type": "array"
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: array type matches arrays: a float is not an array",
+    "schema": {
+      "type": "array"
+    },
+    "text": "1.1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: array type matches arrays: a string is not an array",
+    "schema": {
+      "type": "array"
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: array type matches arrays: an object is not an array",
+    "schema": {
+      "type": "array"
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: array type matches arrays: an array is an array",
+    "schema": {
+      "type": "array"
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: array type matches arrays: a boolean is not an array",
+    "schema": {
+      "type": "array"
+    },
+    "text": "true",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: array type matches arrays: null is not an array",
+    "schema": {
+      "type": "array"
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: boolean type matches booleans: an integer is not a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: boolean type matches booleans: zero is not a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: boolean type matches booleans: a float is not a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "1.1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: boolean type matches booleans: a string is not a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: boolean type matches booleans: an empty string is not a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "\"\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: boolean type matches booleans: an object is not a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: boolean type matches booleans: an array is not a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: boolean type matches booleans: true is a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "true",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: boolean type matches booleans: false is a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "false",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: boolean type matches booleans: null is not a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: an integer is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: a float is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "1.1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: zero is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: a string is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: an empty string is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "\"\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: an object is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: an array is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: true is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "true",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: false is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "false",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: null type matches only the null object: null is null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "null",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: type as array with one item: string is valid",
+    "schema": {
+      "type": [
+        "string"
+      ]
+    },
+    "text": "\"foo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: type as array with one item: number is invalid",
+    "schema": {
+      "type": [
+        "string"
+      ]
+    },
+    "text": "123",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: multiple types can be specified in an array: an integer is valid",
+    "schema": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: multiple types can be specified in an array: a string is valid",
+    "schema": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "text": "\"foo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: multiple types can be specified in an array: a float is invalid",
+    "schema": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "text": "1.1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: multiple types can be specified in an array: an object is invalid",
+    "schema": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: multiple types can be specified in an array: an array is invalid",
+    "schema": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: multiple types can be specified in an array: a boolean is invalid",
+    "schema": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "text": "true",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: multiple types can be specified in an array: null is invalid",
+    "schema": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: type: array or object: array is valid",
+    "schema": {
+      "type": [
+        "array",
+        "object"
+      ]
+    },
+    "text": "[1,2,3]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: type: array or object: object is valid",
+    "schema": {
+      "type": [
+        "array",
+        "object"
+      ]
+    },
+    "text": "{\"foo\":123}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: type: array or object: number is invalid",
+    "schema": {
+      "type": [
+        "array",
+        "object"
+      ]
+    },
+    "text": "123",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: type: array or object: string is invalid",
+    "schema": {
+      "type": [
+        "array",
+        "object"
+      ]
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: type: array or object: null is invalid",
+    "schema": {
+      "type": [
+        "array",
+        "object"
+      ]
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: type: array, object or null: array is valid",
+    "schema": {
+      "type": [
+        "array",
+        "object",
+        "null"
+      ]
+    },
+    "text": "[1,2,3]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: type: array, object or null: object is valid",
+    "schema": {
+      "type": [
+        "array",
+        "object",
+        "null"
+      ]
+    },
+    "text": "{\"foo\":123}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: type: array, object or null: null is valid",
+    "schema": {
+      "type": [
+        "array",
+        "object",
+        "null"
+      ]
+    },
+    "text": "null",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: type: array, object or null: number is invalid",
+    "schema": {
+      "type": [
+        "array",
+        "object",
+        "null"
+      ]
+    },
+    "text": "123",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: type: array, object or null: string is invalid",
+    "schema": {
+      "type": [
+        "array",
+        "object",
+        "null"
+      ]
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  }
+]

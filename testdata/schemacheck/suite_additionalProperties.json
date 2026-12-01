@@ -1,0 +1,102 @@
+[
+  {
+    "name": "additionalProperties: additionalProperties with schema: no additional properties is valid",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "text": "{\"foo\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "additionalProperties: additionalProperties with schema: an additional valid property is valid",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "text": "{\"foo\":1,\"bar\":2,\"quux\":true}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "additionalProperties: additionalProperties with schema: an additional invalid property is invalid",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "text": "{\"foo\":1,\"bar\":2,\"quux\":12}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/quux",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "additionalProperties: additionalProperties can exist by itself: an additional valid property is valid",
+    "schema": {
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "text": "{\"foo\":true}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "additionalProperties: additionalProperties can exist by itself: an additional invalid property is invalid",
+    "schema": {
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "text": "{\"foo\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/foo",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "additionalProperties: additionalProperties are allowed by default: additional properties are allowed",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      }
+    },
+    "text": "{\"foo\":1,\"bar\":2,\"quux\":true}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "additionalProperties: additionalProperties with null valued instance properties: allows null values",
+    "schema": {
+      "additionalProperties": {
+        "type": "null"
+      }
+    },
+    "text": "{\"foo\":null}",
+    "valid": true,
+    "problems": []
+  }
+]

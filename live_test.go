@@ -26,7 +26,10 @@ import (
 //	PLEXON_LIVE_GROUP    a user group's id or slug, to send as X-Plexon-Group; with
 //	                     PLEXON_LIVE_MONEY its desktop amount is changed and put back too
 //	PLEXON_LIVE_STRUCTURED=1  also runs one turn with a response_format and one with
-//	                     tool_choice none (a server that does not serve them fails both)
+//	                     tool_choice none (a server that does not serve them fails both),
+//	                     and one report turn with a larger schema that logs whether the
+//	                     answer matched and, when it did not, sends one repair request
+//	                     (one or two charged calls; it never fails on a mismatch)
 
 func liveClient(t *testing.T) *plexon.Client {
 	t.Helper()
@@ -859,23 +862,100 @@ func TestLive13ResponseFormat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Collect checks the document against the schema.
 	resp, err := stream.Collect()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("answer: %q metered=%+v", resp.Response, resp.Metered)
-	var doc map[string]any
-	if err := json.Unmarshal([]byte(resp.Response), &doc); err != nil {
-		t.Fatalf("the answer is not a JSON document: %v\n%s", err, resp.Response)
+	var doc struct {
+		Opens *string `json:"opens"`
+		Days  *int    `json:"days"`
 	}
-	if _, ok := doc["opens"]; !ok {
-		t.Errorf("the document has no opens: %v", doc)
+	if err := resp.Decode(&doc); err != nil {
+		t.Fatalf("the answer does not decode: %v\n%s", err, resp.Response)
 	}
-	if _, ok := doc["days"]; !ok {
-		t.Errorf("the document has no days: %v", doc)
+	if doc.Opens == nil {
+		t.Errorf("the document has no opens: %s", resp.Response)
+	}
+	if doc.Days == nil {
+		t.Errorf("the document has no days: %s", resp.Response)
 	}
 	if resp.Metered == nil {
 		t.Error("no charge on the answer")
+	}
+}
+
+// TestLive15StructuredReport asks for a schema with many required members,
+// an enum and a nested list, which a model may miss on the first try. It
+// only reports: a model's miss is not a defect of the library. On a
+// mismatch it sends the repair request once and reports the second answer.
+// It fails only on a transport or server error, or a missing response.
+func TestLive15StructuredReport(t *testing.T) {
+	acct := liveStructured(t)
+	ctx := liveCtx(t, 5*time.Minute)
+	str := map[string]any{"type": "string"}
+	integer := map[string]any{"type": "integer"}
+	line := map[string]any{
+		"type":                 "object",
+		"properties":           map[string]any{"sku": str, "name": str, "qty": map[string]any{"type": "integer", "minimum": 1}, "unit_price": map[string]any{"type": "number", "minimum": 0}},
+		"required":             []string{"sku", "name", "qty", "unit_price"},
+		"additionalProperties": false,
+	}
+	schema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"order_id":    str,
+			"customer":    str,
+			"status":      map[string]any{"type": "string", "enum": []string{"received", "baking", "ready", "collected", "cancelled"}},
+			"pickup_date": map[string]any{"type": "string", "minLength": 10, "maxLength": 10},
+			"pickup_hour": map[string]any{"type": "integer", "minimum": 7, "maximum": 19},
+			"paid":        map[string]any{"type": "boolean"},
+			"total":       map[string]any{"type": "number", "minimum": 0},
+			"currency":    map[string]any{"type": "string", "const": "EUR"},
+			"items_count": integer,
+			"notes":       map[string]any{"type": []string{"string", "null"}},
+			"allergens":   map[string]any{"type": "array", "items": str},
+			"lines":       map[string]any{"type": "array", "items": line, "minItems": 1},
+		},
+		"required":             []string{"order_id", "customer", "status", "pickup_date", "pickup_hour", "paid", "total", "currency", "items_count", "notes", "allergens", "lines"},
+		"additionalProperties": false,
+	}
+	req := bakery
+	req.Persona = "You are the order desk of Acme Bakery."
+	req.Messages = []plexon.Message{plexon.UserText("Order 4821 for Maria: two sourdough loaves at 4.50 each and a dozen almond croissants at 1.80 each, to collect on 2026-12-05 at 9. Not paid yet. She is allergic to sesame. Summarise the order.")}
+	req.ResponseFormat = plexon.JSONSchema("bakery_order", schema)
+
+	resp, err := acct.Chat(ctx, req)
+	var se *plexon.SchemaError
+	if err != nil && !errors.As(err, &se) {
+		t.Fatal(err)
+	}
+	if resp == nil {
+		t.Fatal("no response")
+	}
+	t.Logf("first answer matched: %v, charge %.6f credits", se == nil, resp.Metered.Credits())
+	if se == nil {
+		return
+	}
+	for _, p := range se.Problems {
+		t.Logf("problem: %s", p)
+	}
+	t.Logf("first answer: %q", resp.Response)
+
+	again, err := acct.Chat(ctx, se.RepairRequest(req))
+	var se2 *plexon.SchemaError
+	if err != nil && !errors.As(err, &se2) {
+		t.Fatal(err)
+	}
+	if again == nil {
+		t.Fatal("no response to the repair request")
+	}
+	t.Logf("repaired answer matched: %v, charge %.6f credits", se2 == nil, again.Metered.Credits())
+	if se2 != nil {
+		for _, p := range se2.Problems {
+			t.Logf("problem after repair: %s", p)
+		}
 	}
 }
 

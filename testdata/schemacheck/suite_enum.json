@@ -1,0 +1,892 @@
+[
+  {
+    "name": "enum: simple enum validation: one of the enum is valid",
+    "schema": {
+      "enum": [
+        1,
+        2,
+        3
+      ]
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: simple enum validation: something else is invalid",
+    "schema": {
+      "enum": [
+        1,
+        2,
+        3
+      ]
+    },
+    "text": "4",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: heterogeneous enum validation: one of the enum is valid",
+    "schema": {
+      "enum": [
+        6,
+        "foo",
+        [],
+        true,
+        {
+          "foo": 12
+        }
+      ]
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: heterogeneous enum validation: something else is invalid",
+    "schema": {
+      "enum": [
+        6,
+        "foo",
+        [],
+        true,
+        {
+          "foo": 12
+        }
+      ]
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: heterogeneous enum validation: objects are deep compared",
+    "schema": {
+      "enum": [
+        6,
+        "foo",
+        [],
+        true,
+        {
+          "foo": 12
+        }
+      ]
+    },
+    "text": "{\"foo\":false}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: heterogeneous enum validation: valid object matches",
+    "schema": {
+      "enum": [
+        6,
+        "foo",
+        [],
+        true,
+        {
+          "foo": 12
+        }
+      ]
+    },
+    "text": "{\"foo\":12}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: heterogeneous enum validation: extra properties in object is invalid",
+    "schema": {
+      "enum": [
+        6,
+        "foo",
+        [],
+        true,
+        {
+          "foo": 12
+        }
+      ]
+    },
+    "text": "{\"foo\":12,\"boo\":42}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: heterogeneous enum-with-null validation: null is valid",
+    "schema": {
+      "enum": [
+        6,
+        null
+      ]
+    },
+    "text": "null",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: heterogeneous enum-with-null validation: number is valid",
+    "schema": {
+      "enum": [
+        6,
+        null
+      ]
+    },
+    "text": "6",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: heterogeneous enum-with-null validation: something else is invalid",
+    "schema": {
+      "enum": [
+        6,
+        null
+      ]
+    },
+    "text": "\"test\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enums in properties: both properties are valid",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "foo": {
+          "enum": [
+            "foo"
+          ]
+        },
+        "bar": {
+          "enum": [
+            "bar"
+          ]
+        }
+      },
+      "required": [
+        "bar"
+      ]
+    },
+    "text": "{\"foo\":\"foo\",\"bar\":\"bar\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enums in properties: wrong foo value",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "foo": {
+          "enum": [
+            "foo"
+          ]
+        },
+        "bar": {
+          "enum": [
+            "bar"
+          ]
+        }
+      },
+      "required": [
+        "bar"
+      ]
+    },
+    "text": "{\"foo\":\"foot\",\"bar\":\"bar\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/foo",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enums in properties: wrong bar value",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "foo": {
+          "enum": [
+            "foo"
+          ]
+        },
+        "bar": {
+          "enum": [
+            "bar"
+          ]
+        }
+      },
+      "required": [
+        "bar"
+      ]
+    },
+    "text": "{\"foo\":\"foo\",\"bar\":\"bart\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/bar",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enums in properties: missing optional property is valid",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "foo": {
+          "enum": [
+            "foo"
+          ]
+        },
+        "bar": {
+          "enum": [
+            "bar"
+          ]
+        }
+      },
+      "required": [
+        "bar"
+      ]
+    },
+    "text": "{\"bar\":\"bar\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enums in properties: missing required property is invalid",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "foo": {
+          "enum": [
+            "foo"
+          ]
+        },
+        "bar": {
+          "enum": [
+            "bar"
+          ]
+        }
+      },
+      "required": [
+        "bar"
+      ]
+    },
+    "text": "{\"foo\":\"foo\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "enum: enums in properties: missing all properties is invalid",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "foo": {
+          "enum": [
+            "foo"
+          ]
+        },
+        "bar": {
+          "enum": [
+            "bar"
+          ]
+        }
+      },
+      "required": [
+        "bar"
+      ]
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with escaped characters: member 1 is valid",
+    "schema": {
+      "enum": [
+        "foo\nbar",
+        "foo\rbar"
+      ]
+    },
+    "text": "\"foo\\nbar\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with escaped characters: member 2 is valid",
+    "schema": {
+      "enum": [
+        "foo\nbar",
+        "foo\rbar"
+      ]
+    },
+    "text": "\"foo\\rbar\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with escaped characters: another string is invalid",
+    "schema": {
+      "enum": [
+        "foo\nbar",
+        "foo\rbar"
+      ]
+    },
+    "text": "\"abc\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with false does not match 0: false is valid",
+    "schema": {
+      "enum": [
+        false
+      ]
+    },
+    "text": "false",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with false does not match 0: integer zero is invalid",
+    "schema": {
+      "enum": [
+        false
+      ]
+    },
+    "text": "0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with false does not match 0: float zero is invalid",
+    "schema": {
+      "enum": [
+        false
+      ]
+    },
+    "text": "0.0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with [false] does not match [0]: [false] is valid",
+    "schema": {
+      "enum": [
+        [
+          false
+        ]
+      ]
+    },
+    "text": "[false]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with [false] does not match [0]: [0] is invalid",
+    "schema": {
+      "enum": [
+        [
+          false
+        ]
+      ]
+    },
+    "text": "[0]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with [false] does not match [0]: [0.0] is invalid",
+    "schema": {
+      "enum": [
+        [
+          false
+        ]
+      ]
+    },
+    "text": "[0.0]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with true does not match 1: true is valid",
+    "schema": {
+      "enum": [
+        true
+      ]
+    },
+    "text": "true",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with true does not match 1: integer one is invalid",
+    "schema": {
+      "enum": [
+        true
+      ]
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with true does not match 1: float one is invalid",
+    "schema": {
+      "enum": [
+        true
+      ]
+    },
+    "text": "1.0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with [true] does not match [1]: [true] is valid",
+    "schema": {
+      "enum": [
+        [
+          true
+        ]
+      ]
+    },
+    "text": "[true]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with [true] does not match [1]: [1] is invalid",
+    "schema": {
+      "enum": [
+        [
+          true
+        ]
+      ]
+    },
+    "text": "[1]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with [true] does not match [1]: [1.0] is invalid",
+    "schema": {
+      "enum": [
+        [
+          true
+        ]
+      ]
+    },
+    "text": "[1.0]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with 0 does not match false: false is invalid",
+    "schema": {
+      "enum": [
+        0
+      ]
+    },
+    "text": "false",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with 0 does not match false: integer zero is valid",
+    "schema": {
+      "enum": [
+        0
+      ]
+    },
+    "text": "0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with 0 does not match false: float zero is valid",
+    "schema": {
+      "enum": [
+        0
+      ]
+    },
+    "text": "0.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with [0] does not match [false]: [false] is invalid",
+    "schema": {
+      "enum": [
+        [
+          0
+        ]
+      ]
+    },
+    "text": "[false]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with [0] does not match [false]: [0] is valid",
+    "schema": {
+      "enum": [
+        [
+          0
+        ]
+      ]
+    },
+    "text": "[0]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with [0] does not match [false]: [0.0] is valid",
+    "schema": {
+      "enum": [
+        [
+          0
+        ]
+      ]
+    },
+    "text": "[0.0]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with 1 does not match true: true is invalid",
+    "schema": {
+      "enum": [
+        1
+      ]
+    },
+    "text": "true",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with 1 does not match true: integer one is valid",
+    "schema": {
+      "enum": [
+        1
+      ]
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with 1 does not match true: float one is valid",
+    "schema": {
+      "enum": [
+        1
+      ]
+    },
+    "text": "1.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with [1] does not match [true]: [true] is invalid",
+    "schema": {
+      "enum": [
+        [
+          1
+        ]
+      ]
+    },
+    "text": "[true]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: enum with [1] does not match [true]: [1] is valid",
+    "schema": {
+      "enum": [
+        [
+          1
+        ]
+      ]
+    },
+    "text": "[1]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: enum with [1] does not match [true]: [1.0] is valid",
+    "schema": {
+      "enum": [
+        [
+          1
+        ]
+      ]
+    },
+    "text": "[1.0]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: nul characters in strings: match string with nul",
+    "schema": {
+      "enum": [
+        "hello\u0000there"
+      ]
+    },
+    "text": "\"hello\\u0000there\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: nul characters in strings: do not match string lacking nul",
+    "schema": {
+      "enum": [
+        "hello\u0000there"
+      ]
+    },
+    "text": "\"hellothere\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: empty enum: string is invalid",
+    "schema": {
+      "enum": []
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: empty enum: number is invalid",
+    "schema": {
+      "enum": []
+    },
+    "text": "42",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: empty enum: null is invalid",
+    "schema": {
+      "enum": []
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: empty enum: object is invalid",
+    "schema": {
+      "enum": []
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: empty enum: array is invalid",
+    "schema": {
+      "enum": []
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: empty enum: boolean is invalid",
+    "schema": {
+      "enum": []
+    },
+    "text": "false",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: characters with the same visual representation but different codepoint: character uses the same codepoint",
+    "schema": {
+      "enum": [
+        "μ"
+      ]
+    },
+    "text": "\"μ\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: characters with the same visual representation but different codepoint: character looks the same but uses a different codepoint",
+    "schema": {
+      "enum": [
+        "μ"
+      ]
+    },
+    "text": "\"µ\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: characters with the same visual representation, but different number of codepoints: character uses the same codepoint",
+    "schema": {
+      "enum": [
+        "ä"
+      ]
+    },
+    "text": "\"ä\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: characters with the same visual representation, but different number of codepoints: character looks the same but uses combining marks",
+    "schema": {
+      "enum": [
+        "ä"
+      ]
+    },
+    "text": "\"ä\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  }
+]

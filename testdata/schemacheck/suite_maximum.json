@@ -1,0 +1,130 @@
+[
+  {
+    "name": "maximum: maximum validation: below the maximum is valid",
+    "schema": {
+      "maximum": 3.0
+    },
+    "text": "2.6",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maximum: maximum validation: boundary point is valid",
+    "schema": {
+      "maximum": 3.0
+    },
+    "text": "3.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maximum: maximum validation: above the maximum is invalid",
+    "schema": {
+      "maximum": 3.0
+    },
+    "text": "3.5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maximum"
+      }
+    ]
+  },
+  {
+    "name": "maximum: maximum validation: ignores non-numbers",
+    "schema": {
+      "maximum": 3.0
+    },
+    "text": "\"x\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maximum: maximum validation with unsigned integer: below the maximum is valid",
+    "schema": {
+      "maximum": 300
+    },
+    "text": "299.97",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maximum: maximum validation with unsigned integer: boundary point integer is valid",
+    "schema": {
+      "maximum": 300
+    },
+    "text": "300",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maximum: maximum validation with unsigned integer: boundary point float is valid",
+    "schema": {
+      "maximum": 300
+    },
+    "text": "300.00",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maximum: maximum validation with unsigned integer: above the maximum is invalid",
+    "schema": {
+      "maximum": 300
+    },
+    "text": "300.5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maximum"
+      }
+    ]
+  },
+  {
+    "name": "maximum: exclusiveMaximum validation: below the exclusiveMaximum is valid",
+    "schema": {
+      "exclusiveMaximum": 3.0
+    },
+    "text": "2.2",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maximum: exclusiveMaximum validation: boundary point is invalid",
+    "schema": {
+      "exclusiveMaximum": 3.0
+    },
+    "text": "3.0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "exclusiveMaximum"
+      }
+    ]
+  },
+  {
+    "name": "maximum: exclusiveMaximum validation: above the exclusiveMaximum is invalid",
+    "schema": {
+      "exclusiveMaximum": 3.0
+    },
+    "text": "3.5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "exclusiveMaximum"
+      }
+    ]
+  },
+  {
+    "name": "maximum: exclusiveMaximum validation: ignores non-numbers",
+    "schema": {
+      "exclusiveMaximum": 3.0
+    },
+    "text": "\"x\"",
+    "valid": true,
+    "problems": []
+  }
+]

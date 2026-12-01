@@ -1,0 +1,162 @@
+[
+  {
+    "name": "minimum: minimum validation: above the minimum is valid",
+    "schema": {
+      "minimum": 1.1
+    },
+    "text": "2.6",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: minimum validation: boundary point is valid",
+    "schema": {
+      "minimum": 1.1
+    },
+    "text": "1.1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: minimum validation: below the minimum is invalid",
+    "schema": {
+      "minimum": 1.1
+    },
+    "text": "0.6",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minimum"
+      }
+    ]
+  },
+  {
+    "name": "minimum: minimum validation: ignores non-numbers",
+    "schema": {
+      "minimum": 1.1
+    },
+    "text": "\"x\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: minimum validation with signed integer: negative above the minimum is valid",
+    "schema": {
+      "minimum": -2
+    },
+    "text": "-1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: minimum validation with signed integer: positive above the minimum is valid",
+    "schema": {
+      "minimum": -2
+    },
+    "text": "0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: minimum validation with signed integer: boundary point is valid",
+    "schema": {
+      "minimum": -2
+    },
+    "text": "-2",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: minimum validation with signed integer: boundary point with float is valid",
+    "schema": {
+      "minimum": -2
+    },
+    "text": "-2.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: minimum validation with signed integer: float below the minimum is invalid",
+    "schema": {
+      "minimum": -2
+    },
+    "text": "-2.0001",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minimum"
+      }
+    ]
+  },
+  {
+    "name": "minimum: minimum validation with signed integer: int below the minimum is invalid",
+    "schema": {
+      "minimum": -2
+    },
+    "text": "-3",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minimum"
+      }
+    ]
+  },
+  {
+    "name": "minimum: minimum validation with signed integer: ignores non-numbers",
+    "schema": {
+      "minimum": -2
+    },
+    "text": "\"x\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: exclusiveMinimum validation: above the exclusiveMinimum is valid",
+    "schema": {
+      "exclusiveMinimum": 1.1
+    },
+    "text": "1.2",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: exclusiveMinimum validation: boundary point is invalid",
+    "schema": {
+      "exclusiveMinimum": 1.1
+    },
+    "text": "1.1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "exclusiveMinimum"
+      }
+    ]
+  },
+  {
+    "name": "minimum: exclusiveMinimum validation: below the exclusiveMinimum is invalid",
+    "schema": {
+      "exclusiveMinimum": 1.1
+    },
+    "text": "0.6",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "exclusiveMinimum"
+      }
+    ]
+  },
+  {
+    "name": "minimum: exclusiveMinimum validation: ignores non-numbers",
+    "schema": {
+      "exclusiveMinimum": 1.1
+    },
+    "text": "\"x\"",
+    "valid": true,
+    "problems": []
+  }
+]

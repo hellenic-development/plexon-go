@@ -114,11 +114,12 @@ func (a *Account) rpc(ctx context.Context, method, tool string, params map[strin
 // hour), so calling this before every chat turn is one request an hour.
 // Listing is free.
 //
-// There are three tools: plexon_nutrition, which is free, and two that
-// reach the public web, plexon_web_search and plexon_read_url: a search is
-// charged when it returns results, a read for each page it returns
-// ([Account.CallHostedTool] says what). Offer only the ones you want the
-// model to use.
+// Among them: plexon_nutrition, a food lookup; two that reach the public
+// web, plexon_web_search and plexon_read_url: a search is charged when it
+// returns results, a read for each page it returns ([Account.CallHostedTool]
+// says what); and plexon_ocr, which reads the text of a document or a
+// picture and is charged for each page it read ([Account.OCR] calls it with
+// a file of yours). Offer only the ones you want the model to use.
 //
 // The request that fills the list is a POST, so with a handle nobody has used
 // it creates that account, like any first call.
@@ -162,8 +163,11 @@ func (a *Account) HostedTools(ctx context.Context) ([]HostedTool, error) {
 // a read time to finish: a page can take up to 30 seconds. A search answers
 // in about a second.
 //
+// plexon_ocr costs 0.036 credits for each page it read and can take
+// minutes; [Account.OCR] says the rest and takes a file's bytes for you.
+//
 // The answer does not carry the cost: it is one row of the account's
-// history, with the task web_search or read_url.
+// history, with the task web_search, read_url or ocr.
 //
 // A call of a web tool can be refused before it runs, as an [*Error] with
 // the key feature_not_included (403), credits_exhausted (402),

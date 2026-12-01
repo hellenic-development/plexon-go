@@ -1,0 +1,204 @@
+[
+  {
+    "name": "items: a schema given for items: valid items",
+    "schema": {
+      "items": {
+        "type": "integer"
+      }
+    },
+    "text": "[1,2,3]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: a schema given for items: wrong type of items",
+    "schema": {
+      "items": {
+        "type": "integer"
+      }
+    },
+    "text": "[1,\"x\"]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/1",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "items: a schema given for items: ignores non-arrays",
+    "schema": {
+      "items": {
+        "type": "integer"
+      }
+    },
+    "text": "{\"foo\":\"bar\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: a schema given for items: JavaScript pseudo-array is valid",
+    "schema": {
+      "items": {
+        "type": "integer"
+      }
+    },
+    "text": "{\"0\":\"invalid\",\"length\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: items with boolean schema (true): any array is valid",
+    "schema": {
+      "items": true
+    },
+    "text": "[1,\"foo\",true]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: items with boolean schema (true): empty array is valid",
+    "schema": {
+      "items": true
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: items with boolean schema (false): any non-empty array is invalid",
+    "schema": {
+      "items": false
+    },
+    "text": "[1,\"foo\",true]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/0",
+        "keyword": "items"
+      },
+      {
+        "path": "/1",
+        "keyword": "items"
+      },
+      {
+        "path": "/2",
+        "keyword": "items"
+      }
+    ]
+  },
+  {
+    "name": "items: items with boolean schema (false): empty array is valid",
+    "schema": {
+      "items": false
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: nested items: valid nested array",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "text": "[[[[1]],[[2],[3]]],[[[4],[5],[6]]]]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: nested items: nested array with invalid type",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "text": "[[[[\"1\"]],[[2],[3]]],[[[4],[5],[6]]]]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/0/0/0/0",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "items: nested items: not deep enough",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "text": "[[[1],[2],[3]],[[4],[5],[6]]]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/0/0/0",
+        "keyword": "type"
+      },
+      {
+        "path": "/0/1/0",
+        "keyword": "type"
+      },
+      {
+        "path": "/0/2/0",
+        "keyword": "type"
+      },
+      {
+        "path": "/1/0/0",
+        "keyword": "type"
+      },
+      {
+        "path": "/1/1/0",
+        "keyword": "type"
+      },
+      {
+        "path": "/1/2/0",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "items: items with null instance elements: allows null elements",
+    "schema": {
+      "items": {
+        "type": "null"
+      }
+    },
+    "text": "[null]",
+    "valid": true,
+    "problems": []
+  }
+]

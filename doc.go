@@ -31,15 +31,18 @@
 // A chat turn can reach the web two ways. Set [ChatRequest.WebTools] and the
 // model searches or reads links within one chat call; read
 // [ChatResponse.Sources], [ChatResponse.Citations] and [ChatResponse.Web] on
-// the answer. Or offer the hosted tools plexon_web_search and plexon_read_url
+// the answer. To read the text of a scanned PDF, an Office file or a picture,
+// call [Account.OCR]. Or offer the hosted tools plexon_web_search and plexon_read_url
 // from [Account.HostedTools] in [ChatRequest.Tools], beside tools of your
 // own, and forward each call the model makes with [Account.RunToolCall]. That
 // takes more chat calls, and each search that returns results and each page
 // a read returns is charged.
 //
 // A chat turn can also answer as a JSON document that follows a schema: set
-// [ChatRequest.ResponseFormat] with [JSONSchema]. The document is the
-// ordinary reply text, and nobody checks it against the schema for you.
+// [ChatRequest.ResponseFormat] with [JSONSchema]. The server asks the model
+// for that document and does not check the answer; the library does, and
+// hands back a [*SchemaError] beside the response when it does not match.
+// [ChatResponse.Decode] reads the document into your type.
 //
 // Three rules of the API shape the library. The server keeps no conversation,
 // so every chat call sends all of it ([Conversation] holds one). A paid model

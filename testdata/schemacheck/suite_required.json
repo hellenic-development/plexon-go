@@ -1,0 +1,315 @@
+[
+  {
+    "name": "required: required validation: present required property is valid",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "required": [
+        "foo"
+      ]
+    },
+    "text": "{\"foo\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required validation: non-present required property is invalid",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "required": [
+        "foo"
+      ]
+    },
+    "text": "{\"bar\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "required: required validation: ignores arrays",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "required": [
+        "foo"
+      ]
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required validation: ignores strings",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "required": [
+        "foo"
+      ]
+    },
+    "text": "\"\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required validation: ignores other non-objects",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "required": [
+        "foo"
+      ]
+    },
+    "text": "12",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required validation: ignores null",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "required": [
+        "foo"
+      ]
+    },
+    "text": "null",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required validation: ignores boolean",
+    "schema": {
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "required": [
+        "foo"
+      ]
+    },
+    "text": "true",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required default validation: not required by default",
+    "schema": {
+      "properties": {
+        "foo": {}
+      }
+    },
+    "text": "{}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required with empty array: property not required",
+    "schema": {
+      "properties": {
+        "foo": {}
+      },
+      "required": []
+    },
+    "text": "{}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required with escaped characters: object with all properties present is valid",
+    "schema": {
+      "required": [
+        "foo\nbar",
+        "foo\"bar",
+        "foo\\bar",
+        "foo\rbar",
+        "foo\tbar",
+        "foo\fbar"
+      ]
+    },
+    "text": "{\"foo\\nbar\":1,\"foo\\\"bar\":1,\"foo\\\\bar\":1,\"foo\\rbar\":1,\"foo\\tbar\":1,\"foo\\fbar\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required with escaped characters: object with some properties missing is invalid",
+    "schema": {
+      "required": [
+        "foo\nbar",
+        "foo\"bar",
+        "foo\\bar",
+        "foo\rbar",
+        "foo\tbar",
+        "foo\fbar"
+      ]
+    },
+    "text": "{\"foo\\nbar\":\"1\",\"foo\\\"bar\":\"1\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "required: required properties whose names are Javascript object property names: ignores arrays",
+    "schema": {
+      "required": [
+        "__proto__",
+        "toString",
+        "constructor"
+      ]
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required properties whose names are Javascript object property names: ignores other non-objects",
+    "schema": {
+      "required": [
+        "__proto__",
+        "toString",
+        "constructor"
+      ]
+    },
+    "text": "12",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: required properties whose names are Javascript object property names: none of the properties mentioned",
+    "schema": {
+      "required": [
+        "__proto__",
+        "toString",
+        "constructor"
+      ]
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "required: required properties whose names are Javascript object property names: __proto__ present",
+    "schema": {
+      "required": [
+        "__proto__",
+        "toString",
+        "constructor"
+      ]
+    },
+    "text": "{\"__proto__\":\"foo\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "required: required properties whose names are Javascript object property names: toString present",
+    "schema": {
+      "required": [
+        "__proto__",
+        "toString",
+        "constructor"
+      ]
+    },
+    "text": "{\"toString\":{\"length\":37}}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "required: required properties whose names are Javascript object property names: constructor present",
+    "schema": {
+      "required": [
+        "__proto__",
+        "toString",
+        "constructor"
+      ]
+    },
+    "text": "{\"constructor\":{\"length\":37}}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "required: required properties whose names are Javascript object property names: all present",
+    "schema": {
+      "required": [
+        "__proto__",
+        "toString",
+        "constructor"
+      ]
+    },
+    "text": "{\"__proto__\":12,\"toString\":{\"length\":\"foo\"},\"constructor\":37}",
+    "valid": true,
+    "problems": []
+  }
+]

@@ -1,0 +1,66 @@
+[
+  {
+    "name": "maxItems: maxItems validation: shorter is valid",
+    "schema": {
+      "maxItems": 2
+    },
+    "text": "[1]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maxItems: maxItems validation: exact length is valid",
+    "schema": {
+      "maxItems": 2
+    },
+    "text": "[1,2]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maxItems: maxItems validation: too long is invalid",
+    "schema": {
+      "maxItems": 2
+    },
+    "text": "[1,2,3]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maxItems"
+      }
+    ]
+  },
+  {
+    "name": "maxItems: maxItems validation: ignores non-arrays",
+    "schema": {
+      "maxItems": 2
+    },
+    "text": "\"foobar\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maxItems: maxItems validation with a decimal: shorter is valid",
+    "schema": {
+      "maxItems": 2.0
+    },
+    "text": "[1]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maxItems: maxItems validation with a decimal: too long is invalid",
+    "schema": {
+      "maxItems": 2.0
+    },
+    "text": "[1,2,3]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maxItems"
+      }
+    ]
+  }
+]

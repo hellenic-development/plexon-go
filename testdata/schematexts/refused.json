@@ -1,0 +1,847 @@
+[
+  {
+    "name": "refused: allOf",
+    "schema": {
+      "allOf": [
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "message": "schema keyword \"allOf\" at /allOf is not supported by the check"
+  },
+  {
+    "name": "refused: oneOf",
+    "schema": {
+      "properties": {
+        "a": {
+          "oneOf": [
+            {
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    "message": "schema keyword \"oneOf\" at /properties/a/oneOf is not supported by the check"
+  },
+  {
+    "name": "refused: not",
+    "schema": {
+      "items": {
+        "not": {
+          "type": "null"
+        }
+      }
+    },
+    "message": "schema keyword \"not\" at /items/not is not supported by the check"
+  },
+  {
+    "name": "refused: if",
+    "schema": {
+      "if": {
+        "type": "string"
+      }
+    },
+    "message": "schema keyword \"if\" at /if is not supported by the check"
+  },
+  {
+    "name": "refused: then",
+    "schema": {
+      "then": {
+        "type": "string"
+      }
+    },
+    "message": "schema keyword \"then\" at /then is not supported by the check"
+  },
+  {
+    "name": "refused: else",
+    "schema": {
+      "else": {
+        "type": "string"
+      }
+    },
+    "message": "schema keyword \"else\" at /else is not supported by the check"
+  },
+  {
+    "name": "refused: pattern",
+    "schema": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^a"
+        }
+      }
+    },
+    "message": "schema keyword \"pattern\" at /properties/name/pattern is not supported by the check"
+  },
+  {
+    "name": "refused: patternProperties",
+    "schema": {
+      "patternProperties": {
+        "^x": {}
+      }
+    },
+    "message": "schema keyword \"patternProperties\" at /patternProperties is not supported by the check"
+  },
+  {
+    "name": "refused: propertyNames",
+    "schema": {
+      "propertyNames": {
+        "maxLength": 3
+      }
+    },
+    "message": "schema keyword \"propertyNames\" at /propertyNames is not supported by the check"
+  },
+  {
+    "name": "refused: prefixItems",
+    "schema": {
+      "prefixItems": [
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "message": "schema keyword \"prefixItems\" at /prefixItems is not supported by the check"
+  },
+  {
+    "name": "refused: contains",
+    "schema": {
+      "contains": {
+        "type": "string"
+      }
+    },
+    "message": "schema keyword \"contains\" at /contains is not supported by the check"
+  },
+  {
+    "name": "refused: minContains",
+    "schema": {
+      "minContains": 1
+    },
+    "message": "schema keyword \"minContains\" at /minContains is not supported by the check"
+  },
+  {
+    "name": "refused: maxContains",
+    "schema": {
+      "maxContains": 1
+    },
+    "message": "schema keyword \"maxContains\" at /maxContains is not supported by the check"
+  },
+  {
+    "name": "refused: uniqueItems",
+    "schema": {
+      "type": "array",
+      "uniqueItems": true
+    },
+    "message": "schema keyword \"uniqueItems\" at /uniqueItems is not supported by the check"
+  },
+  {
+    "name": "refused: uniqueItems even when false",
+    "schema": {
+      "uniqueItems": false
+    },
+    "message": "schema keyword \"uniqueItems\" at /uniqueItems is not supported by the check"
+  },
+  {
+    "name": "refused: multipleOf",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "multipleOf": 2
+        }
+      ]
+    },
+    "message": "schema keyword \"multipleOf\" at /anyOf/1/multipleOf is not supported by the check"
+  },
+  {
+    "name": "refused: minProperties",
+    "schema": {
+      "minProperties": 1
+    },
+    "message": "schema keyword \"minProperties\" at /minProperties is not supported by the check"
+  },
+  {
+    "name": "refused: maxProperties",
+    "schema": {
+      "maxProperties": 1
+    },
+    "message": "schema keyword \"maxProperties\" at /maxProperties is not supported by the check"
+  },
+  {
+    "name": "refused: dependentRequired",
+    "schema": {
+      "dependentRequired": {
+        "a": [
+          "b"
+        ]
+      }
+    },
+    "message": "schema keyword \"dependentRequired\" at /dependentRequired is not supported by the check"
+  },
+  {
+    "name": "refused: dependentSchemas",
+    "schema": {
+      "dependentSchemas": {
+        "a": {}
+      }
+    },
+    "message": "schema keyword \"dependentSchemas\" at /dependentSchemas is not supported by the check"
+  },
+  {
+    "name": "refused: unevaluatedProperties",
+    "schema": {
+      "unevaluatedProperties": false
+    },
+    "message": "schema keyword \"unevaluatedProperties\" at /unevaluatedProperties is not supported by the check"
+  },
+  {
+    "name": "refused: unevaluatedItems",
+    "schema": {
+      "unevaluatedItems": false
+    },
+    "message": "schema keyword \"unevaluatedItems\" at /unevaluatedItems is not supported by the check"
+  },
+  {
+    "name": "refused: $anchor",
+    "schema": {
+      "$defs": {
+        "a": {
+          "$anchor": "here"
+        }
+      }
+    },
+    "message": "schema keyword \"$anchor\" at /$defs/a/$anchor is not supported by the check"
+  },
+  {
+    "name": "refused: $dynamicRef",
+    "schema": {
+      "$dynamicRef": "#meta"
+    },
+    "message": "schema keyword \"$dynamicRef\" at /$dynamicRef is not supported by the check"
+  },
+  {
+    "name": "refused: $dynamicAnchor",
+    "schema": {
+      "$dynamicAnchor": "meta"
+    },
+    "message": "schema keyword \"$dynamicAnchor\" at /$dynamicAnchor is not supported by the check"
+  },
+  {
+    "name": "refused: $vocabulary",
+    "schema": {
+      "$vocabulary": {
+        "https://json-schema.org/draft/2020-12/vocab/core": true
+      }
+    },
+    "message": "schema keyword \"$vocabulary\" at /$vocabulary is not supported by the check"
+  },
+  {
+    "name": "refused: contentEncoding",
+    "schema": {
+      "contentEncoding": "base64"
+    },
+    "message": "schema keyword \"contentEncoding\" at /contentEncoding is not supported by the check"
+  },
+  {
+    "name": "refused: contentMediaType",
+    "schema": {
+      "contentMediaType": "application/json"
+    },
+    "message": "schema keyword \"contentMediaType\" at /contentMediaType is not supported by the check"
+  },
+  {
+    "name": "refused: contentSchema",
+    "schema": {
+      "contentSchema": {}
+    },
+    "message": "schema keyword \"contentSchema\" at /contentSchema is not supported by the check"
+  },
+  {
+    "name": "refused: dependencies of older drafts",
+    "schema": {
+      "dependencies": {
+        "a": [
+          "b"
+        ]
+      }
+    },
+    "message": "schema keyword \"dependencies\" at /dependencies is not supported by the check"
+  },
+  {
+    "name": "refused: additionalItems of older drafts",
+    "schema": {
+      "items": {},
+      "additionalItems": false
+    },
+    "message": "schema keyword \"additionalItems\" at /additionalItems is not supported by the check"
+  },
+  {
+    "name": "refused: $recursiveRef of older drafts",
+    "schema": {
+      "$recursiveRef": "#"
+    },
+    "message": "schema keyword \"$recursiveRef\" at /$recursiveRef is not supported by the check"
+  },
+  {
+    "name": "refused: $recursiveAnchor of older drafts",
+    "schema": {
+      "$recursiveAnchor": true
+    },
+    "message": "schema keyword \"$recursiveAnchor\" at /$recursiveAnchor is not supported by the check"
+  },
+  {
+    "name": "refused: $id below the root",
+    "schema": {
+      "$id": "https://example.com/root",
+      "properties": {
+        "a": {
+          "$id": "a",
+          "type": "string"
+        }
+      }
+    },
+    "message": "schema keyword \"$id\" at /properties/a/$id is not supported by the check"
+  },
+  {
+    "name": "refused: a keyword inside an unused definition",
+    "schema": {
+      "$defs": {
+        "unused": {
+          "pattern": "^a"
+        }
+      },
+      "type": "string"
+    },
+    "message": "schema keyword \"pattern\" at /$defs/unused/pattern is not supported by the check"
+  },
+  {
+    "name": "refused: a keyword inside an unused older definition",
+    "schema": {
+      "definitions": {
+        "unused": {
+          "items": {
+            "not": {}
+          }
+        }
+      },
+      "type": "string"
+    },
+    "message": "schema keyword \"not\" at /definitions/unused/items/not is not supported by the check"
+  },
+  {
+    "name": "refused: a name with / and ~ is escaped in the pointer",
+    "schema": {
+      "properties": {
+        "a/b~c": {
+          "pattern": "x"
+        }
+      }
+    },
+    "message": "schema keyword \"pattern\" at /properties/a~1b~0c/pattern is not supported by the check"
+  },
+  {
+    "name": "refused: two refusals, the first by code point order of member names",
+    "schema": {
+      "properties": {
+        "😀": {
+          "not": {}
+        },
+        "～": {
+          "pattern": "x"
+        }
+      }
+    },
+    "message": "schema keyword \"pattern\" at /properties/～/pattern is not supported by the check"
+  },
+  {
+    "name": "refused: two refusals at one schema, the first by code point order",
+    "schema": {
+      "type": "string",
+      "oneOf": [
+        {}
+      ],
+      "$anchor": "a"
+    },
+    "message": "schema keyword \"$anchor\" at /$anchor is not supported by the check"
+  },
+  {
+    "name": "refused: a refusal before a malformed keyword",
+    "schema": {
+      "type": 5,
+      "allOf": []
+    },
+    "message": "schema keyword \"allOf\" at /allOf is not supported by the check"
+  },
+  {
+    "name": "malformed: type is a number",
+    "schema": {
+      "type": 5
+    },
+    "message": "schema keyword \"type\" at /type is malformed: must be a type name or a list of type names"
+  },
+  {
+    "name": "malformed: type is an empty list",
+    "schema": {
+      "properties": {
+        "a": {
+          "type": []
+        }
+      }
+    },
+    "message": "schema keyword \"type\" at /properties/a/type is malformed: must be a type name or a list of type names"
+  },
+  {
+    "name": "malformed: type holds a number",
+    "schema": {
+      "type": [
+        "string",
+        1
+      ]
+    },
+    "message": "schema keyword \"type\" at /type is malformed: must be a type name or a list of type names"
+  },
+  {
+    "name": "malformed: type names an unknown type",
+    "schema": {
+      "type": "float"
+    },
+    "message": "schema keyword \"type\" at /type is malformed: unknown type \"float\""
+  },
+  {
+    "name": "malformed: type lists an unknown type",
+    "schema": {
+      "type": [
+        "string",
+        "int",
+        "char"
+      ]
+    },
+    "message": "schema keyword \"type\" at /type is malformed: unknown type \"int\""
+  },
+  {
+    "name": "malformed: properties is a list",
+    "schema": {
+      "properties": []
+    },
+    "message": "schema keyword \"properties\" at /properties is malformed: must be an object"
+  },
+  {
+    "name": "malformed: $defs is a string",
+    "schema": {
+      "$defs": "x"
+    },
+    "message": "schema keyword \"$defs\" at /$defs is malformed: must be an object"
+  },
+  {
+    "name": "malformed: definitions is a number",
+    "schema": {
+      "definitions": 1
+    },
+    "message": "schema keyword \"definitions\" at /definitions is malformed: must be an object"
+  },
+  {
+    "name": "malformed: required is a string",
+    "schema": {
+      "required": "a"
+    },
+    "message": "schema keyword \"required\" at /required is malformed: must be a list of strings"
+  },
+  {
+    "name": "malformed: required holds a number",
+    "schema": {
+      "required": [
+        "a",
+        1
+      ]
+    },
+    "message": "schema keyword \"required\" at /required is malformed: must be a list of strings"
+  },
+  {
+    "name": "malformed: enum is an object",
+    "schema": {
+      "enum": {
+        "a": 1
+      }
+    },
+    "message": "schema keyword \"enum\" at /enum is malformed: must be a list"
+  },
+  {
+    "name": "malformed: anyOf is empty",
+    "schema": {
+      "anyOf": []
+    },
+    "message": "schema keyword \"anyOf\" at /anyOf is malformed: must be a list of at least one schema"
+  },
+  {
+    "name": "malformed: anyOf is an object",
+    "schema": {
+      "anyOf": {
+        "a": {}
+      }
+    },
+    "message": "schema keyword \"anyOf\" at /anyOf is malformed: must be a list of at least one schema"
+  },
+  {
+    "name": "malformed: minimum is a string",
+    "schema": {
+      "minimum": "1"
+    },
+    "message": "schema keyword \"minimum\" at /minimum is malformed: must be a number"
+  },
+  {
+    "name": "malformed: maximum is null",
+    "schema": {
+      "maximum": null
+    },
+    "message": "schema keyword \"maximum\" at /maximum is malformed: must be a number"
+  },
+  {
+    "name": "malformed: exclusiveMinimum in the boolean form of older drafts",
+    "schema": {
+      "minimum": 1,
+      "exclusiveMinimum": true
+    },
+    "message": "schema keyword \"exclusiveMinimum\" at /exclusiveMinimum is malformed: must be a number"
+  },
+  {
+    "name": "malformed: exclusiveMaximum is a list",
+    "schema": {
+      "exclusiveMaximum": [
+        1
+      ]
+    },
+    "message": "schema keyword \"exclusiveMaximum\" at /exclusiveMaximum is malformed: must be a number"
+  },
+  {
+    "name": "malformed: minLength is negative",
+    "schema": {
+      "minLength": -1
+    },
+    "message": "schema keyword \"minLength\" at /minLength is malformed: must be a non-negative integer"
+  },
+  {
+    "name": "malformed: maxLength has a fraction",
+    "schema": {
+      "maxLength": 1.5
+    },
+    "message": "schema keyword \"maxLength\" at /maxLength is malformed: must be a non-negative integer"
+  },
+  {
+    "name": "malformed: minItems is a string",
+    "schema": {
+      "minItems": "2"
+    },
+    "message": "schema keyword \"minItems\" at /minItems is malformed: must be a non-negative integer"
+  },
+  {
+    "name": "malformed: maxItems is above 2147483647",
+    "schema": {
+      "maxItems": 2147483648
+    },
+    "message": "schema keyword \"maxItems\" at /maxItems is malformed: must be a non-negative integer"
+  },
+  {
+    "name": "malformed: $ref is a number",
+    "schema": {
+      "$ref": 5
+    },
+    "message": "schema keyword \"$ref\" at /$ref is malformed: must be a string"
+  },
+  {
+    "name": "not a schema: a property that is a number",
+    "schema": {
+      "properties": {
+        "a": 5
+      }
+    },
+    "message": "schema at /properties/a is not an object or a boolean"
+  },
+  {
+    "name": "not a schema: items in the list form of older drafts",
+    "schema": {
+      "items": [
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "message": "schema at /items is not an object or a boolean"
+  },
+  {
+    "name": "not a schema: additionalProperties is a string",
+    "schema": {
+      "additionalProperties": "no"
+    },
+    "message": "schema at /additionalProperties is not an object or a boolean"
+  },
+  {
+    "name": "not a schema: an anyOf alternative is null",
+    "schema": {
+      "anyOf": [
+        {},
+        null
+      ]
+    },
+    "message": "schema at /anyOf/1 is not an object or a boolean"
+  },
+  {
+    "name": "not a schema: a definition is a string",
+    "schema": {
+      "$defs": {
+        "x": "string"
+      }
+    },
+    "message": "schema at /$defs/x is not an object or a boolean"
+  },
+  {
+    "name": "not a schema: the root is a list",
+    "schema": [],
+    "message": "schema at (root) is not an object or a boolean"
+  },
+  {
+    "name": "not a schema: the root is a number",
+    "schema": 5,
+    "message": "schema at (root) is not an object or a boolean"
+  },
+  {
+    "name": "$ref: another document",
+    "schema": {
+      "$ref": "other.json"
+    },
+    "message": "schema $ref \"other.json\" at /$ref leaves the document"
+  },
+  {
+    "name": "$ref: a URL with a pointer",
+    "schema": {
+      "properties": {
+        "a": {
+          "$ref": "https://example.com/s.json#/$defs/a"
+        }
+      }
+    },
+    "message": "schema $ref \"https://example.com/s.json#/$defs/a\" at /properties/a/$ref leaves the document"
+  },
+  {
+    "name": "$ref: a pointer outside $defs and definitions",
+    "schema": {
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "$ref": "#/properties/a"
+        }
+      }
+    },
+    "message": "schema $ref \"#/properties/a\" at /properties/b/$ref leaves the document"
+  },
+  {
+    "name": "$ref: an empty reference",
+    "schema": {
+      "$ref": ""
+    },
+    "message": "schema $ref \"\" at /$ref leaves the document"
+  },
+  {
+    "name": "$ref: a missing definition",
+    "schema": {
+      "$defs": {
+        "a": {}
+      },
+      "$ref": "#/$defs/b"
+    },
+    "message": "schema $ref \"#/$defs/b\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: an anchor name",
+    "schema": {
+      "$ref": "#here"
+    },
+    "message": "schema $ref \"#here\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: a target that is a string",
+    "schema": {
+      "definitions": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "items": {
+        "$ref": "#/definitions/a/type"
+      }
+    },
+    "message": "schema $ref \"#/definitions/a/type\" at /items/$ref points at nothing"
+  },
+  {
+    "name": "$ref: a name that needs ~1 written without it",
+    "schema": {
+      "$defs": {
+        "a/b": {}
+      },
+      "$ref": "#/$defs/a/b"
+    },
+    "message": "schema $ref \"#/$defs/a/b\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: the root to itself",
+    "schema": {
+      "$ref": "#"
+    },
+    "message": "schema $ref \"#\" at /$ref loops back to itself"
+  },
+  {
+    "name": "$ref: two definitions to each other",
+    "schema": {
+      "$defs": {
+        "a": {
+          "$ref": "#/$defs/b"
+        },
+        "b": {
+          "$ref": "#/$defs/a"
+        }
+      },
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/a"
+        }
+      }
+    },
+    "message": "schema $ref \"#/$defs/a\" at /$defs/b/$ref loops back to itself"
+  },
+  {
+    "name": "$ref: a loop through anyOf",
+    "schema": {
+      "$defs": {
+        "a": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/a"
+            }
+          ]
+        }
+      },
+      "$ref": "#/$defs/a"
+    },
+    "message": "schema $ref \"#/$defs/a\" at /$defs/a/anyOf/1/$ref loops back to itself"
+  },
+  {
+    "name": "malformed: minimum with an exponent beyond 1000",
+    "schema": {
+      "minimum": 1e5000
+    },
+    "message": "schema keyword \"minimum\" at /minimum is malformed: must be a number"
+  },
+  {
+    "name": "malformed: exclusiveMaximum with an exponent below -1000",
+    "schema": {
+      "type": "number",
+      "exclusiveMaximum": -2E-1001
+    },
+    "message": "schema keyword \"exclusiveMaximum\" at /exclusiveMaximum is malformed: must be a number"
+  },
+  {
+    "name": "$ref: the map of $defs alone",
+    "schema": {
+      "$defs": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "$ref": "#/$defs"
+    },
+    "message": "schema $ref \"#/$defs\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: the map of definitions alone",
+    "schema": {
+      "definitions": {
+        "a": true
+      },
+      "$ref": "#/definitions"
+    },
+    "message": "schema $ref \"#/definitions\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: a keyword refusal wins over a loop",
+    "schema": {
+      "$ref": "#",
+      "allOf": []
+    },
+    "message": "schema keyword \"allOf\" at /allOf is not supported by the check"
+  },
+  {
+    "name": "$ref: a loop closed through an anyOf edge",
+    "schema": {
+      "$ref": "#/$defs/a/anyOf/0",
+      "$defs": {
+        "a": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/a"
+            }
+          ]
+        }
+      }
+    },
+    "message": "schema $ref \"#/$defs/a\" at /$defs/a/anyOf/0/$ref loops back to itself"
+  },
+  {
+    "name": "$ref: a target the walk does not reach holds a refused keyword",
+    "schema": {
+      "$defs": {
+        "a": {
+          "x": {
+            "pattern": "q"
+          }
+        }
+      },
+      "$ref": "#/$defs/a/x"
+    },
+    "message": "schema keyword \"pattern\" at /$defs/a/x/pattern is not supported by the check"
+  },
+  {
+    "name": "$ref: a bad percent escape",
+    "schema": {
+      "$ref": "#%"
+    },
+    "message": "schema $ref \"#%\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: a tilde not followed by 0 or 1",
+    "schema": {
+      "$defs": {
+        "a~2": true
+      },
+      "$ref": "#/$defs/a~2"
+    },
+    "message": "schema $ref \"#/$defs/a~2\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: a pointer with one empty segment",
+    "schema": {
+      "$ref": "#/"
+    },
+    "message": "schema $ref \"#/\" at /$ref leaves the document"
+  },
+  {
+    "name": "$ref: a list index with a leading zero",
+    "schema": {
+      "$defs": {
+        "a": {
+          "anyOf": [
+            true
+          ]
+        }
+      },
+      "$ref": "#/$defs/a/anyOf/00"
+    },
+    "message": "schema $ref \"#/$defs/a/anyOf/00\" at /$ref points at nothing"
+  }
+]

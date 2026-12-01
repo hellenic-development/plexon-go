@@ -1,0 +1,365 @@
+[
+  {
+    "name": "anyOf: anyOf: first anyOf valid",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "minimum": 2
+        }
+      ]
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf: second anyOf valid",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "minimum": 2
+        }
+      ]
+    },
+    "text": "2.5",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf: both anyOf valid",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "minimum": 2
+        }
+      ]
+    },
+    "text": "3",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf: neither anyOf valid",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "minimum": 2
+        }
+      ]
+    },
+    "text": "1.5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "anyOf: anyOf with base schema: mismatch base schema",
+    "schema": {
+      "type": "string",
+      "anyOf": [
+        {
+          "maxLength": 2
+        },
+        {
+          "minLength": 4
+        }
+      ]
+    },
+    "text": "3",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "anyOf: anyOf with base schema: one anyOf valid",
+    "schema": {
+      "type": "string",
+      "anyOf": [
+        {
+          "maxLength": 2
+        },
+        {
+          "minLength": 4
+        }
+      ]
+    },
+    "text": "\"foobar\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf with base schema: both anyOf invalid",
+    "schema": {
+      "type": "string",
+      "anyOf": [
+        {
+          "maxLength": 2
+        },
+        {
+          "minLength": 4
+        }
+      ]
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "anyOf: anyOf with boolean schemas, all true: any value is valid",
+    "schema": {
+      "anyOf": [
+        true,
+        true
+      ]
+    },
+    "text": "\"foo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf with boolean schemas, some true: any value is valid",
+    "schema": {
+      "anyOf": [
+        true,
+        false
+      ]
+    },
+    "text": "\"foo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf with boolean schemas, all false: any value is invalid",
+    "schema": {
+      "anyOf": [
+        false,
+        false
+      ]
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "anyOf: anyOf complex types: first anyOf valid (complex)",
+    "schema": {
+      "anyOf": [
+        {
+          "properties": {
+            "bar": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bar"
+          ]
+        },
+        {
+          "properties": {
+            "foo": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "foo"
+          ]
+        }
+      ]
+    },
+    "text": "{\"bar\":2}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf complex types: second anyOf valid (complex)",
+    "schema": {
+      "anyOf": [
+        {
+          "properties": {
+            "bar": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bar"
+          ]
+        },
+        {
+          "properties": {
+            "foo": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "foo"
+          ]
+        }
+      ]
+    },
+    "text": "{\"foo\":\"baz\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf complex types: both anyOf valid (complex)",
+    "schema": {
+      "anyOf": [
+        {
+          "properties": {
+            "bar": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bar"
+          ]
+        },
+        {
+          "properties": {
+            "foo": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "foo"
+          ]
+        }
+      ]
+    },
+    "text": "{\"foo\":\"baz\",\"bar\":2}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf complex types: neither anyOf valid (complex)",
+    "schema": {
+      "anyOf": [
+        {
+          "properties": {
+            "bar": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bar"
+          ]
+        },
+        {
+          "properties": {
+            "foo": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "foo"
+          ]
+        }
+      ]
+    },
+    "text": "{\"foo\":2,\"bar\":\"quux\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "anyOf: anyOf with one empty schema: string is valid",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {}
+      ]
+    },
+    "text": "\"foo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: anyOf with one empty schema: number is valid",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {}
+      ]
+    },
+    "text": "123",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: nested anyOf, to check validation semantics: null is valid",
+    "schema": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "null"
+            }
+          ]
+        }
+      ]
+    },
+    "text": "null",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: nested anyOf, to check validation semantics: anything non-null is invalid",
+    "schema": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "null"
+            }
+          ]
+        }
+      ]
+    },
+    "text": "123",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  }
+]

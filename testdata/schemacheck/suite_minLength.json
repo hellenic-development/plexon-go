@@ -1,0 +1,80 @@
+[
+  {
+    "name": "minLength: minLength validation: longer is valid",
+    "schema": {
+      "minLength": 2
+    },
+    "text": "\"foo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minLength: minLength validation: exact length is valid",
+    "schema": {
+      "minLength": 2
+    },
+    "text": "\"fo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minLength: minLength validation: too short is invalid",
+    "schema": {
+      "minLength": 2
+    },
+    "text": "\"f\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minLength"
+      }
+    ]
+  },
+  {
+    "name": "minLength: minLength validation: ignores non-strings",
+    "schema": {
+      "minLength": 2
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minLength: minLength validation: one grapheme is not long enough",
+    "schema": {
+      "minLength": 2
+    },
+    "text": "\"\\uD83D\\uDCA9\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minLength"
+      }
+    ]
+  },
+  {
+    "name": "minLength: minLength validation with a decimal: longer is valid",
+    "schema": {
+      "minLength": 2.0
+    },
+    "text": "\"foo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minLength: minLength validation with a decimal: too short is invalid",
+    "schema": {
+      "minLength": 2.0
+    },
+    "text": "\"f\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minLength"
+      }
+    ]
+  }
+]

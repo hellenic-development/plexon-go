@@ -751,7 +751,7 @@ func TestResponseFormatMistakesAreRefusedBeforeARequest(t *testing.T) {
 	if n := len(fs.Requests()); n != 0 {
 		t.Errorf("%d requests were sent", n)
 	}
-	fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"{}"}`))
+	fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"{\"ok\":true}"}`))
 	if _, err := acct.Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: plexon.JSONSchema(strings.Repeat("a", 64), answerSchema)}); err != nil {
 		t.Errorf("a 64 character name was refused: %v", err)
 	}
@@ -788,8 +788,8 @@ func TestResponseFormatRefusalsCarryTheirKeys(t *testing.T) {
 	}
 }
 
-// The document arrives as ordinary content and is gathered as it came. The
-// library does not read or check it.
+// The document arrives as ordinary content and is gathered as it came;
+// Collect checks it against the schema.
 func TestChatStreamGathersAJSONAnswer(t *testing.T) {
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/chat", fakeserver.Stream(

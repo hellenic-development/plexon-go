@@ -1,0 +1,581 @@
+[
+  {
+    "name": "ref: root pointer ref: match",
+    "schema": {
+      "properties": {
+        "foo": {
+          "$ref": "#"
+        }
+      },
+      "additionalProperties": false
+    },
+    "text": "{\"foo\":false}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: root pointer ref: recursive match",
+    "schema": {
+      "properties": {
+        "foo": {
+          "$ref": "#"
+        }
+      },
+      "additionalProperties": false
+    },
+    "text": "{\"foo\":{\"foo\":false}}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: root pointer ref: mismatch",
+    "schema": {
+      "properties": {
+        "foo": {
+          "$ref": "#"
+        }
+      },
+      "additionalProperties": false
+    },
+    "text": "{\"bar\":false}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/bar",
+        "keyword": "additionalProperties"
+      }
+    ]
+  },
+  {
+    "name": "ref: root pointer ref: recursive mismatch",
+    "schema": {
+      "properties": {
+        "foo": {
+          "$ref": "#"
+        }
+      },
+      "additionalProperties": false
+    },
+    "text": "{\"foo\":{\"bar\":false}}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/foo/bar",
+        "keyword": "additionalProperties"
+      }
+    ]
+  },
+  {
+    "name": "ref: escaped pointer ref: slash invalid",
+    "schema": {
+      "$defs": {
+        "tilde~field": {
+          "type": "integer"
+        },
+        "slash/field": {
+          "type": "integer"
+        },
+        "percent%field": {
+          "type": "integer"
+        }
+      },
+      "properties": {
+        "tilde": {
+          "$ref": "#/$defs/tilde~0field"
+        },
+        "slash": {
+          "$ref": "#/$defs/slash~1field"
+        },
+        "percent": {
+          "$ref": "#/$defs/percent%25field"
+        }
+      }
+    },
+    "text": "{\"slash\":\"aoeu\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/slash",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "ref: escaped pointer ref: tilde invalid",
+    "schema": {
+      "$defs": {
+        "tilde~field": {
+          "type": "integer"
+        },
+        "slash/field": {
+          "type": "integer"
+        },
+        "percent%field": {
+          "type": "integer"
+        }
+      },
+      "properties": {
+        "tilde": {
+          "$ref": "#/$defs/tilde~0field"
+        },
+        "slash": {
+          "$ref": "#/$defs/slash~1field"
+        },
+        "percent": {
+          "$ref": "#/$defs/percent%25field"
+        }
+      }
+    },
+    "text": "{\"tilde\":\"aoeu\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/tilde",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "ref: escaped pointer ref: percent invalid",
+    "schema": {
+      "$defs": {
+        "tilde~field": {
+          "type": "integer"
+        },
+        "slash/field": {
+          "type": "integer"
+        },
+        "percent%field": {
+          "type": "integer"
+        }
+      },
+      "properties": {
+        "tilde": {
+          "$ref": "#/$defs/tilde~0field"
+        },
+        "slash": {
+          "$ref": "#/$defs/slash~1field"
+        },
+        "percent": {
+          "$ref": "#/$defs/percent%25field"
+        }
+      }
+    },
+    "text": "{\"percent\":\"aoeu\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/percent",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "ref: escaped pointer ref: slash valid",
+    "schema": {
+      "$defs": {
+        "tilde~field": {
+          "type": "integer"
+        },
+        "slash/field": {
+          "type": "integer"
+        },
+        "percent%field": {
+          "type": "integer"
+        }
+      },
+      "properties": {
+        "tilde": {
+          "$ref": "#/$defs/tilde~0field"
+        },
+        "slash": {
+          "$ref": "#/$defs/slash~1field"
+        },
+        "percent": {
+          "$ref": "#/$defs/percent%25field"
+        }
+      }
+    },
+    "text": "{\"slash\":123}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: escaped pointer ref: tilde valid",
+    "schema": {
+      "$defs": {
+        "tilde~field": {
+          "type": "integer"
+        },
+        "slash/field": {
+          "type": "integer"
+        },
+        "percent%field": {
+          "type": "integer"
+        }
+      },
+      "properties": {
+        "tilde": {
+          "$ref": "#/$defs/tilde~0field"
+        },
+        "slash": {
+          "$ref": "#/$defs/slash~1field"
+        },
+        "percent": {
+          "$ref": "#/$defs/percent%25field"
+        }
+      }
+    },
+    "text": "{\"tilde\":123}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: escaped pointer ref: percent valid",
+    "schema": {
+      "$defs": {
+        "tilde~field": {
+          "type": "integer"
+        },
+        "slash/field": {
+          "type": "integer"
+        },
+        "percent%field": {
+          "type": "integer"
+        }
+      },
+      "properties": {
+        "tilde": {
+          "$ref": "#/$defs/tilde~0field"
+        },
+        "slash": {
+          "$ref": "#/$defs/slash~1field"
+        },
+        "percent": {
+          "$ref": "#/$defs/percent%25field"
+        }
+      }
+    },
+    "text": "{\"percent\":123}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: nested refs: nested ref valid",
+    "schema": {
+      "$defs": {
+        "a": {
+          "type": "integer"
+        },
+        "b": {
+          "$ref": "#/$defs/a"
+        },
+        "c": {
+          "$ref": "#/$defs/b"
+        }
+      },
+      "$ref": "#/$defs/c"
+    },
+    "text": "5",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: nested refs: nested ref invalid",
+    "schema": {
+      "$defs": {
+        "a": {
+          "type": "integer"
+        },
+        "b": {
+          "$ref": "#/$defs/a"
+        },
+        "c": {
+          "$ref": "#/$defs/b"
+        }
+      },
+      "$ref": "#/$defs/c"
+    },
+    "text": "\"a\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "ref: ref applies alongside sibling keywords: ref valid, maxItems valid",
+    "schema": {
+      "$defs": {
+        "reffed": {
+          "type": "array"
+        }
+      },
+      "properties": {
+        "foo": {
+          "$ref": "#/$defs/reffed",
+          "maxItems": 2
+        }
+      }
+    },
+    "text": "{\"foo\":[]}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: ref applies alongside sibling keywords: ref valid, maxItems invalid",
+    "schema": {
+      "$defs": {
+        "reffed": {
+          "type": "array"
+        }
+      },
+      "properties": {
+        "foo": {
+          "$ref": "#/$defs/reffed",
+          "maxItems": 2
+        }
+      }
+    },
+    "text": "{\"foo\":[1,2,3]}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/foo",
+        "keyword": "maxItems"
+      }
+    ]
+  },
+  {
+    "name": "ref: ref applies alongside sibling keywords: ref invalid",
+    "schema": {
+      "$defs": {
+        "reffed": {
+          "type": "array"
+        }
+      },
+      "properties": {
+        "foo": {
+          "$ref": "#/$defs/reffed",
+          "maxItems": 2
+        }
+      }
+    },
+    "text": "{\"foo\":\"string\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/foo",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "ref: property named $ref that is not a reference: property named $ref valid",
+    "schema": {
+      "properties": {
+        "$ref": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"$ref\":\"a\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: property named $ref that is not a reference: property named $ref invalid",
+    "schema": {
+      "properties": {
+        "$ref": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"$ref\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/$ref",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "ref: property named $ref, containing an actual $ref: property named $ref valid",
+    "schema": {
+      "properties": {
+        "$ref": {
+          "$ref": "#/$defs/is-string"
+        }
+      },
+      "$defs": {
+        "is-string": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"$ref\":\"a\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: property named $ref, containing an actual $ref: property named $ref invalid",
+    "schema": {
+      "properties": {
+        "$ref": {
+          "$ref": "#/$defs/is-string"
+        }
+      },
+      "$defs": {
+        "is-string": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"$ref\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/$ref",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "ref: naive replacement of $ref with its destination is not correct: do not evaluate the $ref inside the enum, matching any string",
+    "schema": {
+      "$defs": {
+        "a_string": {
+          "type": "string"
+        }
+      },
+      "enum": [
+        {
+          "$ref": "#/$defs/a_string"
+        }
+      ]
+    },
+    "text": "\"this is a string\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "ref: naive replacement of $ref with its destination is not correct: do not evaluate the $ref inside the enum, definition exact match",
+    "schema": {
+      "$defs": {
+        "a_string": {
+          "type": "string"
+        }
+      },
+      "enum": [
+        {
+          "$ref": "#/$defs/a_string"
+        }
+      ]
+    },
+    "text": "{\"type\":\"string\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "ref: naive replacement of $ref with its destination is not correct: match the enum exactly",
+    "schema": {
+      "$defs": {
+        "a_string": {
+          "type": "string"
+        }
+      },
+      "enum": [
+        {
+          "$ref": "#/$defs/a_string"
+        }
+      ]
+    },
+    "text": "{\"$ref\":\"#/$defs/a_string\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: $ref to boolean schema true: any value is valid",
+    "schema": {
+      "$ref": "#/$defs/bool",
+      "$defs": {
+        "bool": true
+      }
+    },
+    "text": "\"foo\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: $ref to boolean schema false: any value is invalid",
+    "schema": {
+      "$ref": "#/$defs/bool",
+      "$defs": {
+        "bool": false
+      }
+    },
+    "text": "\"foo\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "$ref"
+      }
+    ]
+  },
+  {
+    "name": "ref: refs with quote: object with numbers is valid",
+    "schema": {
+      "properties": {
+        "foo\"bar": {
+          "$ref": "#/$defs/foo%22bar"
+        }
+      },
+      "$defs": {
+        "foo\"bar": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{\"foo\\\"bar\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "ref: refs with quote: object with strings is invalid",
+    "schema": {
+      "properties": {
+        "foo\"bar": {
+          "$ref": "#/$defs/foo%22bar"
+        }
+      },
+      "$defs": {
+        "foo\"bar": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{\"foo\\\"bar\":\"1\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/foo\"bar",
+        "keyword": "type"
+      }
+    ]
+  }
+]

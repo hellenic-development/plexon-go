@@ -1,0 +1,565 @@
+[
+  {
+    "name": "drift: an integer beyond 2^53 is compared exactly in const",
+    "schema": {
+      "const": 9007199254740993
+    },
+    "text": "9007199254740992",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "drift: an integer beyond 2^53 equals itself",
+    "schema": {
+      "const": 9007199254740993
+    },
+    "text": "9007199254740993",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: an integer beyond 2^53 is compared exactly in maximum",
+    "schema": {
+      "maximum": 9007199254740992
+    },
+    "text": "9007199254740993",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maximum"
+      }
+    ]
+  },
+  {
+    "name": "drift: an integer beyond 28 digits is compared exactly in enum",
+    "schema": {
+      "enum": [
+        12345678901234567890123456789012
+      ]
+    },
+    "text": "12345678901234567890123456789013",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "drift: an integer beyond 28 digits equals itself written another way",
+    "schema": {
+      "enum": [
+        12345678901234567890123456789012
+      ]
+    },
+    "text": "1234567890123456789012345678901.2e1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: a fraction beyond 28 digits is compared exactly in minimum",
+    "schema": {
+      "minimum": 100000000000000000000000000000.5
+    },
+    "text": "100000000000000000000000000000.4",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minimum"
+      }
+    ]
+  },
+  {
+    "name": "drift: a long number with a zero fraction is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "123456789012345678901234567890.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: a long number with a tiny fraction is not an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "123456789012345678901234567890.000001",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "drift: a tiny positive number is above zero",
+    "schema": {
+      "exclusiveMinimum": 0
+    },
+    "text": "1e-400",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: a tiny negative number is below zero",
+    "schema": {
+      "minimum": 0
+    },
+    "text": "-1e-400",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minimum"
+      }
+    ]
+  },
+  {
+    "name": "drift: a huge number is above a large bound",
+    "schema": {
+      "maximum": 1e300
+    },
+    "text": "1e301",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maximum"
+      }
+    ]
+  },
+  {
+    "name": "drift: 1.0 is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: 1 equals 1.0 in enum",
+    "schema": {
+      "enum": [
+        1.0
+      ]
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: 1 equals 10e-1 in const",
+    "schema": {
+      "const": 1
+    },
+    "text": "10e-1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: minus zero equals zero",
+    "schema": {
+      "const": 0
+    },
+    "text": "-0.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: an emoji outside the basic plane is one character for minLength",
+    "schema": {
+      "minLength": 2
+    },
+    "text": "\"😀\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minLength"
+      }
+    ]
+  },
+  {
+    "name": "drift: an emoji outside the basic plane is one character for maxLength",
+    "schema": {
+      "maxLength": 1
+    },
+    "text": "\"😀\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: two emoji are two characters",
+    "schema": {
+      "minLength": 2,
+      "maxLength": 2
+    },
+    "text": "\"😀😀\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: an escaped emoji is one character",
+    "schema": {
+      "maxLength": 1
+    },
+    "text": "\"\\ud83d\\ude00\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: member names in code point order, not UTF-16 order",
+    "schema": {
+      "additionalProperties": false
+    },
+    "text": "{\"😀\":1,\"～\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/～",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/😀",
+        "keyword": "additionalProperties"
+      }
+    ]
+  },
+  {
+    "name": "drift: properties in code point order, not UTF-16 order",
+    "schema": {
+      "properties": {
+        "😀": {
+          "type": "string"
+        },
+        "～": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"😀\":1,\"～\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/～",
+        "keyword": "type"
+      },
+      {
+        "path": "/😀",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "drift: the walk stops at ten problems",
+    "schema": {
+      "additionalProperties": false
+    },
+    "text": "{\"a\":1,\"b\":1,\"c\":1,\"d\":1,\"e\":1,\"f\":1,\"g\":1,\"h\":1,\"i\":1,\"j\":1,\"k\":1,\"l\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/b",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/c",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/d",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/e",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/f",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/g",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/h",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/i",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/j",
+        "keyword": "additionalProperties"
+      }
+    ]
+  },
+  {
+    "name": "drift: the cap counts problems of every keyword",
+    "schema": {
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "q"
+          ]
+        }
+      ]
+    },
+    "text": "{\"a\":1,\"b\":1,\"c\":1,\"d\":1,\"e\":1,\"f\":1,\"g\":1,\"h\":1,\"i\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "/a",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/b",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/c",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/d",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/e",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/f",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/g",
+        "keyword": "additionalProperties"
+      }
+    ]
+  },
+  {
+    "name": "drift: nine problems leave room for the tenth",
+    "schema": {
+      "required": [
+        "x"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "q"
+          ]
+        }
+      ]
+    },
+    "text": "{\"a\":1,\"b\":1,\"c\":1,\"d\":1,\"e\":1,\"f\":1,\"g\":1,\"h\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "/a",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/b",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/c",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/d",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/e",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/f",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/g",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/h",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "drift: a type failure hides the other keywords of its schema",
+    "schema": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "string"
+      }
+    },
+    "text": "{\"0\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "drift: 1E+2 is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1E+2",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: 1E+2 equals 100 in const",
+    "schema": {
+      "const": 100
+    },
+    "text": "1E+2",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: 1.5E+1 is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1.5E+1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: 1.5E+1 equals 15 in const",
+    "schema": {
+      "const": 15
+    },
+    "text": "1.5E+1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: -0 is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "-0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: -0 equals 0 in const",
+    "schema": {
+      "const": 0
+    },
+    "text": "-0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "drift: the cap of ten filled through a $ref hides the sibling type",
+    "schema": {
+      "$ref": "#/$defs/a",
+      "$defs": {
+        "a": {
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "type": "string"
+    },
+    "text": "[1,2,3,4,5,6,7,8,9,10]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/0",
+        "keyword": "type"
+      },
+      {
+        "path": "/1",
+        "keyword": "type"
+      },
+      {
+        "path": "/2",
+        "keyword": "type"
+      },
+      {
+        "path": "/3",
+        "keyword": "type"
+      },
+      {
+        "path": "/4",
+        "keyword": "type"
+      },
+      {
+        "path": "/5",
+        "keyword": "type"
+      },
+      {
+        "path": "/6",
+        "keyword": "type"
+      },
+      {
+        "path": "/7",
+        "keyword": "type"
+      },
+      {
+        "path": "/8",
+        "keyword": "type"
+      },
+      {
+        "path": "/9",
+        "keyword": "type"
+      }
+    ]
+  }
+]

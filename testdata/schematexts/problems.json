@@ -1,0 +1,472 @@
+[
+  {
+    "name": "empty answer",
+    "schema": {
+      "type": "object"
+    },
+    "text": "  \n",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "",
+        "message": "empty answer"
+      }
+    ]
+  },
+  {
+    "name": "nested deeper than 64 levels",
+    "schema": {},
+    "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "",
+        "message": "nested deeper than 64 levels"
+      }
+    ]
+  },
+  {
+    "name": "not a JSON document",
+    "schema": {
+      "type": "object"
+    },
+    "text": "Sure! Here is the order.",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "",
+        "message": "not a JSON document"
+      }
+    ]
+  },
+  {
+    "name": "type: two names, an integer",
+    "schema": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "text": "5",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type",
+        "message": "expected string or null, got integer"
+      }
+    ]
+  },
+  {
+    "name": "type: one name, a number",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1.5",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type",
+        "message": "expected integer, got number"
+      }
+    ]
+  },
+  {
+    "name": "type: every actual type",
+    "schema": {
+      "items": {
+        "type": [
+          "number",
+          "array",
+          "object"
+        ]
+      }
+    },
+    "text": "[null,true,\"s\",[],{},1]",
+    "problems": [
+      {
+        "path": "/0",
+        "keyword": "type",
+        "message": "expected number or array or object, got null"
+      },
+      {
+        "path": "/1",
+        "keyword": "type",
+        "message": "expected number or array or object, got boolean"
+      },
+      {
+        "path": "/2",
+        "keyword": "type",
+        "message": "expected number or array or object, got string"
+      }
+    ]
+  },
+  {
+    "name": "type: an object and an array",
+    "schema": {
+      "items": {
+        "type": [
+          "boolean",
+          "null",
+          "string",
+          "integer",
+          "number"
+        ]
+      }
+    },
+    "text": "[{},[]]",
+    "problems": [
+      {
+        "path": "/0",
+        "keyword": "type",
+        "message": "expected boolean or null or string or integer or number, got object"
+      },
+      {
+        "path": "/1",
+        "keyword": "type",
+        "message": "expected boolean or null or string or integer or number, got array"
+      }
+    ]
+  },
+  {
+    "name": "enum",
+    "schema": {
+      "properties": {
+        "unit": {
+          "enum": [
+            "kg",
+            "lb"
+          ]
+        }
+      }
+    },
+    "text": "{\"unit\":\"g\"}",
+    "problems": [
+      {
+        "path": "/unit",
+        "keyword": "enum",
+        "message": "not one of the allowed values"
+      }
+    ]
+  },
+  {
+    "name": "const",
+    "schema": {
+      "const": "v1"
+    },
+    "text": "\"v2\"",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const",
+        "message": "not the required value"
+      }
+    ]
+  },
+  {
+    "name": "minimum keeps its literal",
+    "schema": {
+      "minimum": 1.50
+    },
+    "text": "1",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minimum",
+        "message": "must be at least 1.50"
+      }
+    ]
+  },
+  {
+    "name": "maximum keeps its literal",
+    "schema": {
+      "maximum": 1e2
+    },
+    "text": "101",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maximum",
+        "message": "must be at most 1e2"
+      }
+    ]
+  },
+  {
+    "name": "exclusiveMinimum",
+    "schema": {
+      "exclusiveMinimum": 0
+    },
+    "text": "0",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "exclusiveMinimum",
+        "message": "must be greater than 0"
+      }
+    ]
+  },
+  {
+    "name": "exclusiveMaximum",
+    "schema": {
+      "exclusiveMaximum": -2.5
+    },
+    "text": "-2.5",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "exclusiveMaximum",
+        "message": "must be less than -2.5"
+      }
+    ]
+  },
+  {
+    "name": "minLength prints the bound in plain digits",
+    "schema": {
+      "minLength": 3.0
+    },
+    "text": "\"😀\"",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minLength",
+        "message": "must have at least 3 characters, has 1"
+      }
+    ]
+  },
+  {
+    "name": "maxLength",
+    "schema": {
+      "maxLength": 2
+    },
+    "text": "\"abc\"",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maxLength",
+        "message": "must have at most 2 characters, has 3"
+      }
+    ]
+  },
+  {
+    "name": "minItems prints the bound in plain digits",
+    "schema": {
+      "minItems": 2.0
+    },
+    "text": "[1]",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minItems",
+        "message": "must have at least 2 items, has 1"
+      }
+    ]
+  },
+  {
+    "name": "maxItems",
+    "schema": {
+      "maxItems": 1
+    },
+    "text": "[1,2,3]",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maxItems",
+        "message": "must have at most 1 items, has 3"
+      }
+    ]
+  },
+  {
+    "name": "required",
+    "schema": {
+      "required": [
+        "eta_days"
+      ]
+    },
+    "text": "{}",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required",
+        "message": "missing required property \"eta_days\""
+      }
+    ]
+  },
+  {
+    "name": "additionalProperties false",
+    "schema": {
+      "properties": {
+        "a": {}
+      },
+      "additionalProperties": false
+    },
+    "text": "{\"a\":1,\"note\":\"x\"}",
+    "problems": [
+      {
+        "path": "/note",
+        "keyword": "additionalProperties",
+        "message": "property is not allowed"
+      }
+    ]
+  },
+  {
+    "name": "properties to false",
+    "schema": {
+      "properties": {
+        "a": false
+      }
+    },
+    "text": "{\"a\":1}",
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "properties",
+        "message": "no value is allowed here"
+      }
+    ]
+  },
+  {
+    "name": "items to false",
+    "schema": {
+      "items": false
+    },
+    "text": "[1]",
+    "problems": [
+      {
+        "path": "/0",
+        "keyword": "items",
+        "message": "no value is allowed here"
+      }
+    ]
+  },
+  {
+    "name": "$ref to false",
+    "schema": {
+      "$defs": {
+        "never": false
+      },
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/never"
+        }
+      }
+    },
+    "text": "{\"a\":1}",
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "$ref",
+        "message": "no value is allowed here"
+      }
+    ]
+  },
+  {
+    "name": "anyOf",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        }
+      ]
+    },
+    "text": "null",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "anyOf",
+        "message": "matches none of the 2 alternatives"
+      }
+    ]
+  },
+  {
+    "name": "a nested path",
+    "schema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "qty": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "text": "{\"items\":[{\"qty\":\"2\"}]}",
+    "problems": [
+      {
+        "path": "/items/0/qty",
+        "keyword": "type",
+        "message": "expected integer, got string"
+      }
+    ]
+  },
+  {
+    "name": "nested deeper than 64 levels: unclosed brackets",
+    "schema": {},
+    "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "",
+        "message": "nested deeper than 64 levels"
+      }
+    ]
+  },
+  {
+    "name": "empty answer: an empty fence",
+    "schema": {
+      "type": "object"
+    },
+    "text": "```json\n```",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "",
+        "message": "empty answer"
+      }
+    ]
+  },
+  {
+    "name": "empty answer: the marker alone",
+    "schema": {
+      "type": "object"
+    },
+    "text": "<final>true</final>",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "",
+        "message": "empty answer"
+      }
+    ]
+  },
+  {
+    "name": "empty answer: white space only",
+    "schema": {
+      "type": "object"
+    },
+    "text": " \t\r\n \n",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "",
+        "message": "empty answer"
+      }
+    ]
+  },
+  {
+    "name": "not a JSON document: stray closing brackets lower the depth",
+    "schema": {},
+    "text": "]]]]]]]]]][[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[",
+    "problems": [
+      {
+        "path": "",
+        "keyword": "",
+        "message": "not a JSON document"
+      }
+    ]
+  }
+]

@@ -1,0 +1,1386 @@
+[
+  {
+    "name": "type: a string is a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "\"hi\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: an integer is not a string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: a list allows null",
+    "schema": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "text": "null",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: a list refuses a number",
+    "schema": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "text": "1.5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: 1.0 is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: 1e2 is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1e2",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: 150e-1 is an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "150e-1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: 1.5 is not an integer",
+    "schema": {
+      "type": "integer"
+    },
+    "text": "1.5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: an integer is a number",
+    "schema": {
+      "type": "number"
+    },
+    "text": "3",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "type: a string is not a boolean",
+    "schema": {
+      "type": "boolean"
+    },
+    "text": "\"true\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: an object is not an array",
+    "schema": {
+      "type": "array"
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: an array is not an object",
+    "schema": {
+      "type": "object"
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: zero is not null",
+    "schema": {
+      "type": "null"
+    },
+    "text": "0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: a failure hides the other keywords of its schema",
+    "schema": {
+      "type": "string",
+      "minLength": 5,
+      "enum": [
+        "x"
+      ],
+      "const": "y"
+    },
+    "text": "5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "type: a failure in one property leaves its siblings checked",
+    "schema": {
+      "properties": {
+        "a": {
+          "type": "string",
+          "maxLength": 1
+        },
+        "b": {
+          "maxLength": 1
+        }
+      }
+    },
+    "text": "{\"a\":1,\"b\":\"xy\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "type"
+      },
+      {
+        "path": "/b",
+        "keyword": "maxLength"
+      }
+    ]
+  },
+  {
+    "name": "properties: members are checked in code point order of the document",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"b\":\"x\",\"a\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "type"
+      },
+      {
+        "path": "/b",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "properties: an absent property is fine",
+    "schema": {
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: a false property refuses any value",
+    "schema": {
+      "properties": {
+        "a": false
+      }
+    },
+    "text": "{\"a\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "properties"
+      }
+    ]
+  },
+  {
+    "name": "properties: a false property may be absent",
+    "schema": {
+      "properties": {
+        "a": false
+      }
+    },
+    "text": "{\"b\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: a true property allows anything",
+    "schema": {
+      "properties": {
+        "a": true
+      }
+    },
+    "text": "{\"a\":[1,{}]}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: ignored on a non-object",
+    "schema": {
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "[1]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: one problem per missing name in the schema's order",
+    "schema": {
+      "required": [
+        "c",
+        "a",
+        "b"
+      ]
+    },
+    "text": "{\"b\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "required: all present",
+    "schema": {
+      "required": [
+        "a"
+      ]
+    },
+    "text": "{\"a\":null}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: ignored on a non-object",
+    "schema": {
+      "required": [
+        "a"
+      ]
+    },
+    "text": "5",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "required: the path is the object",
+    "schema": {
+      "properties": {
+        "o": {
+          "required": [
+            "x"
+          ]
+        }
+      }
+    },
+    "text": "{\"o\":{}}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/o",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "additionalProperties: false refuses each extra member",
+    "schema": {
+      "properties": {
+        "a": {}
+      },
+      "additionalProperties": false
+    },
+    "text": "{\"a\":1,\"c\":2,\"b\":3}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/b",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/c",
+        "keyword": "additionalProperties"
+      }
+    ]
+  },
+  {
+    "name": "additionalProperties: a schema checks each extra member",
+    "schema": {
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "text": "{\"x\":1,\"y\":\"no\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/y",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "additionalProperties: true allows extra members",
+    "schema": {
+      "properties": {
+        "a": {}
+      },
+      "additionalProperties": true
+    },
+    "text": "{\"z\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "additionalProperties: member names are escaped in the path",
+    "schema": {
+      "additionalProperties": false
+    },
+    "text": "{\"m~n\":2,\"a/b\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a~1b",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/m~0n",
+        "keyword": "additionalProperties"
+      }
+    ]
+  },
+  {
+    "name": "additionalProperties: without it extra members are fine",
+    "schema": {
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"a\":\"x\",\"b\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: each element in index order",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "text": "[1,\"x\",3,null]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/1",
+        "keyword": "type"
+      },
+      {
+        "path": "/3",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "items: false allows an empty array",
+    "schema": {
+      "items": false
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: false refuses an element",
+    "schema": {
+      "items": false
+    },
+    "text": "[1,2]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/0",
+        "keyword": "items"
+      },
+      {
+        "path": "/1",
+        "keyword": "items"
+      }
+    ]
+  },
+  {
+    "name": "items: true allows anything",
+    "schema": {
+      "items": true
+    },
+    "text": "[1,\"a\",null]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "items: ignored on a non-array",
+    "schema": {
+      "items": {
+        "type": "string"
+      }
+    },
+    "text": "{\"0\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: a string member",
+    "schema": {
+      "enum": [
+        "a",
+        1,
+        null,
+        {
+          "k": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    "text": "\"a\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: an object member",
+    "schema": {
+      "enum": [
+        "a",
+        1,
+        null,
+        {
+          "k": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    "text": "{\"k\":[1,2]}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: lists compare in order",
+    "schema": {
+      "enum": [
+        "a",
+        1,
+        null,
+        {
+          "k": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    "text": "{\"k\":[2,1]}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: not a member",
+    "schema": {
+      "enum": [
+        "a",
+        1,
+        null,
+        {
+          "k": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    "text": "\"b\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: 1.0 equals 1",
+    "schema": {
+      "enum": [
+        "a",
+        1,
+        null
+      ]
+    },
+    "text": "1.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: objects compare by member set",
+    "schema": {
+      "enum": [
+        {
+          "a": 1,
+          "b": 2
+        }
+      ]
+    },
+    "text": "{\"b\":2.0,\"a\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "enum: an extra member makes another object",
+    "schema": {
+      "enum": [
+        {
+          "a": 1
+        }
+      ]
+    },
+    "text": "{\"a\":1,\"b\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: strings are not normalised",
+    "schema": {
+      "enum": [
+        "\u00e9"
+      ]
+    },
+    "text": "\"e\u0301\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: false is not zero",
+    "schema": {
+      "enum": [
+        0
+      ]
+    },
+    "text": "false",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "enum: an empty list allows nothing",
+    "schema": {
+      "enum": []
+    },
+    "text": "null",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      }
+    ]
+  },
+  {
+    "name": "const: 1 equals 1.0",
+    "schema": {
+      "const": 1.0
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: null is not false",
+    "schema": {
+      "const": {
+        "a": null
+      }
+    },
+    "text": "{\"a\":false}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: false is not 0",
+    "schema": {
+      "const": false
+    },
+    "text": "0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: false is false",
+    "schema": {
+      "const": false
+    },
+    "text": "false",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: a list in order",
+    "schema": {
+      "const": [
+        1,
+        "a"
+      ]
+    },
+    "text": "[1,\"a\"]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: a list out of order",
+    "schema": {
+      "const": [
+        1,
+        "a"
+      ]
+    },
+    "text": "[\"a\",1]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: after enum",
+    "schema": {
+      "enum": [
+        1,
+        2
+      ],
+      "const": 2
+    },
+    "text": "3",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "enum"
+      },
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "minimum: the boundary is allowed",
+    "schema": {
+      "minimum": 1.50
+    },
+    "text": "1.5",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minimum: below",
+    "schema": {
+      "minimum": 1.50
+    },
+    "text": "1.49",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minimum"
+      }
+    ]
+  },
+  {
+    "name": "maximum: the boundary is allowed",
+    "schema": {
+      "maximum": 10
+    },
+    "text": "10.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maximum: above",
+    "schema": {
+      "maximum": 10
+    },
+    "text": "10.0001",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maximum"
+      }
+    ]
+  },
+  {
+    "name": "exclusiveMinimum: the boundary is refused",
+    "schema": {
+      "exclusiveMinimum": 0
+    },
+    "text": "0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "exclusiveMinimum"
+      }
+    ]
+  },
+  {
+    "name": "exclusiveMinimum: above",
+    "schema": {
+      "exclusiveMinimum": 0
+    },
+    "text": "0.0001",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "exclusiveMaximum: the boundary is refused",
+    "schema": {
+      "exclusiveMaximum": 5
+    },
+    "text": "5e0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "exclusiveMaximum"
+      }
+    ]
+  },
+  {
+    "name": "exclusiveMaximum: below",
+    "schema": {
+      "exclusiveMaximum": 5
+    },
+    "text": "4.9",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "numeric bounds: ignored on a string",
+    "schema": {
+      "minimum": 5,
+      "maximum": 1
+    },
+    "text": "\"a\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "numeric bounds: all four in order",
+    "schema": {
+      "exclusiveMaximum": 0,
+      "exclusiveMinimum": 10,
+      "maximum": 0,
+      "minimum": 10
+    },
+    "text": "5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minimum"
+      },
+      {
+        "path": "",
+        "keyword": "maximum"
+      },
+      {
+        "path": "",
+        "keyword": "exclusiveMinimum"
+      },
+      {
+        "path": "",
+        "keyword": "exclusiveMaximum"
+      }
+    ]
+  },
+  {
+    "name": "minLength: too short",
+    "schema": {
+      "minLength": 2
+    },
+    "text": "\"a\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minLength"
+      }
+    ]
+  },
+  {
+    "name": "minLength: long enough",
+    "schema": {
+      "minLength": 2
+    },
+    "text": "\"ab\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minLength: 2.0 counts as 2",
+    "schema": {
+      "minLength": 2.0
+    },
+    "text": "\"ab\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maxLength: too long",
+    "schema": {
+      "maxLength": 2
+    },
+    "text": "\"abc\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maxLength"
+      }
+    ]
+  },
+  {
+    "name": "lengths: ignored on a non-string",
+    "schema": {
+      "minLength": 3,
+      "maxLength": 0
+    },
+    "text": "12",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "lengths: minLength before maxLength",
+    "schema": {
+      "maxLength": 0,
+      "minLength": 3
+    },
+    "text": "\"ab\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minLength"
+      },
+      {
+        "path": "",
+        "keyword": "maxLength"
+      }
+    ]
+  },
+  {
+    "name": "lengths: an escape counts as one character",
+    "schema": {
+      "maxLength": 1
+    },
+    "text": "\"\\u00e9\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minItems: too few",
+    "schema": {
+      "minItems": 2
+    },
+    "text": "[1]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minItems"
+      }
+    ]
+  },
+  {
+    "name": "maxItems: too many",
+    "schema": {
+      "maxItems": 1
+    },
+    "text": "[1,2]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "maxItems"
+      }
+    ]
+  },
+  {
+    "name": "maxItems: zero allows an empty array",
+    "schema": {
+      "maxItems": 0
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "maxItems: the largest bound",
+    "schema": {
+      "maxItems": 2147483647
+    },
+    "text": "[1]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "item counts: before items",
+    "schema": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 3
+    },
+    "text": "[1]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minItems"
+      },
+      {
+        "path": "/0",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "item counts: ignored on a non-array",
+    "schema": {
+      "minItems": 1
+    },
+    "text": "{}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: the first alternative",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 5
+        }
+      ]
+    },
+    "text": "\"x\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: the second alternative",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 5
+        }
+      ]
+    },
+    "text": "7",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: none matches, nothing from inside",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer",
+          "minimum": 5
+        }
+      ]
+    },
+    "text": "3",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "anyOf: a false alternative simply does not match",
+    "schema": {
+      "anyOf": [
+        false,
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": "null",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: a false alternative and no match",
+    "schema": {
+      "anyOf": [
+        false,
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "anyOf: a true alternative matches",
+    "schema": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        true
+      ]
+    },
+    "text": "[1]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "anyOf: comes last",
+    "schema": {
+      "anyOf": [
+        {
+          "required": [
+            "b"
+          ]
+        }
+      ],
+      "required": [
+        "a"
+      ],
+      "type": "object"
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "order: every object keyword of one schema",
+    "schema": {
+      "type": "object",
+      "required": [
+        "z"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "q"
+          ]
+        }
+      ]
+    },
+    "text": "{\"b\":1,\"a\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "/a",
+        "keyword": "type"
+      },
+      {
+        "path": "/b",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "boolean schemas: true nested everywhere",
+    "schema": {
+      "properties": {
+        "a": true
+      },
+      "additionalProperties": true,
+      "items": true,
+      "anyOf": [
+        true
+      ]
+    },
+    "text": "{\"a\":1,\"b\":[2]}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "boolean schemas: false inside additionalProperties beside properties",
+    "schema": {
+      "properties": {
+        "a": false
+      },
+      "additionalProperties": false
+    },
+    "text": "{\"a\":1,\"b\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "properties"
+      },
+      {
+        "path": "/b",
+        "keyword": "additionalProperties"
+      }
+    ]
+  },
+  {
+    "name": "read keywords: never asserted and never walked",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://example.com/order",
+      "$comment": "c",
+      "title": "t",
+      "description": "d",
+      "default": {
+        "allOf": [],
+        "pattern": "x"
+      },
+      "examples": [
+        {
+          "not": {}
+        }
+      ],
+      "format": "email",
+      "deprecated": true,
+      "readOnly": true,
+      "writeOnly": true,
+      "type": "string"
+    },
+    "text": "\"not an email\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "unknown keywords: ignored and never walked",
+    "schema": {
+      "x-extra": {
+        "pattern": "a",
+        "type": 5
+      },
+      "nullable": true,
+      "type": "integer"
+    },
+    "text": "3",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "nested: problems deep inside an array of objects",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "sku",
+              "qty"
+            ],
+            "properties": {
+              "qty": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "text": "{\"items\":[{\"sku\":\"a\",\"qty\":\"2\"},{\"qty\":0}]}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/items/0/qty",
+        "keyword": "type"
+      },
+      {
+        "path": "/items/1",
+        "keyword": "required"
+      },
+      {
+        "path": "/items/1/qty",
+        "keyword": "minimum"
+      }
+    ]
+  },
+  {
+    "name": "required: a name listed twice gives two problems",
+    "schema": {
+      "required": [
+        "a",
+        "a"
+      ]
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "required"
+      },
+      {
+        "path": "",
+        "keyword": "required"
+      }
+    ]
+  }
+]

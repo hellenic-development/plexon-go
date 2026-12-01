@@ -1,0 +1,695 @@
+[
+  {
+    "name": "document: a plain document",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: white space around is trimmed",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": " \n\t{\"a\":1}\r\n ",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: a fence with a language word",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json\n{\"a\":1}\n```",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: a fence without a language word",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```\n{\"a\":1}\n```",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: a fence with CRLF line ends",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json\r\n{\"a\":1}\r\n```",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: a fence whose opening line has spaces after the word",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json \t\n{\"a\":1}\n```",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: a fence with white space around it",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "\n\n```json\n{\"a\":1}\n```\n",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: a fence whose body is checked",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json\n{\"a\":\"1\"}\n```",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "document: a fence whose opening line holds two words is not a fence",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json schema\n{\"a\":1}\n```",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: the true marker",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "<final>true</final>{\"a\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: the false marker",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "<final>false</final> {\"a\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: white space before the marker",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "  \n<final>true</final>\n{\"a\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: the marker then a fence",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "<final>true</final>\n```json\n{\"a\":1}\n```",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: the false marker then a fence",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "<final>false</final>\r\n```\r\n{\"a\":1}\r\n```",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: a marker after the document is not cut",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":1}<final>true</final>",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: a marker inside a fence is not cut",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json\n<final>true</final>{\"a\":1}\n```",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: one marker is cut, never two",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "<final>true</final><final>false</final>{\"a\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: text before a fence is left alone",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "Here it is:\n```json\n{\"a\":1}\n```",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: text after a fence is left alone",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json\n{\"a\":1}\n```\nDone.",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: a fence with no newline is not a fence",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```{\"a\":1}```",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: a body that holds three backticks is not a fence",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "```json\n{\"a\":\"```\"}\n```",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: a fence inside a fence is not taken off at all",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```\n```json\n{\"a\":1}\n```\n```",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: a fence is taken off once, a fence written in the document stays",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "string",
+          "const": "```json"
+        }
+      }
+    },
+    "text": "```json\n{\"a\":\"\\u0060\\u0060\\u0060json\"}\n```",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: four backticks leave a stray one in the body",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "````\n{\"a\":1}\n````",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: an empty fence is an empty answer",
+    "schema": {
+      "type": "object"
+    },
+    "text": "```json\n```",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: an empty answer",
+    "schema": {
+      "type": "object"
+    },
+    "text": "",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: white space only is an empty answer",
+    "schema": {
+      "type": "object"
+    },
+    "text": " \r\n\t \n",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: the marker alone is an empty answer",
+    "schema": {
+      "type": "object"
+    },
+    "text": "<final>true</final>\n",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: a no-break space around the document is not trimmed",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "\u00a0{\"a\":1}\u00a0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: an unclosed object",
+    "schema": {
+      "type": "object"
+    },
+    "text": "{\"a\":1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: two values",
+    "schema": {
+      "type": "object"
+    },
+    "text": "{\"a\":1} {\"a\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: text after the value",
+    "schema": {
+      "type": "object"
+    },
+    "text": "{\"a\":1}x",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: a bare word",
+    "schema": {
+      "type": "object"
+    },
+    "text": "yes",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: a scalar root has depth 0",
+    "schema": {},
+    "text": "5",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: nesting of 64 levels is allowed",
+    "schema": {},
+    "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: nesting of 65 levels is a mismatch",
+    "schema": {},
+    "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: the depth is scanned before parsing",
+    "schema": {},
+    "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: brackets inside a string do not count",
+    "schema": {},
+    "text": "[\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: an escaped quote keeps the string open",
+    "schema": {},
+    "text": "[\"\\\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: an even run of backslashes closes the string",
+    "schema": {},
+    "text": "[\"\\\\\",[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": ""
+      }
+    ]
+  },
+  {
+    "name": "document: a duplicate member, the last one wins and matches",
+    "schema": {
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":\"x\",\"a\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "document: a duplicate member, the last one wins and fails",
+    "schema": {
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":1,\"a\":\"x\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "type"
+      }
+    ]
+  }
+]

@@ -1,0 +1,700 @@
+[
+  {
+    "name": "const: const validation: same value is valid",
+    "schema": {
+      "const": 2
+    },
+    "text": "2",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const validation: another value is invalid",
+    "schema": {
+      "const": 2
+    },
+    "text": "5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const validation: another type is invalid",
+    "schema": {
+      "const": 2
+    },
+    "text": "\"a\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with object: same object is valid",
+    "schema": {
+      "const": {
+        "foo": "bar",
+        "baz": "bax"
+      }
+    },
+    "text": "{\"foo\":\"bar\",\"baz\":\"bax\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with object: same object with different property order is valid",
+    "schema": {
+      "const": {
+        "foo": "bar",
+        "baz": "bax"
+      }
+    },
+    "text": "{\"baz\":\"bax\",\"foo\":\"bar\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with object: another object is invalid",
+    "schema": {
+      "const": {
+        "foo": "bar",
+        "baz": "bax"
+      }
+    },
+    "text": "{\"foo\":\"bar\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with object: another type is invalid",
+    "schema": {
+      "const": {
+        "foo": "bar",
+        "baz": "bax"
+      }
+    },
+    "text": "[1,2]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with array: same array is valid",
+    "schema": {
+      "const": [
+        {
+          "foo": "bar"
+        }
+      ]
+    },
+    "text": "[{\"foo\":\"bar\"}]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with array: another array item is invalid",
+    "schema": {
+      "const": [
+        {
+          "foo": "bar"
+        }
+      ]
+    },
+    "text": "[2]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with array: array with additional items is invalid",
+    "schema": {
+      "const": [
+        {
+          "foo": "bar"
+        }
+      ]
+    },
+    "text": "[1,2,3]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with null: null is valid",
+    "schema": {
+      "const": null
+    },
+    "text": "null",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with null: not null is invalid",
+    "schema": {
+      "const": null
+    },
+    "text": "0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with false does not match 0: false is valid",
+    "schema": {
+      "const": false
+    },
+    "text": "false",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with false does not match 0: integer zero is invalid",
+    "schema": {
+      "const": false
+    },
+    "text": "0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with false does not match 0: float zero is invalid",
+    "schema": {
+      "const": false
+    },
+    "text": "0.0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with true does not match 1: true is valid",
+    "schema": {
+      "const": true
+    },
+    "text": "true",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with true does not match 1: integer one is invalid",
+    "schema": {
+      "const": true
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with true does not match 1: float one is invalid",
+    "schema": {
+      "const": true
+    },
+    "text": "1.0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with [false] does not match [0]: [false] is valid",
+    "schema": {
+      "const": [
+        false
+      ]
+    },
+    "text": "[false]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with [false] does not match [0]: [0] is invalid",
+    "schema": {
+      "const": [
+        false
+      ]
+    },
+    "text": "[0]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with [false] does not match [0]: [0.0] is invalid",
+    "schema": {
+      "const": [
+        false
+      ]
+    },
+    "text": "[0.0]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with [true] does not match [1]: [true] is valid",
+    "schema": {
+      "const": [
+        true
+      ]
+    },
+    "text": "[true]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with [true] does not match [1]: [1] is invalid",
+    "schema": {
+      "const": [
+        true
+      ]
+    },
+    "text": "[1]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with [true] does not match [1]: [1.0] is invalid",
+    "schema": {
+      "const": [
+        true
+      ]
+    },
+    "text": "[1.0]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with {\"a\": false} does not match {\"a\": 0}: {\"a\": false} is valid",
+    "schema": {
+      "const": {
+        "a": false
+      }
+    },
+    "text": "{\"a\":false}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with {\"a\": false} does not match {\"a\": 0}: {\"a\": 0} is invalid",
+    "schema": {
+      "const": {
+        "a": false
+      }
+    },
+    "text": "{\"a\":0}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with {\"a\": false} does not match {\"a\": 0}: {\"a\": 0.0} is invalid",
+    "schema": {
+      "const": {
+        "a": false
+      }
+    },
+    "text": "{\"a\":0.0}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with {\"a\": true} does not match {\"a\": 1}: {\"a\": true} is valid",
+    "schema": {
+      "const": {
+        "a": true
+      }
+    },
+    "text": "{\"a\":true}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with {\"a\": true} does not match {\"a\": 1}: {\"a\": 1} is invalid",
+    "schema": {
+      "const": {
+        "a": true
+      }
+    },
+    "text": "{\"a\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with {\"a\": true} does not match {\"a\": 1}: {\"a\": 1.0} is invalid",
+    "schema": {
+      "const": {
+        "a": true
+      }
+    },
+    "text": "{\"a\":1.0}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with 0 does not match other zero-like types: false is invalid",
+    "schema": {
+      "const": 0
+    },
+    "text": "false",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with 0 does not match other zero-like types: integer zero is valid",
+    "schema": {
+      "const": 0
+    },
+    "text": "0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with 0 does not match other zero-like types: float zero is valid",
+    "schema": {
+      "const": 0
+    },
+    "text": "0.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with 0 does not match other zero-like types: empty object is invalid",
+    "schema": {
+      "const": 0
+    },
+    "text": "{}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with 0 does not match other zero-like types: empty array is invalid",
+    "schema": {
+      "const": 0
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with 0 does not match other zero-like types: empty string is invalid",
+    "schema": {
+      "const": 0
+    },
+    "text": "\"\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with 1 does not match true: true is invalid",
+    "schema": {
+      "const": 1
+    },
+    "text": "true",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with 1 does not match true: integer one is valid",
+    "schema": {
+      "const": 1
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with 1 does not match true: float one is valid",
+    "schema": {
+      "const": 1
+    },
+    "text": "1.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with -2.0 matches integer and float types: integer -2 is valid",
+    "schema": {
+      "const": -2.0
+    },
+    "text": "-2",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with -2.0 matches integer and float types: integer 2 is invalid",
+    "schema": {
+      "const": -2.0
+    },
+    "text": "2",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with -2.0 matches integer and float types: float -2.0 is valid",
+    "schema": {
+      "const": -2.0
+    },
+    "text": "-2.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: const with -2.0 matches integer and float types: float 2.0 is invalid",
+    "schema": {
+      "const": -2.0
+    },
+    "text": "2.0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: const with -2.0 matches integer and float types: float -2.00001 is invalid",
+    "schema": {
+      "const": -2.0
+    },
+    "text": "-2.00001",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: float and integers are equal up to 64-bit representation limits: integer is valid",
+    "schema": {
+      "const": 9007199254740992
+    },
+    "text": "9007199254740992",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: float and integers are equal up to 64-bit representation limits: integer minus one is invalid",
+    "schema": {
+      "const": 9007199254740992
+    },
+    "text": "9007199254740991",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: float and integers are equal up to 64-bit representation limits: float is valid",
+    "schema": {
+      "const": 9007199254740992
+    },
+    "text": "9007199254740992.0",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: float and integers are equal up to 64-bit representation limits: float minus one is invalid",
+    "schema": {
+      "const": 9007199254740992
+    },
+    "text": "9007199254740991.0",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: nul characters in strings: match string with nul",
+    "schema": {
+      "const": "hello\u0000there"
+    },
+    "text": "\"hello\\u0000there\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: nul characters in strings: do not match string lacking nul",
+    "schema": {
+      "const": "hello\u0000there"
+    },
+    "text": "\"hellothere\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: characters with the same visual representation but different codepoint: character uses the same codepoint",
+    "schema": {
+      "const": "μ",
+      "$comment": "U+03BC"
+    },
+    "text": "\"μ\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: characters with the same visual representation but different codepoint: character looks the same but uses a different codepoint",
+    "schema": {
+      "const": "μ",
+      "$comment": "U+03BC"
+    },
+    "text": "\"µ\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  },
+  {
+    "name": "const: characters with the same visual representation, but different number of codepoints: character uses the same codepoint",
+    "schema": {
+      "const": "ä",
+      "$comment": "U+00E4"
+    },
+    "text": "\"ä\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "const: characters with the same visual representation, but different number of codepoints: character looks the same but uses combining marks",
+    "schema": {
+      "const": "ä",
+      "$comment": "U+00E4"
+    },
+    "text": "\"ä\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "const"
+      }
+    ]
+  }
+]

@@ -9,6 +9,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // Model names a Plexon chat model.
@@ -199,18 +200,34 @@ const (
 // ResponseFormat asks for the answer as a JSON document that follows a JSON
 // Schema (response_format). Build one with [JSONSchema].
 //
+// The server asks the model behind the call for a document of your schema.
+// In every measurement so far the answer matched, but nothing guarantees it:
+// the schema is followed on a best effort, and the server does not check the
+// answer. The library does. Before sending it compiles the schema, and a
+// schema with a keyword the check cannot read is refused with
+// [ErrUnsupportedSchema] and nothing is sent (set SkipCheck to send it as
+// written). After the answer, [Account.Chat] and [ChatStream.Collect] take
+// off a leading <final> marker and one code fence, check the document and,
+// when it does not match, hand back the response together with a
+// [*SchemaError] that lists the problems. The library never sends a second
+// call: [SchemaError.RepairRequest] builds one for you to send.
+//
 // The document arrives as the ordinary reply text ([ChatResponse.Response],
-// [ChatContent] events on a stream). The server does not check it against
-// the schema, so parse it and check it yourself. On a call that is not
-// streamed the server takes off a leading <final> marker and a code fence
-// around the document; on a stream the text comes as the model writes it,
-// so strip a fence yourself.
+// [ChatContent] events on a stream). On a call that is not streamed the
+// server takes off the marker and a code fence itself. On a stream the
+// library cuts the leading end-of-answer marker from the events and from
+// [ChatStream.Response]; the rest comes as the model writes it, a fence
+// included, and the events are not checked.
 //
 // The server serves a format when the model behind the call can follow one,
 // and refuses it with [KeyResponseFormatUnsupported] (400) otherwise, before
-// anything is spent, never answering in free text. Some models follow a
-// format alone and not beside [ChatRequest.Tools]. The server also refuses, with [KeyValidationError],
-// a format sent with [ChatRequest.WebTools] or on a [ModeSummarizer] call.
+// anything is spent, rather than answering without the format. Some models
+// follow a format alone and not beside [ChatRequest.Tools]. The server also
+// refuses, with [KeyValidationError], a format sent with
+// [ChatRequest.WebTools] or on a [ModeSummarizer] call.
+//
+// Do not copy a format while another goroutine is sending it: the compiled
+// schema is kept on it.
 type ResponseFormat struct {
 	// Name names the schema: 1 to 64 ASCII letters, digits, _ or -.
 	Name string
@@ -221,7 +238,28 @@ type ResponseFormat struct {
 	// Strict asks the model to follow the schema exactly. [JSONSchema] sets
 	// it; set it to false after for a looser match. It is always sent.
 	Strict bool
+	// SkipCheck turns the library's check off for this format: the schema is
+	// sent as written, even with keywords the check cannot read, and the
+	// answer is not checked. [ChatResponse.Response] still has the marker
+	// and a code fence taken off.
+	SkipCheck bool
+
+	// compiled is the schema compiled from the bytes it was built from,
+	// read and written under formatMu. A plain pointer, not a lock or a
+	// sync.Once, so a ResponseFormat stays a value that can be copied.
+	compiled *compiledFormat
 }
+
+// compiledFormat is a compiled schema beside the encoded bytes it was built
+// from. It is never changed once made.
+type compiledFormat struct {
+	raw    []byte
+	schema *schema
+}
+
+// formatMu guards the compiled field of every ResponseFormat. It is held
+// only to read or swap the pointer, never while compiling.
+var formatMu sync.Mutex
 
 // JSONSchema answers a strict [ResponseFormat] for name and schema. For a
 // non-strict one, set Strict to false on the result.
@@ -230,8 +268,9 @@ func JSONSchema(name string, schema any) *ResponseFormat {
 }
 
 // ErrInvalidResponseFormat is returned, before any request is sent, for a
-// [ResponseFormat] whose name or schema the server would refuse.
-var ErrInvalidResponseFormat = errors.New("plexon: a response format needs a name of 1 to 64 ASCII letters, digits, _ or -, and a schema that is a JSON object")
+// [ResponseFormat] whose name or schema the server would refuse, or whose
+// schema the library cannot check (that one is also [ErrUnsupportedSchema]).
+var ErrInvalidResponseFormat = errors.New("plexon: invalid response format")
 
 type responseFormatWire struct {
 	Type       string `json:"type"`
@@ -242,23 +281,59 @@ type responseFormatWire struct {
 	} `json:"json_schema"`
 }
 
-// wire checks f the way the server does and answers its wire shape. The
-// schema is encoded here once, so a value that cannot be encoded is refused
-// before the request instead of failing inside it.
-func (f *ResponseFormat) wire() (*responseFormatWire, error) {
+// wire checks f the way the server does and answers its wire shape, and,
+// unless SkipCheck is set, the compiled schema the answer is checked
+// against. The schema is encoded here once, so a value that cannot be
+// encoded is refused before the request instead of failing inside it.
+func (f *ResponseFormat) wire() (*responseFormatWire, *schema, error) {
 	if !validSchemaName(f.Name) {
-		return nil, fmt.Errorf("plexon: response format name %q: %w", f.Name, ErrInvalidResponseFormat)
+		return nil, nil, fmt.Errorf("%w: name \"%s\" is not 1 to 64 ASCII letters, digits, _ or -", ErrInvalidResponseFormat, f.Name)
 	}
-	b, err := json.Marshal(f.Schema)
+	b, err := f.encode()
 	if err != nil {
-		return nil, fmt.Errorf("plexon: response format schema: %v: %w", err, ErrInvalidResponseFormat)
+		return nil, nil, err
 	}
-	if len(b) == 0 || b[0] != '{' {
-		return nil, fmt.Errorf("plexon: response format schema is not a JSON object: %w", ErrInvalidResponseFormat)
+	var s *schema
+	if !f.SkipCheck {
+		if s, err = f.compile(b); err != nil {
+			return nil, nil, err
+		}
 	}
 	w := &responseFormatWire{Type: "json_schema"}
 	w.JSONSchema.Name, w.JSONSchema.Schema, w.JSONSchema.Strict = f.Name, b, f.Strict
-	return w, nil
+	return w, s, nil
+}
+
+// encode answers the schema's JSON bytes, which must be an object.
+func (f *ResponseFormat) encode() ([]byte, error) {
+	b, err := json.Marshal(f.Schema)
+	if err != nil {
+		return nil, fmt.Errorf("%w: schema does not encode: %v", ErrInvalidResponseFormat, err)
+	}
+	if len(b) == 0 || b[0] != '{' {
+		return nil, fmt.Errorf("%w: schema is not a JSON object", ErrInvalidResponseFormat)
+	}
+	return b, nil
+}
+
+// compile answers the schema compiled from b, the bytes encode answered. The
+// last compiled schema is kept on f and used again while the bytes are the
+// same, so a Schema changed after a call is compiled again.
+func (f *ResponseFormat) compile(b []byte) (*schema, error) {
+	formatMu.Lock()
+	c := f.compiled
+	formatMu.Unlock()
+	if c != nil && bytes.Equal(c.raw, b) {
+		return c.schema, nil
+	}
+	s, err := compileSchema(b)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w; set SkipCheck to send the schema as written", ErrInvalidResponseFormat, err)
+	}
+	formatMu.Lock()
+	f.compiled = &compiledFormat{raw: b, schema: s}
+	formatMu.Unlock()
+	return s, nil
 }
 
 // validSchemaName reports a name that matches ^[A-Za-z0-9_-]{1,64}$.
@@ -492,6 +567,10 @@ type chatWire struct {
 	WebTools             *WebTools   `json:"web_tools,omitempty"`
 	// ResponseFormat stays the last key: the C# library sends the same body.
 	ResponseFormat *responseFormatWire `json:"response_format,omitempty"`
+
+	// check is the compiled schema the answer is checked against, nil when
+	// the request has no format or its format has SkipCheck. Never sent.
+	check *schema
 }
 
 func (r ChatRequest) wire(stream bool) (chatWire, error) {
@@ -521,11 +600,11 @@ func (r ChatRequest) wire(stream bool) (chatWire, error) {
 		w.WebTools = r.WebTools
 	}
 	if r.ResponseFormat != nil {
-		f, err := r.ResponseFormat.wire()
+		f, s, err := r.ResponseFormat.wire()
 		if err != nil {
 			return w, err
 		}
-		w.ResponseFormat = f
+		w.ResponseFormat, w.check = f, s
 	}
 	return w, nil
 }
@@ -561,6 +640,9 @@ type PromptTokensDetails struct {
 type ChatResponse struct {
 	Success bool `json:"success"`
 	// Response is the reply, with the app's end-of-answer marker removed.
+	// On a call with a [ResponseFormat] it is the JSON document as the
+	// library read it: white space trimmed, the marker cut and one code
+	// fence around the whole text taken off.
 	Response  string     `json:"response"`
 	Reasoning string     `json:"reasoning,omitempty"`
 	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
@@ -585,6 +667,21 @@ type ChatResponse struct {
 	Web *WebUsage `json:"web,omitempty"`
 
 	Marketplaces []string `json:"-"`
+
+	// read marks a Response that Chat or Collect already read as a document
+	// (marker cut, one fence taken off). Document, Decode and CheckFormat
+	// use such a Response as it is: reading it a second time would cut a
+	// second marker, or one written inside the fence.
+	read bool
+}
+
+// document answers the JSON document of r: Response as it is when the
+// library already read it, otherwise Response read by readDocument.
+func (r *ChatResponse) document() string {
+	if r.read {
+		return r.Response
+	}
+	return readDocument(r.Response)
 }
 
 // Message answers the assistant message to append to the conversation: the
@@ -605,7 +702,17 @@ func stripFinal(s string) string {
 	return s
 }
 
-// Chat sends one turn and waits for the whole answer.
+// Chat sends one turn and waits for the whole answer. With a
+// [ChatRequest.ResponseFormat] whose answer does not match its schema, Chat
+// returns a non-nil response together with a [*SchemaError]. That is unusual
+// in Go, and deliberate: the call was served and charged, so the answer, its
+// usage and its charge are still yours.
+//
+// With a format, Response is the document as the library read it (marker and
+// one code fence taken off, also with SkipCheck), and unless SkipCheck is
+// set it is checked against the schema. An answer that only calls a tool is
+// not checked. Without a format nothing is read or checked. The library
+// never sends a second call; see [SchemaError.RepairRequest].
 func (a *Account) Chat(ctx context.Context, req ChatRequest) (*ChatResponse, error) {
 	w, err := req.wire(false)
 	if err != nil {
@@ -616,8 +723,17 @@ func (a *Account) Chat(ctx context.Context, req ChatRequest) (*ChatResponse, err
 	if err != nil {
 		return nil, err
 	}
-	out.Response = stripFinal(out.Response)
 	out.Marketplaces = marketplaces(h)
+	if req.ResponseFormat == nil {
+		out.Response = stripFinal(out.Response)
+		return &out, nil
+	}
+	out.Response, out.read = readDocument(out.Response), true
+	if w.check != nil {
+		if err := out.checkAgainst(w.check); err != nil {
+			return &out, err
+		}
+	}
 	return &out, nil
 }
 
@@ -684,6 +800,15 @@ type ChatStream struct {
 	trimLead bool
 	// seen holds the addresses of the sources gathered so far.
 	seen map[string]bool
+
+	// format is the request's response format, nil when it had none.
+	// check is its compiled schema, nil with SkipCheck. raw gathers the
+	// reply exactly as it arrived, marker included, only when format is
+	// set: Collect reads the document from it, so one marker is cut and
+	// never two.
+	format *ResponseFormat
+	check  *schema
+	raw    strings.Builder
 }
 
 type chatFrame struct {
@@ -712,7 +837,7 @@ func (a *Account) ChatStream(ctx context.Context, req ChatRequest) (*ChatStream,
 	if err != nil {
 		return nil, err
 	}
-	cs := &ChatStream{}
+	cs := &ChatStream{format: req.ResponseFormat, check: w.check}
 	s, resp, err := openStream(ctx, a, "/api/v1/chat", w, cs.decode)
 	if err != nil {
 		return nil, err
@@ -731,6 +856,9 @@ func (a *Account) ChatStream(ctx context.Context, req ChatRequest) (*ChatStream,
 		var whole ChatResponse
 		if err := json.Unmarshal(b, &whole); err != nil {
 			return nil, fmt.Errorf("plexon: decode chat answer: %w", err)
+		}
+		if cs.format != nil {
+			cs.raw.WriteString(whole.Response)
 		}
 		whole.Response = stripFinal(whole.Response)
 		whole.Marketplaces = s.marketplaces
@@ -769,6 +897,9 @@ func (cs *ChatStream) decode(typ string, data []byte) (ChatEvent, bool, error) {
 	switch ChatEventType(typ) {
 	case ChatContent:
 		text := f.Content
+		if cs.format != nil {
+			cs.raw.WriteString(text)
+		}
 		if !cs.started {
 			// The marker, when a reply carries one, is at its very start.
 			// Hold back until enough has arrived to tell.
@@ -908,6 +1039,12 @@ func (cs *ChatStream) addToolPiece(id, name, args string) {
 // [ChatResponse.Web] for what its counts are then. The sources and citations
 // are copies, and so are the tool calls and the web counts: editing them does
 // not change what the stream gathers.
+//
+// The reply is the text as it arrived, with only the end-of-answer marker
+// cut, even on a turn with a [ResponseFormat]: Response does not take off a
+// code fence and does not check the document. [ChatStream.Collect] does, and
+// its verdict is the one to trust: [ChatResponse.CheckFormat] on what Response
+// returns reads this text again, after the marker was already cut.
 func (cs *ChatStream) Response() *ChatResponse {
 	out := cs.resp
 	out.ToolCalls = slices.Clone(cs.resp.ToolCalls)
@@ -925,12 +1062,156 @@ func (cs *ChatStream) Response() *ChatResponse {
 
 // Collect reads the stream to its end and answers the whole turn, the same
 // as [Account.Chat] would. It closes the stream.
+//
+// On a turn with a [ResponseFormat] that ended well, Collect reads the
+// document out of the reply (marker and one code fence taken off) and,
+// unless SkipCheck is set, checks it. A mismatch returns the response
+// together with a [*SchemaError], as Chat does. After a stream that failed
+// it returns what arrived and the stream's error, unchecked.
 func (cs *ChatStream) Collect() (*ChatResponse, error) {
 	defer cs.Close()
 	for cs.Next() {
 	}
+	resp := cs.Response()
 	if err := cs.Err(); err != nil {
-		return cs.Response(), err
+		return resp, err
 	}
-	return cs.Response(), nil
+	if cs.format == nil {
+		return resp, nil
+	}
+	resp.Response, resp.read = readDocument(cs.raw.String()), true
+	if cs.check != nil {
+		if err := resp.checkAgainst(cs.check); err != nil {
+			return resp, err
+		}
+	}
+	return resp, nil
 }
+
+// ErrSchemaMismatch matches a [*SchemaError] with errors.Is: the answer was
+// served and charged, and its JSON document does not match the schema.
+var ErrSchemaMismatch = errors.New("plexon: the JSON document does not match its schema")
+
+// SchemaError is a JSON document that does not match its schema. From a chat
+// call it comes back beside the response, which it also holds: the call was
+// served and charged, so the answer is yours to log, show or repair.
+type SchemaError struct {
+	// Response is the answer that was served and charged. It is nil from
+	// [ToolCall.CheckArguments].
+	Response *ChatResponse
+	// Problems are the places that do not match, 1 to 10 of them. The check
+	// stops counting at 10.
+	Problems []SchemaProblem
+}
+
+// Error answers the problems, joined by "; ".
+func (e *SchemaError) Error() string {
+	parts := make([]string, len(e.Problems))
+	for i, p := range e.Problems {
+		parts[i] = p.String()
+	}
+	return ErrSchemaMismatch.Error() + ": " + strings.Join(parts, "; ")
+}
+
+// Is lets errors.Is match [ErrSchemaMismatch].
+func (e *SchemaError) Is(target error) bool { return target == ErrSchemaMismatch }
+
+// RepairRequest answers a copy of req that asks the model to answer again:
+// its messages, then the answer that did not match as an assistant message
+// (left out when there was none or its text is empty), then one user message
+// that names every problem. Every other field is as it was, the same
+// ResponseFormat included, and req's own Messages slice is not touched.
+//
+// The library sends nothing. Sending the repair request is a second call,
+// charged like the first, and the choice is yours. An empty answer is the
+// case it is made for.
+func (e *SchemaError) RepairRequest(req ChatRequest) ChatRequest {
+	msgs := make([]Message, 0, len(req.Messages)+2)
+	msgs = append(msgs, req.Messages...)
+	if e.Response != nil && e.Response.Response != "" {
+		msgs = append(msgs, AssistantText(e.Response.Response))
+	}
+	req.Messages = append(msgs, UserText(repairText(e.Problems)))
+	return req
+}
+
+// CheckArguments checks the call's arguments against tool's InputSchema.
+// Empty arguments are read as {}, as [ToolCall.DecodeArguments] reads them;
+// no marker or code fence is taken off. A mismatch is a [*SchemaError] with
+// a nil Response. A schema the check cannot read, or one that is not a JSON
+// object, answers an error that matches [ErrUnsupportedSchema].
+//
+// Nothing calls it for you, and a tool whose schema it cannot read is still
+// sent with a chat call.
+func (t ToolCall) CheckArguments(tool Tool) error {
+	b, err := json.Marshal(tool.InputSchema)
+	if err != nil || len(b) == 0 || b[0] != '{' {
+		return fmt.Errorf("plexon: tool \"%s\": %w", tool.Name, refuseNotSchema(""))
+	}
+	s, err := compileSchema(b)
+	if err != nil {
+		return fmt.Errorf("plexon: tool \"%s\": %w", tool.Name, err)
+	}
+	args := trimASCIISpace(t.Function.Arguments)
+	if args == "" {
+		args = "{}"
+	}
+	if problems := s.check(args); len(problems) > 0 {
+		return &SchemaError{Problems: problems}
+	}
+	return nil
+}
+
+// CheckFormat checks the answer's JSON document against f's schema, even
+// when f has SkipCheck set: calling it is asking for the check. It answers
+// nil for a nil f, and for an answer that calls a tool and has no text. A
+// schema the check cannot read answers the error [ResponseFormat] gets
+// before sending. A mismatch is a [*SchemaError] whose Response is r.
+//
+// The document is read the way [ChatResponse.Document] reads it. r is not
+// changed.
+func (r *ChatResponse) CheckFormat(f *ResponseFormat) error {
+	if f == nil || r.toolCallOnly() {
+		return nil
+	}
+	b, err := f.encode()
+	if err != nil {
+		return err
+	}
+	s, err := f.compile(b)
+	if err != nil {
+		return err
+	}
+	return r.checkAgainst(s)
+}
+
+// toolCallOnly reports an answer that calls a tool and writes no text: it
+// has no document to check.
+func (r *ChatResponse) toolCallOnly() bool {
+	return len(r.ToolCalls) > 0 && trimASCIISpace(r.Response) == ""
+}
+
+// checkAgainst checks the document of r against s.
+func (r *ChatResponse) checkAgainst(s *schema) error {
+	if r.toolCallOnly() {
+		return nil
+	}
+	if problems := s.check(r.document()); len(problems) > 0 {
+		return &SchemaError{Response: r, Problems: problems}
+	}
+	return nil
+}
+
+// Document answers the JSON document of the answer. It does not parse it.
+//
+// On a response that [Account.Chat] or [ChatStream.Collect] answered for a
+// call with a [ResponseFormat], the document is Response as it is: the
+// library read it once already and does not read it again. On any other
+// response (a call with no format, [ChatStream.Response], one you built) it
+// is Response with white space trimmed, a leading <final> marker cut and one
+// Markdown code fence around the whole text taken off.
+func (r *ChatResponse) Document() []byte { return []byte(r.document()) }
+
+// Decode reads the answer's JSON document ([ChatResponse.Document]) into v
+// with json.Unmarshal.
+func (r *ChatResponse) Decode(v any) error { return json.Unmarshal(r.Document(), v) }

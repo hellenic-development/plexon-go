@@ -1,0 +1,440 @@
+[
+  {
+    "name": "properties: object properties validation: both properties present and valid is valid",
+    "schema": {
+      "properties": {
+        "foo": {
+          "type": "integer"
+        },
+        "bar": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"foo\":1,\"bar\":\"baz\"}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: object properties validation: one property invalid is invalid",
+    "schema": {
+      "properties": {
+        "foo": {
+          "type": "integer"
+        },
+        "bar": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"foo\":1,\"bar\":{}}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/bar",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "properties: object properties validation: both properties invalid is invalid",
+    "schema": {
+      "properties": {
+        "foo": {
+          "type": "integer"
+        },
+        "bar": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"foo\":[],\"bar\":{}}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/bar",
+        "keyword": "type"
+      },
+      {
+        "path": "/foo",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "properties: object properties validation: doesn't invalidate other properties",
+    "schema": {
+      "properties": {
+        "foo": {
+          "type": "integer"
+        },
+        "bar": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"quux\":[]}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: object properties validation: ignores arrays",
+    "schema": {
+      "properties": {
+        "foo": {
+          "type": "integer"
+        },
+        "bar": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: object properties validation: ignores other non-objects",
+    "schema": {
+      "properties": {
+        "foo": {
+          "type": "integer"
+        },
+        "bar": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "12",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: properties with boolean schema: no property present is valid",
+    "schema": {
+      "properties": {
+        "foo": true,
+        "bar": false
+      }
+    },
+    "text": "{}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: properties with boolean schema: only 'true' property present is valid",
+    "schema": {
+      "properties": {
+        "foo": true,
+        "bar": false
+      }
+    },
+    "text": "{\"foo\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: properties with boolean schema: only 'false' property present is invalid",
+    "schema": {
+      "properties": {
+        "foo": true,
+        "bar": false
+      }
+    },
+    "text": "{\"bar\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/bar",
+        "keyword": "properties"
+      }
+    ]
+  },
+  {
+    "name": "properties: properties with boolean schema: both properties present is invalid",
+    "schema": {
+      "properties": {
+        "foo": true,
+        "bar": false
+      }
+    },
+    "text": "{\"foo\":1,\"bar\":2}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/bar",
+        "keyword": "properties"
+      }
+    ]
+  },
+  {
+    "name": "properties: properties with escaped characters: object with all numbers is valid",
+    "schema": {
+      "properties": {
+        "foo\nbar": {
+          "type": "number"
+        },
+        "foo\"bar": {
+          "type": "number"
+        },
+        "foo\\bar": {
+          "type": "number"
+        },
+        "foo\rbar": {
+          "type": "number"
+        },
+        "foo\tbar": {
+          "type": "number"
+        },
+        "foo\fbar": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{\"foo\\nbar\":1,\"foo\\\"bar\":1,\"foo\\\\bar\":1,\"foo\\rbar\":1,\"foo\\tbar\":1,\"foo\\fbar\":1}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: properties with escaped characters: object with strings is invalid",
+    "schema": {
+      "properties": {
+        "foo\nbar": {
+          "type": "number"
+        },
+        "foo\"bar": {
+          "type": "number"
+        },
+        "foo\\bar": {
+          "type": "number"
+        },
+        "foo\rbar": {
+          "type": "number"
+        },
+        "foo\tbar": {
+          "type": "number"
+        },
+        "foo\fbar": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{\"foo\\nbar\":\"1\",\"foo\\\"bar\":\"1\",\"foo\\\\bar\":\"1\",\"foo\\rbar\":\"1\",\"foo\\tbar\":\"1\",\"foo\\fbar\":\"1\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/foo\tbar",
+        "keyword": "type"
+      },
+      {
+        "path": "/foo\nbar",
+        "keyword": "type"
+      },
+      {
+        "path": "/foo\fbar",
+        "keyword": "type"
+      },
+      {
+        "path": "/foo\rbar",
+        "keyword": "type"
+      },
+      {
+        "path": "/foo\"bar",
+        "keyword": "type"
+      },
+      {
+        "path": "/foo\\bar",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "properties: properties with null valued instance properties: allows null values",
+    "schema": {
+      "properties": {
+        "foo": {
+          "type": "null"
+        }
+      }
+    },
+    "text": "{\"foo\":null}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: properties whose names are Javascript object property names: ignores arrays",
+    "schema": {
+      "properties": {
+        "__proto__": {
+          "type": "number"
+        },
+        "toString": {
+          "properties": {
+            "length": {
+              "type": "string"
+            }
+          }
+        },
+        "constructor": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "[]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: properties whose names are Javascript object property names: ignores other non-objects",
+    "schema": {
+      "properties": {
+        "__proto__": {
+          "type": "number"
+        },
+        "toString": {
+          "properties": {
+            "length": {
+              "type": "string"
+            }
+          }
+        },
+        "constructor": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "12",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: properties whose names are Javascript object property names: none of the properties mentioned",
+    "schema": {
+      "properties": {
+        "__proto__": {
+          "type": "number"
+        },
+        "toString": {
+          "properties": {
+            "length": {
+              "type": "string"
+            }
+          }
+        },
+        "constructor": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "properties: properties whose names are Javascript object property names: __proto__ not valid",
+    "schema": {
+      "properties": {
+        "__proto__": {
+          "type": "number"
+        },
+        "toString": {
+          "properties": {
+            "length": {
+              "type": "string"
+            }
+          }
+        },
+        "constructor": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{\"__proto__\":\"foo\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/__proto__",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "properties: properties whose names are Javascript object property names: toString not valid",
+    "schema": {
+      "properties": {
+        "__proto__": {
+          "type": "number"
+        },
+        "toString": {
+          "properties": {
+            "length": {
+              "type": "string"
+            }
+          }
+        },
+        "constructor": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{\"toString\":{\"length\":37}}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/toString/length",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "properties: properties whose names are Javascript object property names: constructor not valid",
+    "schema": {
+      "properties": {
+        "__proto__": {
+          "type": "number"
+        },
+        "toString": {
+          "properties": {
+            "length": {
+              "type": "string"
+            }
+          }
+        },
+        "constructor": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{\"constructor\":{\"length\":37}}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/constructor",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "properties: properties whose names are Javascript object property names: all present and valid",
+    "schema": {
+      "properties": {
+        "__proto__": {
+          "type": "number"
+        },
+        "toString": {
+          "properties": {
+            "length": {
+              "type": "string"
+            }
+          }
+        },
+        "constructor": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{\"__proto__\":12,\"toString\":{\"length\":\"foo\"},\"constructor\":37}",
+    "valid": true,
+    "problems": []
+  }
+]

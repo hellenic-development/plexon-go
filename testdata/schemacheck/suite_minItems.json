@@ -1,0 +1,66 @@
+[
+  {
+    "name": "minItems: minItems validation: longer is valid",
+    "schema": {
+      "minItems": 1
+    },
+    "text": "[1,2]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minItems: minItems validation: exact length is valid",
+    "schema": {
+      "minItems": 1
+    },
+    "text": "[1]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minItems: minItems validation: too short is invalid",
+    "schema": {
+      "minItems": 1
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minItems"
+      }
+    ]
+  },
+  {
+    "name": "minItems: minItems validation: ignores non-arrays",
+    "schema": {
+      "minItems": 1
+    },
+    "text": "\"\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minItems: minItems validation with a decimal: longer is valid",
+    "schema": {
+      "minItems": 1.0
+    },
+    "text": "[1,2]",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "minItems: minItems validation with a decimal: too short is invalid",
+    "schema": {
+      "minItems": 1.0
+    },
+    "text": "[]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minItems"
+      }
+    ]
+  }
+]

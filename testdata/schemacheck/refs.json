@@ -1,0 +1,606 @@
+[
+  {
+    "name": "$ref: to #/$defs/x, valid",
+    "schema": {
+      "$defs": {
+        "pos": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "properties": {
+        "n": {
+          "$ref": "#/$defs/pos"
+        }
+      }
+    },
+    "text": "{\"n\":3}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: to #/$defs/x, the target's keyword is named",
+    "schema": {
+      "$defs": {
+        "pos": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "properties": {
+        "n": {
+          "$ref": "#/$defs/pos"
+        }
+      }
+    },
+    "text": "{\"n\":0}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/n",
+        "keyword": "minimum"
+      }
+    ]
+  },
+  {
+    "name": "$ref: to #/definitions/x",
+    "schema": {
+      "definitions": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "who": {
+          "$ref": "#/definitions/name"
+        }
+      }
+    },
+    "text": "{\"who\":7}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/who",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: a chain of definitions",
+    "schema": {
+      "$defs": {
+        "a": {
+          "$ref": "#/$defs/b"
+        },
+        "b": {
+          "$ref": "#/$defs/c"
+        },
+        "c": {
+          "type": "boolean"
+        }
+      },
+      "items": {
+        "$ref": "#/$defs/a"
+      }
+    },
+    "text": "[true,\"no\"]",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/1",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: into a nested position of a definition",
+    "schema": {
+      "$defs": {
+        "obj": {
+          "properties": {
+            "inner": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "properties": {
+        "b": {
+          "$ref": "#/$defs/obj/properties/inner"
+        }
+      }
+    },
+    "text": "{\"b\":\"no\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/b",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: a pointer with ~1, ~0 and percent escapes, valid",
+    "schema": {
+      "$defs": {
+        "a/b": {
+          "type": "string"
+        },
+        "c~d": {
+          "type": "integer"
+        },
+        "e%f": {
+          "type": "null"
+        },
+        "my type": {
+          "type": "boolean"
+        }
+      },
+      "properties": {
+        "w": {
+          "$ref": "#/$defs/my%20type"
+        },
+        "x": {
+          "$ref": "#/$defs/a~1b"
+        },
+        "y": {
+          "$ref": "#/$defs/c~0d"
+        },
+        "z": {
+          "$ref": "#/$defs/e%25f"
+        }
+      }
+    },
+    "text": "{\"w\":true,\"x\":\"s\",\"y\":2,\"z\":null}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: a pointer with ~1, ~0 and percent escapes, each target checked",
+    "schema": {
+      "$defs": {
+        "a/b": {
+          "type": "string"
+        },
+        "c~d": {
+          "type": "integer"
+        },
+        "e%f": {
+          "type": "null"
+        },
+        "my type": {
+          "type": "boolean"
+        }
+      },
+      "properties": {
+        "w": {
+          "$ref": "#/$defs/my%20type"
+        },
+        "x": {
+          "$ref": "#/$defs/a~1b"
+        },
+        "y": {
+          "$ref": "#/$defs/c~0d"
+        },
+        "z": {
+          "$ref": "#/$defs/e%25f"
+        }
+      }
+    },
+    "text": "{\"w\":1,\"x\":1,\"y\":\"s\",\"z\":0}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/w",
+        "keyword": "type"
+      },
+      {
+        "path": "/x",
+        "keyword": "type"
+      },
+      {
+        "path": "/y",
+        "keyword": "type"
+      },
+      {
+        "path": "/z",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: beside other keywords, both apply",
+    "schema": {
+      "$defs": {
+        "s": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/s",
+          "maxLength": 2
+        }
+      }
+    },
+    "text": "{\"a\":\"abc\"}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "maxLength"
+      }
+    ]
+  },
+  {
+    "name": "$ref: beside other keywords, the target's type",
+    "schema": {
+      "$defs": {
+        "s": {
+          "type": "string"
+        }
+      },
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/s",
+          "maxLength": 2
+        }
+      }
+    },
+    "text": "{\"a\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: runs before a type failure that hides the rest",
+    "schema": {
+      "$defs": {
+        "m": {
+          "minimum": 10
+        }
+      },
+      "$ref": "#/$defs/m",
+      "type": "string",
+      "maxLength": 0
+    },
+    "text": "5",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minimum"
+      },
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: to false refuses any value",
+    "schema": {
+      "$defs": {
+        "no": false
+      },
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/no"
+        }
+      }
+    },
+    "text": "{\"a\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "$ref"
+      }
+    ]
+  },
+  {
+    "name": "$ref: to false, absent",
+    "schema": {
+      "$defs": {
+        "no": false
+      },
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/no"
+        }
+      }
+    },
+    "text": "{}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: to true allows anything",
+    "schema": {
+      "$defs": {
+        "yes": true
+      },
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/yes"
+        }
+      }
+    },
+    "text": "{\"a\":[1]}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: to # builds a tree, valid",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "integer"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#"
+          }
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "text": "{\"value\":1,\"children\":[{\"value\":2,\"children\":[{\"value\":3}]}]}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: to # builds a tree, a failure deep inside",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "integer"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#"
+          }
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "text": "{\"value\":1,\"children\":[{\"value\":2,\"children\":[{\"value\":\"x\",\"extra\":true}]}]}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/children/0/children/0/extra",
+        "keyword": "additionalProperties"
+      },
+      {
+        "path": "/children/0/children/0/value",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: to # builds a tree, a missing name deep inside",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "integer"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#"
+          }
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "text": "{\"value\":1,\"children\":[{\"children\":[]}]}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/children/0",
+        "keyword": "required"
+      }
+    ]
+  },
+  {
+    "name": "$ref: a linked list through $defs and anyOf, valid",
+    "schema": {
+      "$defs": {
+        "node": {
+          "type": "object",
+          "properties": {
+            "next": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/node"
+                }
+              ]
+            },
+            "v": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "v"
+          ]
+        }
+      },
+      "$ref": "#/$defs/node"
+    },
+    "text": "{\"v\":\"a\",\"next\":{\"v\":\"b\",\"next\":null}}",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: a linked list through $defs and anyOf, a failure deep inside",
+    "schema": {
+      "$defs": {
+        "node": {
+          "type": "object",
+          "properties": {
+            "next": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/node"
+                }
+              ]
+            },
+            "v": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "v"
+          ]
+        }
+      },
+      "$ref": "#/$defs/node"
+    },
+    "text": "{\"v\":\"a\",\"next\":{\"v\":\"b\",\"next\":{\"v\":1,\"next\":null}}}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/next",
+        "keyword": "anyOf"
+      }
+    ]
+  },
+  {
+    "name": "$ref: a refused keyword is never reached through an unknown member",
+    "schema": {
+      "$defs": {
+        "s": {
+          "type": "string",
+          "x-note": {
+            "allOf": []
+          }
+        }
+      },
+      "$ref": "#/$defs/s"
+    },
+    "text": "\"ok\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: a target the walk does not reach, valid",
+    "schema": {
+      "$defs": {
+        "a": {
+          "x": {
+            "type": "string",
+            "minLength": 2
+          }
+        }
+      },
+      "$ref": "#/$defs/a/x"
+    },
+    "text": "\"ok\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: a target the walk does not reach, its keyword is named",
+    "schema": {
+      "$defs": {
+        "a": {
+          "x": {
+            "type": "string",
+            "minLength": 2
+          }
+        }
+      },
+      "$ref": "#/$defs/a/x"
+    },
+    "text": "\"o\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "minLength"
+      }
+    ]
+  },
+  {
+    "name": "$ref: %7E1 is percent-decoded first, then read as ~1, valid",
+    "schema": {
+      "$defs": {
+        "a/b": {
+          "type": "string"
+        },
+        "a~1b": {
+          "type": "integer"
+        }
+      },
+      "$ref": "#/$defs/a%7E1b"
+    },
+    "text": "\"s\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: %7E1 is percent-decoded first, then read as ~1, the target's type",
+    "schema": {
+      "$defs": {
+        "a/b": {
+          "type": "string"
+        },
+        "a~1b": {
+          "type": "integer"
+        }
+      },
+      "$ref": "#/$defs/a%7E1b"
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: additionalProperties as a $ref to a false definition",
+    "schema": {
+      "additionalProperties": {
+        "$ref": "#/$defs/n"
+      },
+      "$defs": {
+        "n": false
+      }
+    },
+    "text": "{\"a\":1}",
+    "valid": false,
+    "problems": [
+      {
+        "path": "/a",
+        "keyword": "$ref"
+      }
+    ]
+  }
+]

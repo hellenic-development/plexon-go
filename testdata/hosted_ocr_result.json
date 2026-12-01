@@ -1,0 +1,36 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "_meta": {
+   "io.modelcontextprotocol/serverInfo": {
+    "name": "plexon",
+    "version": "1.0.0"
+   }
+  },
+  "content": [
+   {
+    "text": "{\"page_count\":3,\"pages\":[{\"page\":1,\"text\":\"Lab report\\nPatient 4821\"},{\"page\":2,\"text\":\"Glucose 92 mg/dL\"},{\"page\":3,\"text\":\"Signed\"}]}",
+    "type": "text"
+   }
+  ],
+  "resultType": "complete",
+  "structuredContent": {
+   "page_count": 3,
+   "pages": [
+    {
+     "page": 1,
+     "text": "Lab report\nPatient 4821"
+    },
+    {
+     "page": 2,
+     "text": "Glucose 92 mg/dL"
+    },
+    {
+     "page": 3,
+     "text": "Signed"
+    }
+   ]
+  }
+ }
+}

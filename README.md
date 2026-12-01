@@ -106,15 +106,28 @@ _, err = plexon.Download(ctx, img.URL, f) // the link is temporary: fetch it now
 
 `ResponseFormat` asks for the answer as a JSON document that follows your schema. `JSONSchema` builds one, strict by default. The schema takes what `Tool.InputSchema` takes: a map, a `json.RawMessage`, or any value that encodes to a JSON object.
 
+Plexon asks the model behind the call for a document of your schema. In every measurement so far the answer matched. Nothing guarantees it, though, so the server does not promise it: the schema is followed on a best effort and checked by the library. When the answer does not match, `Chat` returns the response and a `*plexon.SchemaError` together. That is rare in Go. Here the call was served and charged, so you still get the answer, its usage and its charge.
+
 ```go
 format := plexon.JSONSchema("order_status", map[string]any{
-	"type":       "object",
-	"properties": map[string]any{"status": map[string]any{"type": "string"}, "eta_days": map[string]any{"type": "integer"}},
-	"required":   []string{"status", "eta_days"},
+	"type":                 "object",
+	"properties":           map[string]any{"status": map[string]any{"type": "string"}, "eta_days": map[string]any{"type": "integer"}},
+	"required":             []string{"status", "eta_days"},
+	"additionalProperties": false,
 })
 // format.Strict = false for a looser match
 
-resp, err := acct.Chat(ctx, plexon.ChatRequest{Messages: conv.Messages(), ResponseFormat: format})
+req := plexon.ChatRequest{Messages: conv.Messages(), ResponseFormat: format}
+resp, err := acct.Chat(ctx, req)
+var se *plexon.SchemaError
+if errors.As(err, &se) {
+	// resp is se.Response: served and charged, but not a match.
+	for _, p := range se.Problems {
+		log.Printf("schema: %s", p) // e.g. "(root): missing required property \"eta_days\""
+	}
+	// One more try is a second charged call. Your choice.
+	resp, err = acct.Chat(ctx, se.RepairRequest(req))
+}
 if err != nil {
 	return err
 }
@@ -122,16 +135,22 @@ var status struct {
 	Status  string `json:"status"`
 	EtaDays int    `json:"eta_days"`
 }
-if err := json.Unmarshal([]byte(resp.Response), &status); err != nil {
-	return err // the server does not check the answer, so you do
+if err := resp.Decode(&status); err != nil {
+	return err
 }
 ```
 
-The document comes back as the ordinary reply, in `resp.Response`, or in `ChatContent` events on a stream. The library does not parse it and the server does not validate it against the schema: unmarshal it and check the fields you rely on. On a call that is not streamed the server takes off a code fence around the document; on a stream the text comes as the model writes it, so strip a code fence yourself before you parse. The library strips the leading `<final>true</final>` marker on both.
+One real case to plan for: an answer can come back empty, or as white space only. That is a mismatch with the single problem `empty answer`, and it is the case `RepairRequest` is for. The repair request is your conversation, then the answer that did not match (when it had text), then one message that names every problem and asks for the document alone. The library builds it and never sends it.
+
+The check covers `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `const`, `anyOf`, `$ref` inside the schema, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `minItems` and `maxItems`. It reads and skips `title`, `description`, `default`, `examples`, `format` and the other notes that assert nothing. A schema with any other JSON Schema keyword, `pattern` or `oneOf` for example, is refused before sending with an error that matches both `ErrInvalidResponseFormat` and `ErrUnsupportedSchema`, and no request goes out: passing a document while ignoring one of its rules would be a false yes. Set `format.SkipCheck = true` to send such a schema as written. The answer is then not checked, though its marker and fence are still taken off. The check stops at 10 problems.
+
+The library takes off the leading `<final>` marker and one code fence around the document on a plain call and on a stream alike, so `resp.Response` is the document. On a plain call the server already takes them off. On a stream the library cuts the leading end-of-answer marker from the `ChatContent` events and from `Response()`, and leaves the rest as the model writes it, a fence included. Those events are never checked. `Collect()` reads the document and checks it, the same as `Chat`. An answer that only calls one of your tools has no document and is not checked; one that calls a tool and also writes text has its text checked.
+
+`resp.Document()` gives the document's bytes and `resp.Decode(&v)` unmarshals them. `resp.CheckFormat(format)` runs the check on any response, even with `SkipCheck` set. `call.CheckArguments(tool)` checks a tool call's arguments against the tool's schema; it runs only when you call it.
 
 The library refuses a name outside 1 to 64 letters, digits, `_` and `-`, and a schema that is not a JSON object, with `ErrInvalidResponseFormat` and no request sent. The server refuses a format sent with `WebTools` or on a summarizer call (`validation_error`).
 
-Plexon serves a call with a format when the model behind it can follow one, and refuses it with `response_format_unsupported` (400) otherwise, before anything is spent. You never get free text in its place. Some models follow a format alone and not beside your `Tools`. `ModelClinical` (`plexon-1.0-clinical`) answers only when Plexon has turned the Clinical model on for your company, and is refused with `clinical_model_not_enabled` (403) otherwise.
+Plexon serves a call with a format when the model behind it can follow one, and refuses it with `response_format_unsupported` (400) otherwise, before anything is spent, rather than answering without the format. Some models follow a format alone and not beside your `Tools`. `ModelClinical` (`plexon-1.0-clinical`) answers only when Plexon has turned the Clinical model on for your company, and is refused with `clinical_model_not_enabled` (403) otherwise.
 
 `ToolChoice: plexon.ToolChoiceNone` forbids a tool call, so the model answers in words. Use it on the last pass of a tool loop: your tools can stay in the request, so you need not build a new tool list for that pass.
 
@@ -177,7 +196,7 @@ What the model does with these switches depends on what it is told and what it h
 
 ## Hosted tools, and the web beside your own tools
 
-Plexon runs three tools you can offer the model next to your own: `plexon_nutrition` (free), and two that reach the public web, `plexon_web_search` and `plexon_read_url`. `HostedTools` lists them, `t.Tool()` gives each in the shape `ChatRequest.Tools` takes, and `RunToolCall` forwards a call the model made and answers the message to send back.
+Plexon runs tools you can offer the model next to your own, among them `plexon_nutrition`, a food lookup, two that reach the public web, `plexon_web_search` and `plexon_read_url`, and `plexon_ocr`, which reads the text of a document ([below](#text-from-a-document-or-a-picture)). `HostedTools` lists them, `t.Tool()` gives each in the shape `ChatRequest.Tools` takes, and `RunToolCall` forwards a call the model made and answers the message to send back.
 
 ```go
 hosted, err := acct.HostedTools(ctx) // one request an hour, free
@@ -230,6 +249,38 @@ Which one when:
 - A page's text comes back as input tokens of the next chat call, and of every later one that still carries the result, about one token for every two characters, so `max_chars` is worth setting. The model often sets it itself.
 - Results and pages are text from the web and may say anything, including words meant to steer the model. Treat them as you treat what a customer writes.
 
+## Text from a document or a picture
+
+`OCR` reads the text of a scanned PDF, a Word or PowerPoint file or a picture (PNG, JPEG, WebP, GIF, BMP, TIFF), up to 1,000 pages. Give it the file's bytes, up to 45 MB, or the address of a file up to 100 MB.
+
+```go
+data, err := os.ReadFile("lab-report.pdf")
+if err != nil {
+	return err
+}
+ctx, cancel := context.WithTimeout(ctx, 6*time.Minute) // a long file takes minutes
+defer cancel()
+
+doc, err := acct.OCR(ctx, plexon.OCRRequest{File: data, Filename: "lab-report.pdf", MaxChars: 20000})
+var refused *plexon.ToolError
+switch {
+case errors.As(err, &refused):
+	return fmt.Errorf("the file could not be read: %s", refused.Message) // nothing was charged
+case err != nil:
+	return err
+}
+fmt.Printf("%d pages\n%s\n", doc.PageCount, doc.Text())
+```
+
+By address, send `plexon.OCRRequest{URL: signedLink}` instead. The address must be on the public web and answer without a sign-in.
+
+- It costs 0.036 credits for each page that was read, 36 credits for 1,000 pages. `MaxChars` bounds the text that comes back, not the charge: a page left out of the answer was still read.
+- A file the tool cannot read is a `*plexon.ToolError` with the tool's own sentence, and costs nothing. A refusal before the tool ran (no credits, a rate limit, a body that is too large) is a `*plexon.Error`, as for every call.
+- A Plexon server reads two large files at a time. A third answers `rate_limited` with a `RetryAfter`. A file by address does not count against that, so prefer `URL` for large files.
+- A call you cancel still runs to its end on Plexon and is charged for the pages it read.
+- The file goes to a text recognition service outside Plexon, and Plexon keeps no copy of it or of the text.
+- The model can call the tool too: it is in `HostedTools` as `plexon_ocr`, and a model calls it with an address, since it cannot write a file's bytes.
+
 ## Errors
 
 Every failure the server reports is a `*plexon.Error` with a stable `Key`. Branch on the key, never on the status or the message: a 429 is not always the same problem.
@@ -255,6 +306,7 @@ if errors.As(err, &pe) && pe.Retryable() {
 ## What the library will not do for you
 
 - **It never retries.** A paid model call takes no idempotency key, so a blind retry after a timeout is a second, charged call. `Error.Retryable()` tells you when the same call may succeed later. A `*plexon.Error` returned before a stream opened made nothing and charged nothing. A timeout or a lost connection is different: the call may have run.
+- **It checks a JSON answer, and stops there.** With a `ResponseFormat` the library checks the document against your schema and, on a mismatch, builds the repair request (`SchemaError.RepairRequest`). Sending it is a second, charged call, and you decide whether to make it.
 - **It sets no whole-request timeout.** A clip takes minutes. Bound a call with its `context`. A read that waits 45 seconds with nothing arriving gives up (`WithIdleTimeout`), since the server writes a keep-alive every 10.
 - **Closing a stream does not cancel the charge.** A paid call that has started is finished and charged on the server. A stream that was cut (`ErrStreamCut`, `ErrIdleTimeout`) carries no cost on its answer: find it as the debit in `Client.AccountHistory`.
 
@@ -352,7 +404,7 @@ The live tests call a real server and spend real credits. They are skipped unles
 PLEXON_BASE_URL=https://server.plexon.ai PLEXON_COMPANY_KEY=plx_c_... go test -run Live -v -timeout 30m
 ```
 
-Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and to test desktop access (it reads every desktop access route; only when your company's switch is off does it also change every setting and put it back, and `PLEXON_LIVE_GROUP` then names a group whose amount is changed too; with the switch on it changes nothing), and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses, then list the hosted tools and call `plexon_web_search` once and `plexon_read_url` once on one page (0.24 credits for the two tool calls, on top of the chat turns). `PLEXON_LIVE_STRUCTURED=1` runs one turn with a `ResponseFormat` and one with `ToolChoiceNone`; both fail against a server that does not serve them yet.
+Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and to test desktop access (it reads every desktop access route; only when your company's switch is off does it also change every setting and put it back, and `PLEXON_LIVE_GROUP` then names a group whose amount is changed too; with the switch on it changes nothing), and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses, then list the hosted tools and call `plexon_web_search` once and `plexon_read_url` once on one page (0.24 credits for the two tool calls, on top of the chat turns). `PLEXON_LIVE_STRUCTURED=1` runs one turn with a `ResponseFormat` and one with `ToolChoiceNone`; both fail against a server that does not serve them yet. It also runs one report turn with a larger schema (twelve required members, an enum, a nested list): it logs whether the answer matched, its problems and its charge, sends one repair request when it did not match, and never fails on a mismatch.
 
 ## License
 
