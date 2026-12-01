@@ -24,8 +24,9 @@ import (
 
 // ErrUnsupportedSchema is returned, before any request is sent, for a schema
 // the library cannot check: it uses a keyword outside the checked part of
-// JSON Schema, a keyword holds a value of the wrong shape, or a $ref leaves
-// the document, points at nothing or loops back to itself.
+// JSON Schema, a keyword holds a value of the wrong shape, a $ref leaves the
+// document, points at nothing or loops back to itself, or the schema is
+// nested deeper than 512 levels.
 var ErrUnsupportedSchema = errors.New("plexon: the schema cannot be checked")
 
 // SchemaProblem is one place where a JSON document does not match its
@@ -56,6 +57,10 @@ const maxProblems = 10
 
 // maxDepth is the deepest nesting of objects and arrays a document may have.
 const maxDepth = 64
+
+// maxSchemaDepth is the deepest nesting of objects and arrays a schema may
+// have, counted as the document's is: the outermost { is level 1.
+const maxSchemaDepth = 512
 
 // schemaRefusal is the reason a schema cannot be checked. Its text is the
 // core refusal text that every client library shares.
@@ -158,6 +163,12 @@ type schemaCompiler struct {
 // *schemaRefusal: the first reason found, walking members in code point
 // order of their names.
 func compileSchema(raw []byte) (*schema, error) {
+	// The nesting is measured on the text before the parse, the way the
+	// depth of a document is, so the limit is the same number in every
+	// library whatever its own parser allows.
+	if tooDeep(raw, maxSchemaDepth) {
+		return nil, &schemaRefusal{"schema is nested deeper than " + strconv.Itoa(maxSchemaDepth) + " levels"}
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var doc any
@@ -582,8 +593,8 @@ func (s *schema) check(text string) []SchemaProblem {
 	if text == "" {
 		return whole("empty answer")
 	}
-	if tooDeep(text) {
-		return whole("nested deeper than 64 levels")
+	if tooDeep(text, maxDepth) {
+		return whole("nested deeper than " + strconv.Itoa(maxDepth) + " levels")
 	}
 	if !json.Valid([]byte(text)) {
 		return whole("not a JSON document")
@@ -600,8 +611,8 @@ func (s *schema) check(text string) []SchemaProblem {
 }
 
 // tooDeep scans the text, before any parse, for objects and arrays nested
-// deeper than maxDepth. Brackets inside string literals do not count.
-func tooDeep(text string) bool {
+// deeper than limit. Brackets inside string literals do not count.
+func tooDeep[T string | []byte](text T, limit int) bool {
 	depth, inString, backslashes := 0, false, 0
 	for i := 0; i < len(text); i++ {
 		b := text[i]
@@ -621,7 +632,7 @@ func tooDeep(text string) bool {
 			inString, backslashes = true, 0
 		case '{', '[':
 			depth++
-			if depth > maxDepth {
+			if depth > limit {
 				return true
 			}
 		case '}', ']':

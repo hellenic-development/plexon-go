@@ -145,10 +145,14 @@ type Stream[E any] struct {
 	// one last event.
 	atEnd func() (E, bool)
 
-	queue        []E
-	cur          E
-	err          error
-	done         bool
+	queue []E
+	cur   E
+	err   error
+	done  bool
+	// complete is set when the answer ended whole: the closing marker was
+	// read, or it came as one whole body. A stream closed before its end is
+	// done but not complete.
+	complete     bool
 	marketplaces []string
 }
 
@@ -193,7 +197,7 @@ func (s *Stream[E]) Next() bool {
 			return false
 		}
 		if done {
-			s.done = true
+			s.done, s.complete = true, true
 			s.body.Close()
 			if s.atEnd != nil {
 				if ev, ok := s.atEnd(); ok {

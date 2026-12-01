@@ -602,5 +602,100 @@
         "keyword": "$ref"
       }
     ]
+  },
+  {
+    "name": "$ref: %2F after $defs is decoded before the split, valid",
+    "schema": {
+      "$defs": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "$ref": "#/$defs%2Fa"
+    },
+    "text": "\"s\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: %2F after $defs is decoded before the split, the target's type",
+    "schema": {
+      "$defs": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "$ref": "#/$defs%2Fa"
+    },
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: a%2Fb is two segments, not the name a/b, valid",
+    "schema": {
+      "$defs": {
+        "a": {
+          "b": {
+            "type": "integer"
+          }
+        },
+        "a/b": {
+          "type": "string"
+        }
+      },
+      "$ref": "#/$defs/a%2Fb"
+    },
+    "text": "1",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: a%2Fb is two segments, not the name a/b, the target's type",
+    "schema": {
+      "$defs": {
+        "a": {
+          "b": {
+            "type": "integer"
+          }
+        },
+        "a/b": {
+          "type": "string"
+        }
+      },
+      "$ref": "#/$defs/a%2Fb"
+    },
+    "text": "\"s\"",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
+  },
+  {
+    "name": "$ref: a chain of 300 $ref hops, valid",
+    "schema": {"$defs":{"d0":{"$ref":"#/$defs/d1"},"d1":{"$ref":"#/$defs/d2"},"d2":{"$ref":"#/$defs/d3"},"d3":{"$ref":"#/$defs/d4"},"d4":{"$ref":"#/$defs/d5"},"d5":{"$ref":"#/$defs/d6"},"d6":{"$ref":"#/$defs/d7"},"d7":{"$ref":"#/$defs/d8"},"d8":{"$ref":"#/$defs/d9"},"d9":{"$ref":"#/$defs/d10"},"d10":{"$ref":"#/$defs/d11"},"d11":{"$ref":"#/$defs/d12"},"d12":{"$ref":"#/$defs/d13"},"d13":{"$ref":"#/$defs/d14"},"d14":{"$ref":"#/$defs/d15"},"d15":{"$ref":"#/$defs/d16"},"d16":{"$ref":"#/$defs/d17"},"d17":{"$ref":"#/$defs/d18"},"d18":{"$ref":"#/$defs/d19"},"d19":{"$ref":"#/$defs/d20"},"d20":{"$ref":"#/$defs/d21"},"d21":{"$ref":"#/$defs/d22"},"d22":{"$ref":"#/$defs/d23"},"d23":{"$ref":"#/$defs/d24"},"d24":{"$ref":"#/$defs/d25"},"d25":{"$ref":"#/$defs/d26"},"d26":{"$ref":"#/$defs/d27"},"d27":{"$ref":"#/$defs/d28"},"d28":{"$ref":"#/$defs/d29"},"d29":{"$ref":"#/$defs/d30"},"d30":{"$ref":"#/$defs/d31"},"d31":{"$ref":"#/$defs/d32"},"d32":{"$ref":"#/$defs/d33"},"d33":{"$ref":"#/$defs/d34"},"d34":{"$ref":"#/$defs/d35"},"d35":{"$ref":"#/$defs/d36"},"d36":{"$ref":"#/$defs/d37"},"d37":{"$ref":"#/$defs/d38"},"d38":{"$ref":"#/$defs/d39"},"d39":{"$ref":"#/$defs/d40"},"d40":{"$ref":"#/$defs/d41"},"d41":{"$ref":"#/$defs/d42"},"d42":{"$ref":"#/$defs/d43"},"d43":{"$ref":"#/$defs/d44"},"d44":{"$ref":"#/$defs/d45"},"d45":{"$ref":"#/$defs/d46"},"d46":{"$ref":"#/$defs/d47"},"d47":{"$ref":"#/$defs/d48"},"d48":{"$ref":"#/$defs/d49"},"d49":{"$ref":"#/$defs/d50"},"d50":{"$ref":"#/$defs/d51"},"d51":{"$ref":"#/$defs/d52"},"d52":{"$ref":"#/$defs/d53"},"d53":{"$ref":"#/$defs/d54"},"d54":{"$ref":"#/$defs/d55"},"d55":{"$ref":"#/$defs/d56"},"d56":{"$ref":"#/$defs/d57"},"d57":{"$ref":"#/$defs/d58"},"d58":{"$ref":"#/$defs/d59"},"d59":{"$ref":"#/$defs/d60"},"d60":{"$ref":"#/$defs/d61"},"d61":{"$ref":"#/$defs/d62"},"d62":{"$ref":"#/$defs/d63"},"d63":{"$ref":"#/$defs/d64"},"d64":{"$ref":"#/$defs/d65"},"d65":{"$ref":"#/$defs/d66"},"d66":{"$ref":"#/$defs/d67"},"d67":{"$ref":"#/$defs/d68"},"d68":{"$ref":"#/$defs/d69"},"d69":{"$ref":"#/$defs/d70"},"d70":{"$ref":"#/$defs/d71"},"d71":{"$ref":"#/$defs/d72"},"d72":{"$ref":"#/$defs/d73"},"d73":{"$ref":"#/$defs/d74"},"d74":{"$ref":"#/$defs/d75"},"d75":{"$ref":"#/$defs/d76"},"d76":{"$ref":"#/$defs/d77"},"d77":{"$ref":"#/$defs/d78"},"d78":{"$ref":"#/$defs/d79"},"d79":{"$ref":"#/$defs/d80"},"d80":{"$ref":"#/$defs/d81"},"d81":{"$ref":"#/$defs/d82"},"d82":{"$ref":"#/$defs/d83"},"d83":{"$ref":"#/$defs/d84"},"d84":{"$ref":"#/$defs/d85"},"d85":{"$ref":"#/$defs/d86"},"d86":{"$ref":"#/$defs/d87"},"d87":{"$ref":"#/$defs/d88"},"d88":{"$ref":"#/$defs/d89"},"d89":{"$ref":"#/$defs/d90"},"d90":{"$ref":"#/$defs/d91"},"d91":{"$ref":"#/$defs/d92"},"d92":{"$ref":"#/$defs/d93"},"d93":{"$ref":"#/$defs/d94"},"d94":{"$ref":"#/$defs/d95"},"d95":{"$ref":"#/$defs/d96"},"d96":{"$ref":"#/$defs/d97"},"d97":{"$ref":"#/$defs/d98"},"d98":{"$ref":"#/$defs/d99"},"d99":{"$ref":"#/$defs/d100"},"d100":{"$ref":"#/$defs/d101"},"d101":{"$ref":"#/$defs/d102"},"d102":{"$ref":"#/$defs/d103"},"d103":{"$ref":"#/$defs/d104"},"d104":{"$ref":"#/$defs/d105"},"d105":{"$ref":"#/$defs/d106"},"d106":{"$ref":"#/$defs/d107"},"d107":{"$ref":"#/$defs/d108"},"d108":{"$ref":"#/$defs/d109"},"d109":{"$ref":"#/$defs/d110"},"d110":{"$ref":"#/$defs/d111"},"d111":{"$ref":"#/$defs/d112"},"d112":{"$ref":"#/$defs/d113"},"d113":{"$ref":"#/$defs/d114"},"d114":{"$ref":"#/$defs/d115"},"d115":{"$ref":"#/$defs/d116"},"d116":{"$ref":"#/$defs/d117"},"d117":{"$ref":"#/$defs/d118"},"d118":{"$ref":"#/$defs/d119"},"d119":{"$ref":"#/$defs/d120"},"d120":{"$ref":"#/$defs/d121"},"d121":{"$ref":"#/$defs/d122"},"d122":{"$ref":"#/$defs/d123"},"d123":{"$ref":"#/$defs/d124"},"d124":{"$ref":"#/$defs/d125"},"d125":{"$ref":"#/$defs/d126"},"d126":{"$ref":"#/$defs/d127"},"d127":{"$ref":"#/$defs/d128"},"d128":{"$ref":"#/$defs/d129"},"d129":{"$ref":"#/$defs/d130"},"d130":{"$ref":"#/$defs/d131"},"d131":{"$ref":"#/$defs/d132"},"d132":{"$ref":"#/$defs/d133"},"d133":{"$ref":"#/$defs/d134"},"d134":{"$ref":"#/$defs/d135"},"d135":{"$ref":"#/$defs/d136"},"d136":{"$ref":"#/$defs/d137"},"d137":{"$ref":"#/$defs/d138"},"d138":{"$ref":"#/$defs/d139"},"d139":{"$ref":"#/$defs/d140"},"d140":{"$ref":"#/$defs/d141"},"d141":{"$ref":"#/$defs/d142"},"d142":{"$ref":"#/$defs/d143"},"d143":{"$ref":"#/$defs/d144"},"d144":{"$ref":"#/$defs/d145"},"d145":{"$ref":"#/$defs/d146"},"d146":{"$ref":"#/$defs/d147"},"d147":{"$ref":"#/$defs/d148"},"d148":{"$ref":"#/$defs/d149"},"d149":{"$ref":"#/$defs/d150"},"d150":{"$ref":"#/$defs/d151"},"d151":{"$ref":"#/$defs/d152"},"d152":{"$ref":"#/$defs/d153"},"d153":{"$ref":"#/$defs/d154"},"d154":{"$ref":"#/$defs/d155"},"d155":{"$ref":"#/$defs/d156"},"d156":{"$ref":"#/$defs/d157"},"d157":{"$ref":"#/$defs/d158"},"d158":{"$ref":"#/$defs/d159"},"d159":{"$ref":"#/$defs/d160"},"d160":{"$ref":"#/$defs/d161"},"d161":{"$ref":"#/$defs/d162"},"d162":{"$ref":"#/$defs/d163"},"d163":{"$ref":"#/$defs/d164"},"d164":{"$ref":"#/$defs/d165"},"d165":{"$ref":"#/$defs/d166"},"d166":{"$ref":"#/$defs/d167"},"d167":{"$ref":"#/$defs/d168"},"d168":{"$ref":"#/$defs/d169"},"d169":{"$ref":"#/$defs/d170"},"d170":{"$ref":"#/$defs/d171"},"d171":{"$ref":"#/$defs/d172"},"d172":{"$ref":"#/$defs/d173"},"d173":{"$ref":"#/$defs/d174"},"d174":{"$ref":"#/$defs/d175"},"d175":{"$ref":"#/$defs/d176"},"d176":{"$ref":"#/$defs/d177"},"d177":{"$ref":"#/$defs/d178"},"d178":{"$ref":"#/$defs/d179"},"d179":{"$ref":"#/$defs/d180"},"d180":{"$ref":"#/$defs/d181"},"d181":{"$ref":"#/$defs/d182"},"d182":{"$ref":"#/$defs/d183"},"d183":{"$ref":"#/$defs/d184"},"d184":{"$ref":"#/$defs/d185"},"d185":{"$ref":"#/$defs/d186"},"d186":{"$ref":"#/$defs/d187"},"d187":{"$ref":"#/$defs/d188"},"d188":{"$ref":"#/$defs/d189"},"d189":{"$ref":"#/$defs/d190"},"d190":{"$ref":"#/$defs/d191"},"d191":{"$ref":"#/$defs/d192"},"d192":{"$ref":"#/$defs/d193"},"d193":{"$ref":"#/$defs/d194"},"d194":{"$ref":"#/$defs/d195"},"d195":{"$ref":"#/$defs/d196"},"d196":{"$ref":"#/$defs/d197"},"d197":{"$ref":"#/$defs/d198"},"d198":{"$ref":"#/$defs/d199"},"d199":{"$ref":"#/$defs/d200"},"d200":{"$ref":"#/$defs/d201"},"d201":{"$ref":"#/$defs/d202"},"d202":{"$ref":"#/$defs/d203"},"d203":{"$ref":"#/$defs/d204"},"d204":{"$ref":"#/$defs/d205"},"d205":{"$ref":"#/$defs/d206"},"d206":{"$ref":"#/$defs/d207"},"d207":{"$ref":"#/$defs/d208"},"d208":{"$ref":"#/$defs/d209"},"d209":{"$ref":"#/$defs/d210"},"d210":{"$ref":"#/$defs/d211"},"d211":{"$ref":"#/$defs/d212"},"d212":{"$ref":"#/$defs/d213"},"d213":{"$ref":"#/$defs/d214"},"d214":{"$ref":"#/$defs/d215"},"d215":{"$ref":"#/$defs/d216"},"d216":{"$ref":"#/$defs/d217"},"d217":{"$ref":"#/$defs/d218"},"d218":{"$ref":"#/$defs/d219"},"d219":{"$ref":"#/$defs/d220"},"d220":{"$ref":"#/$defs/d221"},"d221":{"$ref":"#/$defs/d222"},"d222":{"$ref":"#/$defs/d223"},"d223":{"$ref":"#/$defs/d224"},"d224":{"$ref":"#/$defs/d225"},"d225":{"$ref":"#/$defs/d226"},"d226":{"$ref":"#/$defs/d227"},"d227":{"$ref":"#/$defs/d228"},"d228":{"$ref":"#/$defs/d229"},"d229":{"$ref":"#/$defs/d230"},"d230":{"$ref":"#/$defs/d231"},"d231":{"$ref":"#/$defs/d232"},"d232":{"$ref":"#/$defs/d233"},"d233":{"$ref":"#/$defs/d234"},"d234":{"$ref":"#/$defs/d235"},"d235":{"$ref":"#/$defs/d236"},"d236":{"$ref":"#/$defs/d237"},"d237":{"$ref":"#/$defs/d238"},"d238":{"$ref":"#/$defs/d239"},"d239":{"$ref":"#/$defs/d240"},"d240":{"$ref":"#/$defs/d241"},"d241":{"$ref":"#/$defs/d242"},"d242":{"$ref":"#/$defs/d243"},"d243":{"$ref":"#/$defs/d244"},"d244":{"$ref":"#/$defs/d245"},"d245":{"$ref":"#/$defs/d246"},"d246":{"$ref":"#/$defs/d247"},"d247":{"$ref":"#/$defs/d248"},"d248":{"$ref":"#/$defs/d249"},"d249":{"$ref":"#/$defs/d250"},"d250":{"$ref":"#/$defs/d251"},"d251":{"$ref":"#/$defs/d252"},"d252":{"$ref":"#/$defs/d253"},"d253":{"$ref":"#/$defs/d254"},"d254":{"$ref":"#/$defs/d255"},"d255":{"$ref":"#/$defs/d256"},"d256":{"$ref":"#/$defs/d257"},"d257":{"$ref":"#/$defs/d258"},"d258":{"$ref":"#/$defs/d259"},"d259":{"$ref":"#/$defs/d260"},"d260":{"$ref":"#/$defs/d261"},"d261":{"$ref":"#/$defs/d262"},"d262":{"$ref":"#/$defs/d263"},"d263":{"$ref":"#/$defs/d264"},"d264":{"$ref":"#/$defs/d265"},"d265":{"$ref":"#/$defs/d266"},"d266":{"$ref":"#/$defs/d267"},"d267":{"$ref":"#/$defs/d268"},"d268":{"$ref":"#/$defs/d269"},"d269":{"$ref":"#/$defs/d270"},"d270":{"$ref":"#/$defs/d271"},"d271":{"$ref":"#/$defs/d272"},"d272":{"$ref":"#/$defs/d273"},"d273":{"$ref":"#/$defs/d274"},"d274":{"$ref":"#/$defs/d275"},"d275":{"$ref":"#/$defs/d276"},"d276":{"$ref":"#/$defs/d277"},"d277":{"$ref":"#/$defs/d278"},"d278":{"$ref":"#/$defs/d279"},"d279":{"$ref":"#/$defs/d280"},"d280":{"$ref":"#/$defs/d281"},"d281":{"$ref":"#/$defs/d282"},"d282":{"$ref":"#/$defs/d283"},"d283":{"$ref":"#/$defs/d284"},"d284":{"$ref":"#/$defs/d285"},"d285":{"$ref":"#/$defs/d286"},"d286":{"$ref":"#/$defs/d287"},"d287":{"$ref":"#/$defs/d288"},"d288":{"$ref":"#/$defs/d289"},"d289":{"$ref":"#/$defs/d290"},"d290":{"$ref":"#/$defs/d291"},"d291":{"$ref":"#/$defs/d292"},"d292":{"$ref":"#/$defs/d293"},"d293":{"$ref":"#/$defs/d294"},"d294":{"$ref":"#/$defs/d295"},"d295":{"$ref":"#/$defs/d296"},"d296":{"$ref":"#/$defs/d297"},"d297":{"$ref":"#/$defs/d298"},"d298":{"$ref":"#/$defs/d299"},"d299":{"type":"string"}},"$ref":"#/$defs/d0"},
+    "text": "\"s\"",
+    "valid": true,
+    "problems": []
+  },
+  {
+    "name": "$ref: a chain of 300 $ref hops, the last target's type",
+    "schema": {"$defs":{"d0":{"$ref":"#/$defs/d1"},"d1":{"$ref":"#/$defs/d2"},"d2":{"$ref":"#/$defs/d3"},"d3":{"$ref":"#/$defs/d4"},"d4":{"$ref":"#/$defs/d5"},"d5":{"$ref":"#/$defs/d6"},"d6":{"$ref":"#/$defs/d7"},"d7":{"$ref":"#/$defs/d8"},"d8":{"$ref":"#/$defs/d9"},"d9":{"$ref":"#/$defs/d10"},"d10":{"$ref":"#/$defs/d11"},"d11":{"$ref":"#/$defs/d12"},"d12":{"$ref":"#/$defs/d13"},"d13":{"$ref":"#/$defs/d14"},"d14":{"$ref":"#/$defs/d15"},"d15":{"$ref":"#/$defs/d16"},"d16":{"$ref":"#/$defs/d17"},"d17":{"$ref":"#/$defs/d18"},"d18":{"$ref":"#/$defs/d19"},"d19":{"$ref":"#/$defs/d20"},"d20":{"$ref":"#/$defs/d21"},"d21":{"$ref":"#/$defs/d22"},"d22":{"$ref":"#/$defs/d23"},"d23":{"$ref":"#/$defs/d24"},"d24":{"$ref":"#/$defs/d25"},"d25":{"$ref":"#/$defs/d26"},"d26":{"$ref":"#/$defs/d27"},"d27":{"$ref":"#/$defs/d28"},"d28":{"$ref":"#/$defs/d29"},"d29":{"$ref":"#/$defs/d30"},"d30":{"$ref":"#/$defs/d31"},"d31":{"$ref":"#/$defs/d32"},"d32":{"$ref":"#/$defs/d33"},"d33":{"$ref":"#/$defs/d34"},"d34":{"$ref":"#/$defs/d35"},"d35":{"$ref":"#/$defs/d36"},"d36":{"$ref":"#/$defs/d37"},"d37":{"$ref":"#/$defs/d38"},"d38":{"$ref":"#/$defs/d39"},"d39":{"$ref":"#/$defs/d40"},"d40":{"$ref":"#/$defs/d41"},"d41":{"$ref":"#/$defs/d42"},"d42":{"$ref":"#/$defs/d43"},"d43":{"$ref":"#/$defs/d44"},"d44":{"$ref":"#/$defs/d45"},"d45":{"$ref":"#/$defs/d46"},"d46":{"$ref":"#/$defs/d47"},"d47":{"$ref":"#/$defs/d48"},"d48":{"$ref":"#/$defs/d49"},"d49":{"$ref":"#/$defs/d50"},"d50":{"$ref":"#/$defs/d51"},"d51":{"$ref":"#/$defs/d52"},"d52":{"$ref":"#/$defs/d53"},"d53":{"$ref":"#/$defs/d54"},"d54":{"$ref":"#/$defs/d55"},"d55":{"$ref":"#/$defs/d56"},"d56":{"$ref":"#/$defs/d57"},"d57":{"$ref":"#/$defs/d58"},"d58":{"$ref":"#/$defs/d59"},"d59":{"$ref":"#/$defs/d60"},"d60":{"$ref":"#/$defs/d61"},"d61":{"$ref":"#/$defs/d62"},"d62":{"$ref":"#/$defs/d63"},"d63":{"$ref":"#/$defs/d64"},"d64":{"$ref":"#/$defs/d65"},"d65":{"$ref":"#/$defs/d66"},"d66":{"$ref":"#/$defs/d67"},"d67":{"$ref":"#/$defs/d68"},"d68":{"$ref":"#/$defs/d69"},"d69":{"$ref":"#/$defs/d70"},"d70":{"$ref":"#/$defs/d71"},"d71":{"$ref":"#/$defs/d72"},"d72":{"$ref":"#/$defs/d73"},"d73":{"$ref":"#/$defs/d74"},"d74":{"$ref":"#/$defs/d75"},"d75":{"$ref":"#/$defs/d76"},"d76":{"$ref":"#/$defs/d77"},"d77":{"$ref":"#/$defs/d78"},"d78":{"$ref":"#/$defs/d79"},"d79":{"$ref":"#/$defs/d80"},"d80":{"$ref":"#/$defs/d81"},"d81":{"$ref":"#/$defs/d82"},"d82":{"$ref":"#/$defs/d83"},"d83":{"$ref":"#/$defs/d84"},"d84":{"$ref":"#/$defs/d85"},"d85":{"$ref":"#/$defs/d86"},"d86":{"$ref":"#/$defs/d87"},"d87":{"$ref":"#/$defs/d88"},"d88":{"$ref":"#/$defs/d89"},"d89":{"$ref":"#/$defs/d90"},"d90":{"$ref":"#/$defs/d91"},"d91":{"$ref":"#/$defs/d92"},"d92":{"$ref":"#/$defs/d93"},"d93":{"$ref":"#/$defs/d94"},"d94":{"$ref":"#/$defs/d95"},"d95":{"$ref":"#/$defs/d96"},"d96":{"$ref":"#/$defs/d97"},"d97":{"$ref":"#/$defs/d98"},"d98":{"$ref":"#/$defs/d99"},"d99":{"$ref":"#/$defs/d100"},"d100":{"$ref":"#/$defs/d101"},"d101":{"$ref":"#/$defs/d102"},"d102":{"$ref":"#/$defs/d103"},"d103":{"$ref":"#/$defs/d104"},"d104":{"$ref":"#/$defs/d105"},"d105":{"$ref":"#/$defs/d106"},"d106":{"$ref":"#/$defs/d107"},"d107":{"$ref":"#/$defs/d108"},"d108":{"$ref":"#/$defs/d109"},"d109":{"$ref":"#/$defs/d110"},"d110":{"$ref":"#/$defs/d111"},"d111":{"$ref":"#/$defs/d112"},"d112":{"$ref":"#/$defs/d113"},"d113":{"$ref":"#/$defs/d114"},"d114":{"$ref":"#/$defs/d115"},"d115":{"$ref":"#/$defs/d116"},"d116":{"$ref":"#/$defs/d117"},"d117":{"$ref":"#/$defs/d118"},"d118":{"$ref":"#/$defs/d119"},"d119":{"$ref":"#/$defs/d120"},"d120":{"$ref":"#/$defs/d121"},"d121":{"$ref":"#/$defs/d122"},"d122":{"$ref":"#/$defs/d123"},"d123":{"$ref":"#/$defs/d124"},"d124":{"$ref":"#/$defs/d125"},"d125":{"$ref":"#/$defs/d126"},"d126":{"$ref":"#/$defs/d127"},"d127":{"$ref":"#/$defs/d128"},"d128":{"$ref":"#/$defs/d129"},"d129":{"$ref":"#/$defs/d130"},"d130":{"$ref":"#/$defs/d131"},"d131":{"$ref":"#/$defs/d132"},"d132":{"$ref":"#/$defs/d133"},"d133":{"$ref":"#/$defs/d134"},"d134":{"$ref":"#/$defs/d135"},"d135":{"$ref":"#/$defs/d136"},"d136":{"$ref":"#/$defs/d137"},"d137":{"$ref":"#/$defs/d138"},"d138":{"$ref":"#/$defs/d139"},"d139":{"$ref":"#/$defs/d140"},"d140":{"$ref":"#/$defs/d141"},"d141":{"$ref":"#/$defs/d142"},"d142":{"$ref":"#/$defs/d143"},"d143":{"$ref":"#/$defs/d144"},"d144":{"$ref":"#/$defs/d145"},"d145":{"$ref":"#/$defs/d146"},"d146":{"$ref":"#/$defs/d147"},"d147":{"$ref":"#/$defs/d148"},"d148":{"$ref":"#/$defs/d149"},"d149":{"$ref":"#/$defs/d150"},"d150":{"$ref":"#/$defs/d151"},"d151":{"$ref":"#/$defs/d152"},"d152":{"$ref":"#/$defs/d153"},"d153":{"$ref":"#/$defs/d154"},"d154":{"$ref":"#/$defs/d155"},"d155":{"$ref":"#/$defs/d156"},"d156":{"$ref":"#/$defs/d157"},"d157":{"$ref":"#/$defs/d158"},"d158":{"$ref":"#/$defs/d159"},"d159":{"$ref":"#/$defs/d160"},"d160":{"$ref":"#/$defs/d161"},"d161":{"$ref":"#/$defs/d162"},"d162":{"$ref":"#/$defs/d163"},"d163":{"$ref":"#/$defs/d164"},"d164":{"$ref":"#/$defs/d165"},"d165":{"$ref":"#/$defs/d166"},"d166":{"$ref":"#/$defs/d167"},"d167":{"$ref":"#/$defs/d168"},"d168":{"$ref":"#/$defs/d169"},"d169":{"$ref":"#/$defs/d170"},"d170":{"$ref":"#/$defs/d171"},"d171":{"$ref":"#/$defs/d172"},"d172":{"$ref":"#/$defs/d173"},"d173":{"$ref":"#/$defs/d174"},"d174":{"$ref":"#/$defs/d175"},"d175":{"$ref":"#/$defs/d176"},"d176":{"$ref":"#/$defs/d177"},"d177":{"$ref":"#/$defs/d178"},"d178":{"$ref":"#/$defs/d179"},"d179":{"$ref":"#/$defs/d180"},"d180":{"$ref":"#/$defs/d181"},"d181":{"$ref":"#/$defs/d182"},"d182":{"$ref":"#/$defs/d183"},"d183":{"$ref":"#/$defs/d184"},"d184":{"$ref":"#/$defs/d185"},"d185":{"$ref":"#/$defs/d186"},"d186":{"$ref":"#/$defs/d187"},"d187":{"$ref":"#/$defs/d188"},"d188":{"$ref":"#/$defs/d189"},"d189":{"$ref":"#/$defs/d190"},"d190":{"$ref":"#/$defs/d191"},"d191":{"$ref":"#/$defs/d192"},"d192":{"$ref":"#/$defs/d193"},"d193":{"$ref":"#/$defs/d194"},"d194":{"$ref":"#/$defs/d195"},"d195":{"$ref":"#/$defs/d196"},"d196":{"$ref":"#/$defs/d197"},"d197":{"$ref":"#/$defs/d198"},"d198":{"$ref":"#/$defs/d199"},"d199":{"$ref":"#/$defs/d200"},"d200":{"$ref":"#/$defs/d201"},"d201":{"$ref":"#/$defs/d202"},"d202":{"$ref":"#/$defs/d203"},"d203":{"$ref":"#/$defs/d204"},"d204":{"$ref":"#/$defs/d205"},"d205":{"$ref":"#/$defs/d206"},"d206":{"$ref":"#/$defs/d207"},"d207":{"$ref":"#/$defs/d208"},"d208":{"$ref":"#/$defs/d209"},"d209":{"$ref":"#/$defs/d210"},"d210":{"$ref":"#/$defs/d211"},"d211":{"$ref":"#/$defs/d212"},"d212":{"$ref":"#/$defs/d213"},"d213":{"$ref":"#/$defs/d214"},"d214":{"$ref":"#/$defs/d215"},"d215":{"$ref":"#/$defs/d216"},"d216":{"$ref":"#/$defs/d217"},"d217":{"$ref":"#/$defs/d218"},"d218":{"$ref":"#/$defs/d219"},"d219":{"$ref":"#/$defs/d220"},"d220":{"$ref":"#/$defs/d221"},"d221":{"$ref":"#/$defs/d222"},"d222":{"$ref":"#/$defs/d223"},"d223":{"$ref":"#/$defs/d224"},"d224":{"$ref":"#/$defs/d225"},"d225":{"$ref":"#/$defs/d226"},"d226":{"$ref":"#/$defs/d227"},"d227":{"$ref":"#/$defs/d228"},"d228":{"$ref":"#/$defs/d229"},"d229":{"$ref":"#/$defs/d230"},"d230":{"$ref":"#/$defs/d231"},"d231":{"$ref":"#/$defs/d232"},"d232":{"$ref":"#/$defs/d233"},"d233":{"$ref":"#/$defs/d234"},"d234":{"$ref":"#/$defs/d235"},"d235":{"$ref":"#/$defs/d236"},"d236":{"$ref":"#/$defs/d237"},"d237":{"$ref":"#/$defs/d238"},"d238":{"$ref":"#/$defs/d239"},"d239":{"$ref":"#/$defs/d240"},"d240":{"$ref":"#/$defs/d241"},"d241":{"$ref":"#/$defs/d242"},"d242":{"$ref":"#/$defs/d243"},"d243":{"$ref":"#/$defs/d244"},"d244":{"$ref":"#/$defs/d245"},"d245":{"$ref":"#/$defs/d246"},"d246":{"$ref":"#/$defs/d247"},"d247":{"$ref":"#/$defs/d248"},"d248":{"$ref":"#/$defs/d249"},"d249":{"$ref":"#/$defs/d250"},"d250":{"$ref":"#/$defs/d251"},"d251":{"$ref":"#/$defs/d252"},"d252":{"$ref":"#/$defs/d253"},"d253":{"$ref":"#/$defs/d254"},"d254":{"$ref":"#/$defs/d255"},"d255":{"$ref":"#/$defs/d256"},"d256":{"$ref":"#/$defs/d257"},"d257":{"$ref":"#/$defs/d258"},"d258":{"$ref":"#/$defs/d259"},"d259":{"$ref":"#/$defs/d260"},"d260":{"$ref":"#/$defs/d261"},"d261":{"$ref":"#/$defs/d262"},"d262":{"$ref":"#/$defs/d263"},"d263":{"$ref":"#/$defs/d264"},"d264":{"$ref":"#/$defs/d265"},"d265":{"$ref":"#/$defs/d266"},"d266":{"$ref":"#/$defs/d267"},"d267":{"$ref":"#/$defs/d268"},"d268":{"$ref":"#/$defs/d269"},"d269":{"$ref":"#/$defs/d270"},"d270":{"$ref":"#/$defs/d271"},"d271":{"$ref":"#/$defs/d272"},"d272":{"$ref":"#/$defs/d273"},"d273":{"$ref":"#/$defs/d274"},"d274":{"$ref":"#/$defs/d275"},"d275":{"$ref":"#/$defs/d276"},"d276":{"$ref":"#/$defs/d277"},"d277":{"$ref":"#/$defs/d278"},"d278":{"$ref":"#/$defs/d279"},"d279":{"$ref":"#/$defs/d280"},"d280":{"$ref":"#/$defs/d281"},"d281":{"$ref":"#/$defs/d282"},"d282":{"$ref":"#/$defs/d283"},"d283":{"$ref":"#/$defs/d284"},"d284":{"$ref":"#/$defs/d285"},"d285":{"$ref":"#/$defs/d286"},"d286":{"$ref":"#/$defs/d287"},"d287":{"$ref":"#/$defs/d288"},"d288":{"$ref":"#/$defs/d289"},"d289":{"$ref":"#/$defs/d290"},"d290":{"$ref":"#/$defs/d291"},"d291":{"$ref":"#/$defs/d292"},"d292":{"$ref":"#/$defs/d293"},"d293":{"$ref":"#/$defs/d294"},"d294":{"$ref":"#/$defs/d295"},"d295":{"$ref":"#/$defs/d296"},"d296":{"$ref":"#/$defs/d297"},"d297":{"$ref":"#/$defs/d298"},"d298":{"$ref":"#/$defs/d299"},"d299":{"type":"string"}},"$ref":"#/$defs/d0"},
+    "text": "1",
+    "valid": false,
+    "problems": [
+      {
+        "path": "",
+        "keyword": "type"
+      }
+    ]
   }
 ]

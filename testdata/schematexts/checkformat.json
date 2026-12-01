@@ -1,0 +1,76 @@
+[
+  {
+    "name": "an unsupported keyword, SkipCheck not set",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z]+$"
+        }
+      }
+    },
+    "skip_check": false,
+    "message": "plexon: invalid response format: schema keyword \"pattern\" at /properties/code/pattern is not supported by the check; set SkipCheck to send the schema as written"
+  },
+  {
+    "name": "an unsupported keyword, SkipCheck set",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z]+$"
+        }
+      }
+    },
+    "skip_check": true,
+    "message": "plexon: the schema cannot be checked: schema keyword \"pattern\" at /properties/code/pattern is not supported by the check"
+  },
+  {
+    "name": "a malformed keyword, SkipCheck not set",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "minLength": -1
+        }
+      }
+    },
+    "skip_check": false,
+    "message": "plexon: invalid response format: schema keyword \"minLength\" at /properties/a/minLength is malformed: must be a non-negative integer; set SkipCheck to send the schema as written"
+  },
+  {
+    "name": "a malformed keyword, SkipCheck set",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "minLength": -1
+        }
+      }
+    },
+    "skip_check": true,
+    "message": "plexon: the schema cannot be checked: schema keyword \"minLength\" at /properties/a/minLength is malformed: must be a non-negative integer"
+  },
+  {
+    "name": "a $ref that loops, SkipCheck not set",
+    "schema": {
+      "type": "object",
+      "$ref": "#"
+    },
+    "skip_check": false,
+    "message": "plexon: invalid response format: schema $ref \"#\" at /$ref loops back to itself; set SkipCheck to send the schema as written"
+  },
+  {
+    "name": "a $ref that loops, SkipCheck set",
+    "schema": {
+      "type": "object",
+      "$ref": "#"
+    },
+    "skip_check": true,
+    "message": "plexon: the schema cannot be checked: schema $ref \"#\" at /$ref loops back to itself"
+  }
+]

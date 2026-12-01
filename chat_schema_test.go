@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -518,6 +520,238 @@ func TestChatStreamEventsAreUnchecked(t *testing.T) {
 	resp, err := s.Collect()
 	if err != nil || resp.Response != `{"status":"shipped","eta_days":2}` {
 		t.Errorf("collect = %q, %v", resp.Response, err)
+	}
+}
+
+// Collect reads and checks the document only when the stream ended complete:
+// its closing marker was read, or the answer came as one whole body. After a
+// stream closed before the whole answer arrived it answers what Response()
+// answers, unread and unchecked.
+func TestCollectChecksOnlyACompleteStream(t *testing.T) {
+	const text = "```json\n{\"status\":1}\n```"
+	const wantErr = `plexon: the JSON document does not match its schema: (root): missing required property "eta_days"; /status: expected string, got integer`
+	open := func(t *testing.T, answer http.HandlerFunc) *plexon.ChatStream {
+		t.Helper()
+		c, fs := newClient(t, companyKey)
+		fs.On("POST /api/v1/chat", answer)
+		s, err := c.Account("a").ChatStream(context.Background(), orderRequest(plexon.JSONSchema("order_status", orderSchema)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	firstContent := func(s *plexon.ChatStream) {
+		for s.Next() {
+			if s.Event().Type == plexon.ChatContent {
+				return
+			}
+		}
+	}
+	checked := func(t *testing.T, resp *plexon.ChatResponse, err error) {
+		t.Helper()
+		var se *plexon.SchemaError
+		if !errors.As(err, &se) || err.Error() != wantErr {
+			t.Fatalf("err = %v, want the mismatch\n%s", err, wantErr)
+		}
+		if se.Response != resp || resp.Response != `{"status":1}` {
+			t.Errorf("response = %q", resp.Response)
+		}
+	}
+
+	t.Run("closed mid-stream", func(t *testing.T) {
+		s := open(t, fakeserver.Stream(streamedAnswer(text)...))
+		firstContent(s)
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := s.Collect()
+		if err != nil {
+			t.Fatalf("err = %v, want none: the answer never finished", err)
+		}
+		if resp.Response != "```js" {
+			t.Errorf("response = %q, want the text as it arrived", resp.Response)
+		}
+		if got := string(resp.Document()); got != "```js" {
+			t.Errorf("document = %q", got)
+		}
+	})
+	t.Run("read to the end, then closed", func(t *testing.T) {
+		s := open(t, fakeserver.Stream(streamedAnswer(text)...))
+		for s.Next() {
+		}
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := s.Collect()
+		checked(t, resp, err)
+	})
+	t.Run("a loop left early without Close", func(t *testing.T) {
+		s := open(t, fakeserver.Stream(streamedAnswer(text)...))
+		firstContent(s)
+		resp, err := s.Collect()
+		checked(t, resp, err)
+	})
+	t.Run("a whole body closed early", func(t *testing.T) {
+		s := open(t, fakeserver.JSON(200, plainAnswer(text)))
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := s.Collect()
+		checked(t, resp, err)
+		wantServed(t, resp)
+	})
+}
+
+// A stream call answered as one whole body is read once, like a stream: a
+// second marker, or one inside a fence, stays in the document.
+func TestChatStreamWholeAnswerIsReadOnce(t *testing.T) {
+	for name, tc := range map[string]struct{ text, response string }{
+		"two markers": {
+			"<final>true</final><final>false</final>{\"status\":\"s\",\"eta_days\":1}",
+			"<final>false</final>{\"status\":\"s\",\"eta_days\":1}",
+		},
+		"a marker inside a fence": {
+			"```json\n<final>true</final>{\"status\":\"s\",\"eta_days\":1}\n```",
+			"<final>true</final>{\"status\":\"s\",\"eta_days\":1}",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.JSON(200, plainAnswer(tc.text)))
+			s, err := c.Account("a").ChatStream(context.Background(), orderRequest(plexon.JSONSchema("order_status", orderSchema)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, err := s.Collect()
+			var se *plexon.SchemaError
+			if !errors.As(err, &se) || !reflect.DeepEqual(se.Problems, []plexon.SchemaProblem{{Message: "not a JSON document"}}) {
+				t.Fatalf("err = %v, want not a JSON document", err)
+			}
+			if resp.Response != tc.response {
+				t.Errorf("response = %q, want %q", resp.Response, tc.response)
+			}
+		})
+	}
+}
+
+// nestedSchema is a chain of {"items": ...} whose outermost object is level
+// 1 and whose innermost {} is level n.
+func nestedSchema(n int) json.RawMessage {
+	return json.RawMessage(strings.Repeat(`{"items":`, n-1) + `{}` + strings.Repeat(`}`, n-1))
+}
+
+// A schema nested 512 levels deep is checked; one level more is refused
+// before sending, through a format and through CheckArguments alike.
+func TestSchemaNestingLimit(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.JSON(200, plainAnswer(`[[]]`)))
+	acct := c.Account("a")
+	if _, err := acct.Chat(context.Background(), orderRequest(plexon.JSONSchema("deep", nestedSchema(512)))); err != nil {
+		t.Fatalf("512 levels: %v", err)
+	}
+	const core = "schema is nested deeper than 512 levels"
+	_, err := acct.Chat(context.Background(), orderRequest(plexon.JSONSchema("deep", nestedSchema(513))))
+	if want := "plexon: invalid response format: " + core + "; set SkipCheck to send the schema as written"; err == nil || err.Error() != want {
+		t.Errorf("513 levels through a format:\n got %v\nwant %s", err, want)
+	}
+	if !errors.Is(err, plexon.ErrUnsupportedSchema) || !errors.Is(err, plexon.ErrInvalidResponseFormat) {
+		t.Errorf("%v: wrong sentinels", err)
+	}
+	if n := len(fs.Requests()); n != 1 {
+		t.Errorf("%d requests, want 1", n)
+	}
+	err = callWith(`[]`).CheckArguments(plexon.Tool{Name: "deep", InputSchema: nestedSchema(513)})
+	if want := `plexon: tool "deep": ` + core; err == nil || err.Error() != want {
+		t.Errorf("513 levels through CheckArguments:\n got %v\nwant %s", err, want)
+	}
+	if !errors.Is(err, plexon.ErrUnsupportedSchema) || errors.Is(err, plexon.ErrInvalidResponseFormat) {
+		t.Errorf("%v: wrong sentinels", err)
+	}
+	if err := callWith(`[]`).CheckArguments(plexon.Tool{Name: "deep", InputSchema: nestedSchema(512)}); err != nil {
+		t.Errorf("512 levels through CheckArguments: %v", err)
+	}
+}
+
+// A schema handed over as text and nested past Go's own encoder limit
+// (10000) still answers the depth text, not "schema does not encode",
+// through a format on both paths and through CheckArguments.
+func TestSchemaNestingBeyondTheEncoder(t *testing.T) {
+	const core = "schema is nested deeper than 512 levels"
+	deep := nestedSchema(10001)
+	c, fs := newClient(t, companyKey)
+	_, err := c.Account("a").Chat(context.Background(), orderRequest(plexon.JSONSchema("deep", deep)))
+	if want := "plexon: invalid response format: " + core + "; set SkipCheck to send the schema as written"; err == nil || err.Error() != want {
+		t.Errorf("through a format:\n got %v\nwant %s", err, want)
+	}
+	if n := len(fs.Requests()); n != 0 {
+		t.Errorf("%d requests, want 0", n)
+	}
+	resp := &plexon.ChatResponse{Response: `[]`}
+	f := plexon.JSONSchema("deep", deep)
+	if err := resp.CheckFormat(f); err == nil || err.Error() != "plexon: invalid response format: "+core+"; set SkipCheck to send the schema as written" {
+		t.Errorf("CheckFormat: %v", err)
+	}
+	f.SkipCheck = true
+	if err := resp.CheckFormat(f); err == nil || err.Error() != "plexon: the schema cannot be checked: "+core || errors.Is(err, plexon.ErrInvalidResponseFormat) {
+		t.Errorf("CheckFormat with SkipCheck: %v", err)
+	}
+	err = callWith(`[]`).CheckArguments(plexon.Tool{Name: "deep", InputSchema: deep})
+	if want := `plexon: tool "deep": ` + core; err == nil || err.Error() != want {
+		t.Errorf("CheckArguments:\n got %v\nwant %s", err, want)
+	}
+}
+
+// checkFormatVector is one entry of testdata/schematexts/checkformat.json.
+type checkFormatVector struct {
+	Name      string          `json:"name"`
+	Schema    json.RawMessage `json:"schema"`
+	SkipCheck bool            `json:"skip_check"`
+	Message   string          `json:"message"`
+}
+
+// CheckFormat on a schema the check cannot read: without SkipCheck the text
+// tells the caller to set it; with SkipCheck already set it does not, and
+// the format is not called invalid.
+func TestCheckFormatRefusalTexts(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("testdata", "schematexts", "checkformat.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vs []checkFormatVector
+	if err := json.Unmarshal(b, &vs); err != nil || len(vs) == 0 {
+		t.Fatalf("checkformat.json: %d vectors (%v)", len(vs), err)
+	}
+	resp := &plexon.ChatResponse{Response: `{"status":"x","eta_days":1}`}
+	for _, v := range vs {
+		t.Run(v.Name, func(t *testing.T) {
+			f := plexon.JSONSchema("answer", v.Schema)
+			f.SkipCheck = v.SkipCheck
+			// Twice, and once more after the other path ran on the same
+			// format: no text of one path may be handed to the other.
+			for range 2 {
+				wantCheckFormatText(t, resp.CheckFormat(f), v)
+			}
+			f.SkipCheck = !v.SkipCheck
+			_ = resp.CheckFormat(f)
+			f.SkipCheck = v.SkipCheck
+			wantCheckFormatText(t, resp.CheckFormat(f), v)
+		})
+	}
+}
+
+func wantCheckFormatText(t *testing.T, err error, v checkFormatVector) {
+	t.Helper()
+	if err == nil || err.Error() != v.Message {
+		t.Errorf("err\n got %v\nwant %s", err, v.Message)
+	}
+	if !errors.Is(err, plexon.ErrUnsupportedSchema) {
+		t.Errorf("%v is not ErrUnsupportedSchema", err)
+	}
+	if errors.Is(err, plexon.ErrInvalidResponseFormat) == v.SkipCheck {
+		t.Errorf("errors.Is(%v, ErrInvalidResponseFormat) = %v with SkipCheck %v", err, v.SkipCheck, v.SkipCheck)
+	}
+	if errors.Is(err, plexon.ErrSchemaMismatch) {
+		t.Errorf("%v is a mismatch", err)
 	}
 }
 

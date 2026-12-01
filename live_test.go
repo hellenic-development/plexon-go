@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -29,7 +30,11 @@ import (
 //	                     tool_choice none (a server that does not serve them fails both),
 //	                     and one report turn with a larger schema that logs whether the
 //	                     answer matched and, when it did not, sends one repair request
-//	                     (one or two charged calls; it never fails on a mismatch)
+//	                     (one or two charged calls; it never fails on a mismatch),
+//	                     and one repair request: an answer to schema A checked against
+//	                     schema B, which adds a required member, then the repair request
+//	                     sent (two charged calls when the first answer matches A; a
+//	                     second answer that misses B is logged, not failed)
 
 func liveClient(t *testing.T) *plexon.Client {
 	t.Helper()
@@ -952,6 +957,77 @@ func TestLive15StructuredReport(t *testing.T) {
 		t.Fatal("no response to the repair request")
 	}
 	t.Logf("repaired answer matched: %v, charge %.6f credits", se2 == nil, again.Metered.Credits())
+	if se2 != nil {
+		for _, p := range se2.Problems {
+			t.Logf("problem after repair: %s", p)
+		}
+	}
+}
+
+// TestLive16RepairRequest proves the repair request against a real server
+// without tricking the model: an answer that matches schema A is checked
+// against schema B, which adds one required member, and the repair request
+// built from that mismatch is sent. It only reports whether the second
+// answer matches B. It fails on a transport or server error, or when the
+// library does not call the first answer a mismatch of B.
+func TestLive16RepairRequest(t *testing.T) {
+	acct := liveStructured(t)
+	ctx := liveCtx(t, 5*time.Minute)
+	str := map[string]any{"type": "string"}
+	props := map[string]any{"product": str, "flavour": str, "price": map[string]any{"type": "number", "minimum": 0}}
+	schemaA := map[string]any{
+		"type":                 "object",
+		"properties":           props,
+		"required":             []string{"product", "flavour", "price"},
+		"additionalProperties": false,
+	}
+	propsB := maps.Clone(props)
+	propsB["confidence"] = map[string]any{"type": "integer", "minimum": 0, "maximum": 100}
+	schemaB := map[string]any{
+		"type":                 "object",
+		"properties":           propsB,
+		"required":             []string{"product", "flavour", "price", "confidence"},
+		"additionalProperties": false,
+	}
+	req := bakery
+	req.Messages = []plexon.Message{plexon.UserText("Which cake do you recommend today, and what does it cost?")}
+	req.ResponseFormat = plexon.JSONSchema("cake_pick", schemaA)
+
+	resp, err := acct.Chat(ctx, req)
+	if err != nil {
+		var se *plexon.SchemaError
+		if errors.As(err, &se) {
+			t.Logf("the first answer does not match A, so there is nothing to prove: %v (charge %.6f credits)", err, se.Response.Metered.Credits())
+			return
+		}
+		t.Fatal(err)
+	}
+	t.Logf("first answer, matches A: %q, charge %.6f credits", resp.Response, resp.Metered.Credits())
+
+	formatB := plexon.JSONSchema("cake_pick", schemaB)
+	err = resp.CheckFormat(formatB)
+	var se *plexon.SchemaError
+	if !errors.As(err, &se) {
+		t.Fatalf("CheckFormat against B = %v, want a *SchemaError: the answer has no confidence", err)
+	}
+	for _, p := range se.Problems {
+		t.Logf("problem against B: %s", p)
+	}
+
+	reqB := req
+	reqB.ResponseFormat = formatB
+	repair := se.RepairRequest(reqB)
+	t.Logf("repair message: %q", repair.Messages[len(repair.Messages)-1].Content.Text)
+
+	again, err := acct.Chat(ctx, repair)
+	var se2 *plexon.SchemaError
+	if err != nil && !errors.As(err, &se2) {
+		t.Fatal(err)
+	}
+	if again == nil {
+		t.Fatal("no response to the repair request")
+	}
+	t.Logf("second answer matches B: %v, %q, charge %.6f credits", se2 == nil, again.Response, again.Metered.Credits())
 	if se2 != nil {
 		for _, p := range se2.Problems {
 			t.Logf("problem after repair: %s", p)

@@ -843,5 +843,73 @@
       "$ref": "#/$defs/a/anyOf/00"
     },
     "message": "schema $ref \"#/$defs/a/anyOf/00\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: %2F after $defs to a missing definition",
+    "schema": {
+      "$defs": {
+        "b": true
+      },
+      "$ref": "#/$defs%2Fa"
+    },
+    "message": "schema $ref \"#/$defs%2Fa\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: %2F after a member outside $defs",
+    "schema": {
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "$ref": "#/properties%2Fa"
+    },
+    "message": "schema $ref \"#/properties%2Fa\" at /$ref leaves the document"
+  },
+  {
+    "name": "$ref: a%2Fb is two segments, so the name a/b is not found",
+    "schema": {
+      "$defs": {
+        "a/b": {
+          "type": "string"
+        }
+      },
+      "$ref": "#/$defs/a%2Fb"
+    },
+    "message": "schema $ref \"#/$defs/a%2Fb\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: a percent escape that is not UTF-8",
+    "schema": {
+      "$defs": {
+        "a": true
+      },
+      "$ref": "#/$defs/%E4"
+    },
+    "message": "schema $ref \"#/$defs/%E4\" at /$ref points at nothing"
+  },
+  {
+    "name": "$ref: a pointer with two empty segments",
+    "schema": {
+      "$ref": "#//"
+    },
+    "message": "schema $ref \"#//\" at /$ref leaves the document"
+  },
+  {
+    "name": "$ref: a definition nobody references that refers to itself",
+    "schema": {
+      "$defs": {
+        "a": {
+          "$ref": "#/$defs/a"
+        }
+      },
+      "type": "string"
+    },
+    "message": "schema $ref \"#/$defs/a\" at /$defs/a/$ref loops back to itself"
+  },
+  {
+    "name": "nesting: a schema nested 513 levels",
+    "schema": {"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{"items":{}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}},
+    "message": "schema is nested deeper than 512 levels"
   }
 ]

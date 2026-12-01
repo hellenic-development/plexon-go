@@ -82,7 +82,9 @@ type ToolError struct {
 
 func (e *ToolError) Error() string { return "plexon: " + e.Tool + ": " + e.Message }
 
-// ocrArgs is the tool's arguments on the wire. A []byte encodes as standard
+// ocrArgs is the tool's arguments on the wire, field for field an OCRRequest
+// (OCR converts one to the other, so the two must stay in step). A []byte
+// encodes as standard
 // base64, which is what the tool takes.
 type ocrArgs struct {
 	File     []byte `json:"file,omitempty"`
@@ -128,7 +130,7 @@ func (a *Account) OCR(ctx context.Context, req OCRRequest) (*OCRResult, error) {
 	case len(req.File) > MaxOCRFileBytes:
 		return nil, fmt.Errorf("plexon: the file is %d bytes, over the %d a call can carry; send its address in URL instead", len(req.File), MaxOCRFileBytes)
 	}
-	out, err := a.CallHostedTool(ctx, OCRTool, ocrArgs{File: req.File, Filename: req.Filename, URL: req.URL, MaxChars: req.MaxChars})
+	out, err := a.CallHostedTool(ctx, OCRTool, ocrArgs(req))
 	if err != nil {
 		return nil, err
 	}
