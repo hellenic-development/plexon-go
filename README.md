@@ -2,7 +2,7 @@
 
 A Go client for the [Plexon API](https://plexon.ai/api/), the pay as you go API a company uses to serve its own customers with Plexon's models.
 
-It covers every route a key can call: chat (whole or streamed, with tools or web search), pictures, clips, songs, speech, transcription, the hosted tools (nutrition, web search and page reads), balances, and the company's money routes (pool, accounts, top ups, ledgers, desktop access).
+It covers every route a key can call: chat (whole or streamed, with tools, web search or an answer in a JSON schema), pictures, clips, songs, speech, transcription, the hosted tools (nutrition, web search and page reads), balances, and the company's money routes (pool, accounts, top ups, ledgers, desktop access).
 
 ```
 go get github.com/hellenic-development/plexon-go
@@ -101,6 +101,39 @@ f, _ := os.Create("lighthouse.png")
 defer f.Close()
 _, err = plexon.Download(ctx, img.URL, f) // the link is temporary: fetch it now
 ```
+
+## Answering in a JSON schema
+
+`ResponseFormat` asks for the answer as a JSON document that follows your schema. `JSONSchema` builds one, strict by default. The schema takes what `Tool.InputSchema` takes: a map, a `json.RawMessage`, or any value that encodes to a JSON object.
+
+```go
+format := plexon.JSONSchema("order_status", map[string]any{
+	"type":       "object",
+	"properties": map[string]any{"status": map[string]any{"type": "string"}, "eta_days": map[string]any{"type": "integer"}},
+	"required":   []string{"status", "eta_days"},
+})
+// format.Strict = false for a looser match
+
+resp, err := acct.Chat(ctx, plexon.ChatRequest{Messages: conv.Messages(), ResponseFormat: format})
+if err != nil {
+	return err
+}
+var status struct {
+	Status  string `json:"status"`
+	EtaDays int    `json:"eta_days"`
+}
+if err := json.Unmarshal([]byte(resp.Response), &status); err != nil {
+	return err // the server does not check the answer, so you do
+}
+```
+
+The document comes back as the ordinary reply, in `resp.Response`, or in `ChatContent` events on a stream. The library does not parse it and the server does not validate it against the schema: unmarshal it and check the fields you rely on. On a call that is not streamed the server takes off a code fence around the document; on a stream the text comes as the model writes it, so strip a code fence yourself before you parse. The library strips the leading `<final>true</final>` marker on both.
+
+The library refuses a name outside 1 to 64 letters, digits, `_` and `-`, and a schema that is not a JSON object, with `ErrInvalidResponseFormat` and no request sent. The server refuses a format sent with `WebTools` or on a summarizer call (`validation_error`).
+
+Plexon serves a call with a format when the model behind it can follow one, and refuses it with `response_format_unsupported` (400) otherwise, before anything is spent. You never get free text in its place. Some models follow a format alone and not beside your `Tools`. `ModelClinical` (`plexon-1.0-clinical`) answers only when Plexon has turned the Clinical model on for your company, and is refused with `clinical_model_not_enabled` (403) otherwise.
+
+`ToolChoice: plexon.ToolChoiceNone` forbids a tool call, so the model answers in words. Use it on the last pass of a tool loop: your tools can stay in the request, so you need not build a new tool list for that pass.
 
 ## Searching the web
 
@@ -319,7 +352,7 @@ The live tests call a real server and spend real credits. They are skipped unles
 PLEXON_BASE_URL=https://server.plexon.ai PLEXON_COMPANY_KEY=plx_c_... go test -run Live -v -timeout 30m
 ```
 
-Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and to test desktop access (it reads every desktop access route; only when your company's switch is off does it also change every setting and put it back, and `PLEXON_LIVE_GROUP` then names a group whose amount is changed too; with the switch on it changes nothing), and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses, then list the hosted tools and call `plexon_web_search` once and `plexon_read_url` once on one page (0.24 credits for the two tool calls, on top of the chat turns).
+Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and to test desktop access (it reads every desktop access route; only when your company's switch is off does it also change every setting and put it back, and `PLEXON_LIVE_GROUP` then names a group whose amount is changed too; with the switch on it changes nothing), and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses, then list the hosted tools and call `plexon_web_search` once and `plexon_read_url` once on one page (0.24 credits for the two tool calls, on top of the chat turns). `PLEXON_LIVE_STRUCTURED=1` runs one turn with a `ResponseFormat` and one with `ToolChoiceNone`; both fail against a server that does not serve them yet.
 
 ## License
 

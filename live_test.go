@@ -25,6 +25,8 @@ import (
 //	                     the desktop access settings and puts each back as it found it
 //	PLEXON_LIVE_GROUP    a user group's id or slug, to send as X-Plexon-Group; with
 //	                     PLEXON_LIVE_MONEY its desktop amount is changed and put back too
+//	PLEXON_LIVE_STRUCTURED=1  also runs one turn with a response_format and one with
+//	                     tool_choice none (a server that does not serve them fails both)
 
 func liveClient(t *testing.T) *plexon.Client {
 	t.Helper()
@@ -826,5 +828,79 @@ func TestLive12DesktopAccess(t *testing.T) {
 	}
 	if _, _, err := c.PoolUsagePage(ctx, plexon.PoolUsageQuery{HistoryQuery: plexon.HistoryQuery{Limit: 1}}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The structured tests need a server that serves response_format and
+// tool_choice none, so they have their own switch.
+func liveStructured(t *testing.T) *plexon.Account {
+	t.Helper()
+	if os.Getenv("PLEXON_LIVE_STRUCTURED") == "" {
+		t.Skip("set PLEXON_LIVE_STRUCTURED=1 to run the response_format and tool_choice none turns")
+	}
+	_, acct := liveAccount(t)
+	return acct
+}
+
+func TestLive13ResponseFormat(t *testing.T) {
+	acct := liveStructured(t)
+	ctx := liveCtx(t, 3*time.Minute)
+	schema := map[string]any{
+		"type":                 "object",
+		"properties":           map[string]any{"opens": map[string]any{"type": "string"}, "days": map[string]any{"type": "integer"}},
+		"required":             []string{"opens", "days"},
+		"additionalProperties": false,
+	}
+	req := bakery
+	req.Messages = []plexon.Message{plexon.UserText("When do you open, and how many days a week?")}
+	req.ResponseFormat = plexon.JSONSchema("opening_hours", schema)
+
+	stream, err := acct.ChatStream(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := stream.Collect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("answer: %q metered=%+v", resp.Response, resp.Metered)
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(resp.Response), &doc); err != nil {
+		t.Fatalf("the answer is not a JSON document: %v\n%s", err, resp.Response)
+	}
+	if _, ok := doc["opens"]; !ok {
+		t.Errorf("the document has no opens: %v", doc)
+	}
+	if _, ok := doc["days"]; !ok {
+		t.Errorf("the document has no days: %v", doc)
+	}
+	if resp.Metered == nil {
+		t.Error("no charge on the answer")
+	}
+}
+
+func TestLive14ToolChoiceNone(t *testing.T) {
+	acct := liveStructured(t)
+	ctx := liveCtx(t, 3*time.Minute)
+	tool := plexon.Tool{
+		Name:        "get_weather",
+		Description: "The current weather in a city.",
+		InputSchema: map[string]any{"type": "object", "properties": map[string]any{"city": map[string]any{"type": "string"}}, "required": []string{"city"}},
+	}
+	resp, err := acct.Chat(ctx, plexon.ChatRequest{
+		Messages:    []plexon.Message{plexon.UserText("What is the weather in Athens right now?")},
+		Tools:       []plexon.Tool{tool},
+		ToolChoice:  plexon.ToolChoiceNone,
+		SmallPrompt: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("answer: %q metered=%+v", resp.Response, resp.Metered)
+	if len(resp.ToolCalls) != 0 {
+		t.Errorf("the model called a tool under tool_choice none: %+v", resp.ToolCalls)
+	}
+	if strings.TrimSpace(resp.Response) == "" {
+		t.Error("no text in the answer")
 	}
 }

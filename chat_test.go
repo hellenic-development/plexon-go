@@ -636,6 +636,188 @@ func TestChatSendsWebToolsOnlyWhenAsked(t *testing.T) {
 	}
 }
 
+// answerSchema is the schema of the C# library's tests, kept raw so its key
+// order reaches the wire as written.
+var answerSchema = json.RawMessage(`{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]}`)
+
+var weatherTool = plexon.Tool{Name: "get_weather", Description: "The weather in a city.", InputSchema: json.RawMessage(`{"type":"object"}`)}
+
+// The bodies are the ones the C# library's tests assert, byte for byte.
+func TestChatSendsResponseFormatAndToolChoiceNone(t *testing.T) {
+	notStrict := plexon.JSONSchema("answer", answerSchema)
+	notStrict.Strict = false
+	for name, tc := range map[string]struct {
+		req  plexon.ChatRequest
+		want string
+	}{
+		"strict by default": {
+			plexon.ChatRequest{ResponseFormat: plexon.JSONSchema("answer", answerSchema)},
+			`{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0"},"response_format":{"type":"json_schema","json_schema":{"name":"answer","schema":{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},"strict":true}}}`,
+		},
+		"strict false": {
+			plexon.ChatRequest{ResponseFormat: notStrict},
+			`{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0"},"response_format":{"type":"json_schema","json_schema":{"name":"answer","schema":{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},"strict":false}}}`,
+		},
+		"with a tool": {
+			plexon.ChatRequest{Tools: []plexon.Tool{weatherTool}, ResponseFormat: plexon.JSONSchema("answer", answerSchema)},
+			`{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0"},"mcp_tools":[{"name":"get_weather","description":"The weather in a city.","inputSchema":{"type":"object"}}],"response_format":{"type":"json_schema","json_schema":{"name":"answer","schema":{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},"strict":true}}}`,
+		},
+		"tool choice none": {
+			plexon.ChatRequest{Tools: []plexon.Tool{weatherTool}, ToolChoice: plexon.ToolChoiceNone},
+			`{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0"},"mcp_tools":[{"name":"get_weather","description":"The weather in a city.","inputSchema":{"type":"object"}}],"tool_choice":"none"}`,
+		},
+		"no response format": {
+			plexon.ChatRequest{},
+			`{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0"}}`,
+		},
+		"after web tools, on the clinical model": {
+			plexon.ChatRequest{Model: plexon.ModelClinical, WebTools: &plexon.WebTools{Search: true}, ResponseFormat: plexon.JSONSchema("answer", answerSchema)},
+			`{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0-clinical"},"web_tools":{"search":true},"response_format":{"type":"json_schema","json_schema":{"name":"answer","schema":{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},"strict":true}}}`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"{\"ok\":true}"}`))
+			tc.req.Messages = []plexon.Message{plexon.UserText("x")}
+			if _, err := c.Account("a").Chat(context.Background(), tc.req); err != nil {
+				t.Fatal(err)
+			}
+			if got := string(fs.Last().Body); got != tc.want {
+				t.Errorf("body:\n got %s\nwant %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// A schema given as a map, or as any value that encodes to an object, is sent
+// as that object.
+func TestResponseFormatTakesWhatInputSchemaTakes(t *testing.T) {
+	type schema struct {
+		Type string `json:"type"`
+	}
+	for name, s := range map[string]any{
+		"map":    map[string]any{"type": "object"},
+		"struct": schema{Type: "object"},
+		"raw":    json.RawMessage(` { "type" : "object" } `),
+	} {
+		c, fs := newClient(t, companyKey)
+		fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"{}"}`))
+		_, err := c.Account("a").Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: plexon.JSONSchema("a-b_C9", s)})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var body struct {
+			ResponseFormat struct {
+				JSONSchema struct {
+					Schema json.RawMessage `json:"schema"`
+				} `json:"json_schema"`
+			} `json:"response_format"`
+		}
+		if err := json.Unmarshal(fs.Last().Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(body.ResponseFormat.JSONSchema.Schema); got != `{"type":"object"}` {
+			t.Errorf("%s: schema %s", name, got)
+		}
+	}
+}
+
+func TestResponseFormatMistakesAreRefusedBeforeARequest(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	acct := c.Account("a")
+	for name, f := range map[string]*plexon.ResponseFormat{
+		"empty name":        plexon.JSONSchema("", answerSchema),
+		"a space":           plexon.JSONSchema("my answer", answerSchema),
+		"a dot":             plexon.JSONSchema("answer.v1", answerSchema),
+		"not ASCII":         plexon.JSONSchema("απάντηση", answerSchema),
+		"65 characters":     plexon.JSONSchema(strings.Repeat("a", 65), answerSchema),
+		"no schema":         plexon.JSONSchema("answer", nil),
+		"a nil raw schema":  plexon.JSONSchema("answer", json.RawMessage(nil)),
+		"a list":            plexon.JSONSchema("answer", []string{"type"}),
+		"a string":          plexon.JSONSchema("answer", "object"),
+		"broken JSON":       plexon.JSONSchema("answer", json.RawMessage(`{"type":`)),
+		"cannot be encoded": plexon.JSONSchema("answer", func() {}),
+		"a raw JSON list":   plexon.JSONSchema("answer", json.RawMessage(`[{}]`)),
+		"a zero value":      {},
+	} {
+		req := plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: f}
+		if _, err := acct.Chat(context.Background(), req); !errors.Is(err, plexon.ErrInvalidResponseFormat) {
+			t.Errorf("%s: Chat err = %v", name, err)
+		}
+		if _, err := acct.ChatStream(context.Background(), req); !errors.Is(err, plexon.ErrInvalidResponseFormat) {
+			t.Errorf("%s: ChatStream err = %v", name, err)
+		}
+	}
+	if n := len(fs.Requests()); n != 0 {
+		t.Errorf("%d requests were sent", n)
+	}
+	fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"{}"}`))
+	if _, err := acct.Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: plexon.JSONSchema(strings.Repeat("a", 64), answerSchema)}); err != nil {
+		t.Errorf("a 64 character name was refused: %v", err)
+	}
+	if n := len(fs.Requests()); n != 1 {
+		t.Errorf("%d requests were sent, want only the one with a good name", n)
+	}
+}
+
+func TestResponseFormatRefusalsCarryTheirKeys(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status  int
+		key     plexon.ErrorKey
+		message string
+	}{
+		"unsupported":            {400, plexon.KeyResponseFormatUnsupported, "The model behind this call cannot answer in a response_format. Send the call without it."},
+		"unsupported with tools": {400, plexon.KeyResponseFormatUnsupported, "The model behind this call cannot answer in a response_format while the call carries mcp_tools. Send one or the other."},
+		"with web tools":         {400, plexon.KeyValidationError, "response_format cannot be used together with web_tools. Send one or the other."},
+		"clinical not enabled":   {403, plexon.KeyClinicalModelNotEnabled, "The model plexon-1.0-clinical is not turned on for this company. Ask Plexon to turn it on."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.Error(tc.status, string(tc.key), tc.message))
+			req := plexon.ChatRequest{Model: plexon.ModelClinical, Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: plexon.JSONSchema("answer", answerSchema)}
+			for _, call := range []func() error{
+				func() error { _, err := c.Account("a").Chat(context.Background(), req); return err },
+				func() error { _, err := c.Account("a").ChatStream(context.Background(), req); return err },
+			} {
+				var pe *plexon.Error
+				if err := call(); !errors.As(err, &pe) || pe.Key != tc.key || pe.Status != tc.status || pe.Message != tc.message || pe.InStream || pe.Retryable() {
+					t.Errorf("err = %#v", err)
+				}
+			}
+		})
+	}
+}
+
+// The document arrives as ordinary content and is gathered as it came. The
+// library does not read or check it.
+func TestChatStreamGathersAJSONAnswer(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(
+		`data:{"type":"content","content":"{\"o"}`,
+		`data:{"type":"content","content":"k\": tr"}`,
+		`data:{"type":"content","content":"ue}"}`,
+		`data:{"type":"usage","usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}`,
+		`data:[DONE]`))
+	s, err := c.Account("a").ChatStream(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: plexon.JSONSchema("answer", answerSchema)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := s.Collect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Response != `{"ok": true}` {
+		t.Fatalf("response = %q", resp.Response)
+	}
+	var doc struct{ OK bool }
+	if err := json.Unmarshal([]byte(resp.Response), &doc); err != nil || !doc.OK {
+		t.Errorf("document = %+v (%v)", doc, err)
+	}
+	if body := fs.Last().JSON(t); body["stream"] != true || body["response_format"] == nil {
+		t.Errorf("body = %v", body)
+	}
+}
+
 // webWant is what a web tool turn gathers, as counted in its fixture.
 type webWant struct {
 	steps, sources, citations int

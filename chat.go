@@ -23,6 +23,10 @@ const (
 	// picture and answered as Markdown. [Account.Image] is the route for
 	// pictures.
 	ModelImage Model = "plexon-1.0-image"
+	// ModelClinical is the clinical model. It answers only when Plexon has
+	// turned it on for your company; otherwise the call is refused with
+	// [KeyClinicalModelNotEnabled] (403) before anything is spent.
+	ModelClinical Model = "plexon-1.0-clinical"
 )
 
 // Mode is what kind of turn a chat call is.
@@ -186,7 +190,89 @@ func (t ToolCall) DecodeArguments(v any) error {
 const (
 	ToolChoiceAuto     = "auto"
 	ToolChoiceRequired = "required"
+	// ToolChoiceNone lets the model call none of the tools: it answers in
+	// words. Your tools can stay in the request, so the last pass of a tool
+	// loop needs no new tool list.
+	ToolChoiceNone = "none"
 )
+
+// ResponseFormat asks for the answer as a JSON document that follows a JSON
+// Schema (response_format). Build one with [JSONSchema].
+//
+// The document arrives as the ordinary reply text ([ChatResponse.Response],
+// [ChatContent] events on a stream). The server does not check it against
+// the schema, so parse it and check it yourself. On a call that is not
+// streamed the server takes off a leading <final> marker and a code fence
+// around the document; on a stream the text comes as the model writes it,
+// so strip a fence yourself.
+//
+// The server serves a format when the model behind the call can follow one,
+// and refuses it with [KeyResponseFormatUnsupported] (400) otherwise, before
+// anything is spent, never answering in free text. Some models follow a
+// format alone and not beside [ChatRequest.Tools]. The server also refuses, with [KeyValidationError],
+// a format sent with [ChatRequest.WebTools] or on a [ModeSummarizer] call.
+type ResponseFormat struct {
+	// Name names the schema: 1 to 64 ASCII letters, digits, _ or -.
+	Name string
+	// Schema is a JSON Schema whose top level is an object. It takes what
+	// [Tool.InputSchema] takes: a json.RawMessage, a map, or any value that
+	// encodes to one.
+	Schema any
+	// Strict asks the model to follow the schema exactly. [JSONSchema] sets
+	// it; set it to false after for a looser match. It is always sent.
+	Strict bool
+}
+
+// JSONSchema answers a strict [ResponseFormat] for name and schema. For a
+// non-strict one, set Strict to false on the result.
+func JSONSchema(name string, schema any) *ResponseFormat {
+	return &ResponseFormat{Name: name, Schema: schema, Strict: true}
+}
+
+// ErrInvalidResponseFormat is returned, before any request is sent, for a
+// [ResponseFormat] whose name or schema the server would refuse.
+var ErrInvalidResponseFormat = errors.New("plexon: a response format needs a name of 1 to 64 ASCII letters, digits, _ or -, and a schema that is a JSON object")
+
+type responseFormatWire struct {
+	Type       string `json:"type"`
+	JSONSchema struct {
+		Name   string          `json:"name"`
+		Schema json.RawMessage `json:"schema"`
+		Strict bool            `json:"strict"`
+	} `json:"json_schema"`
+}
+
+// wire checks f the way the server does and answers its wire shape. The
+// schema is encoded here once, so a value that cannot be encoded is refused
+// before the request instead of failing inside it.
+func (f *ResponseFormat) wire() (*responseFormatWire, error) {
+	if !validSchemaName(f.Name) {
+		return nil, fmt.Errorf("plexon: response format name %q: %w", f.Name, ErrInvalidResponseFormat)
+	}
+	b, err := json.Marshal(f.Schema)
+	if err != nil {
+		return nil, fmt.Errorf("plexon: response format schema: %v: %w", err, ErrInvalidResponseFormat)
+	}
+	if len(b) == 0 || b[0] != '{' {
+		return nil, fmt.Errorf("plexon: response format schema is not a JSON object: %w", ErrInvalidResponseFormat)
+	}
+	w := &responseFormatWire{Type: "json_schema"}
+	w.JSONSchema.Name, w.JSONSchema.Schema, w.JSONSchema.Strict = f.Name, b, f.Strict
+	return w, nil
+}
+
+// validSchemaName reports a name that matches ^[A-Za-z0-9_-]{1,64}$.
+func validSchemaName(s string) bool {
+	if s == "" || len(s) > 64 {
+		return false
+	}
+	for _, c := range []byte(s) {
+		if !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
 
 // SystemInfo tells the model about the user's place and time. The model has
 // no date unless you give one.
@@ -239,9 +325,15 @@ type ChatRequest struct {
 
 	// Tools are your tools the model may call.
 	Tools []Tool
-	// ToolChoice is "auto", "required", or the name of one of your tools.
-	// Send it on the first turn only.
+	// ToolChoice is "auto", "required", "none", or the name of one of your
+	// tools. Send "required" or a name on the first turn only. "none"
+	// ([ToolChoiceNone]) keeps the tools in the request and forbids a call,
+	// for a last turn that must answer in words.
 	ToolChoice string
+
+	// ResponseFormat asks for the answer as a JSON document that follows a
+	// schema ([JSONSchema]). Nil asks for an ordinary reply.
+	ResponseFormat *ResponseFormat
 
 	// WebTools lets the model look things up on the web for this turn. Nil,
 	// or all false, asks for nothing. See [WebTools] for what each costs.
@@ -398,6 +490,8 @@ type chatWire struct {
 	InputModality        string      `json:"input_modality,omitempty"`
 	Examples             []Example   `json:"examples,omitempty"`
 	WebTools             *WebTools   `json:"web_tools,omitempty"`
+	// ResponseFormat stays the last key: the C# library sends the same body.
+	ResponseFormat *responseFormatWire `json:"response_format,omitempty"`
 }
 
 func (r ChatRequest) wire(stream bool) (chatWire, error) {
@@ -425,6 +519,13 @@ func (r ChatRequest) wire(stream bool) (chatWire, error) {
 	w.Examples = r.Examples
 	if r.WebTools.asks() {
 		w.WebTools = r.WebTools
+	}
+	if r.ResponseFormat != nil {
+		f, err := r.ResponseFormat.wire()
+		if err != nil {
+			return w, err
+		}
+		w.ResponseFormat = f
 	}
 	return w, nil
 }

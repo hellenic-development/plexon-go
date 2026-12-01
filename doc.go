@@ -37,6 +37,10 @@
 // takes more chat calls, and each search that returns results and each page
 // a read returns is charged.
 //
+// A chat turn can also answer as a JSON document that follows a schema: set
+// [ChatRequest.ResponseFormat] with [JSONSchema]. The document is the
+// ordinary reply text, and nobody checks it against the schema for you.
+//
 // Three rules of the API shape the library. The server keeps no conversation,
 // so every chat call sends all of it ([Conversation] holds one). A paid model
 // call takes no idempotency key, so the library never retries: see
