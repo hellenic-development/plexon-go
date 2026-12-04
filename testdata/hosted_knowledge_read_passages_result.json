@@ -1,0 +1,57 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "_meta": {
+   "io.modelcontextprotocol/serverInfo": {
+    "name": "plexon",
+    "version": "1.0.0"
+   }
+  },
+  "content": [
+   {
+    "text": "{\"store\":\"harbour-kayaks\",\"document\":\"rentals/price-list.md\",\"passages\":[{\"ref\":\"kp_kayak_intro\",\"path\":[\"price-list\",\"Prices\"],\"key\":\"Prices\",\"text\":\"Prices are per boat and include the kit.\"},{\"ref\":\"kp_kayak_single_hour\",\"path\":[\"price-list\",\"Prices\",\"Single kayak\"],\"key\":\"Single kayak\",\"text\":\"A single kayak rents for 18 euros an hour, or 60 euros for the day. Paddles and a buoyancy aid are included.\"},{\"ref\":\"kp_kayak_double_hour\",\"path\":[\"price-list\",\"Prices\",\"Double kayak\"],\"key\":\"Double kayak\",\"text\":\"A double kayak rents for 28 euros an hour.\"}],\"metered\":{\"cost_microcredits\":100000}}",
+    "type": "text"
+   }
+  ],
+  "resultType": "complete",
+  "structuredContent": {
+   "document": "rentals/price-list.md",
+   "metered": {
+    "cost_microcredits": 100000
+   },
+   "passages": [
+    {
+     "key": "Prices",
+     "path": [
+      "price-list",
+      "Prices"
+     ],
+     "ref": "kp_kayak_intro",
+     "text": "Prices are per boat and include the kit."
+    },
+    {
+     "key": "Single kayak",
+     "path": [
+      "price-list",
+      "Prices",
+      "Single kayak"
+     ],
+     "ref": "kp_kayak_single_hour",
+     "text": "A single kayak rents for 18 euros an hour, or 60 euros for the day. Paddles and a buoyancy aid are included."
+    },
+    {
+     "key": "Double kayak",
+     "path": [
+      "price-list",
+      "Prices",
+      "Double kayak"
+     ],
+     "ref": "kp_kayak_double_hour",
+     "text": "A double kayak rents for 28 euros an hour."
+    }
+   ],
+   "store": "harbour-kayaks"
+  }
+ }
+}

@@ -235,6 +235,13 @@ h1 {
 .sources a { color: var(--crust-dark); text-underline-offset: 2px; }
 .sources .site { color: var(--soft); }
 
+/* The passages of the company's documents, folded under a reply. */
+.passages details { margin-top: 0; }
+.passages details ul { list-style: none; padding-left: 0; }
+.passages li { margin: 6px 0; }
+.passages .where { color: var(--soft); }
+.passages li p { margin: 1px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+
 .web-note {
   margin: 8px 0 0;
   color: var(--soft);

@@ -75,6 +75,21 @@ When the customer sends a picture of food, name each food you can see in it with
 	// roleWeb is for a turn that holds Plexon's web search and page reader.
 	roleWeb = `When a question needs more than the shop facts, search the web with the plexon_web_search tool. When the customer sends links, read them with the plexon_read_url tool, all of them in one call.`
 
+	// roleKnowledge is for a turn that holds the knowledge tools; %s is the
+	// store's name. Its first line widens roleCommon's "use only the shop
+	// facts": without it the model refuses to answer from the documents.
+	roleKnowledge = `Beside the shop facts you may also use the shop's stored documents, "%s". The shop facts come first.
+For any question the shop facts do not answer, search the documents with the plexon_knowledge_search tool before you answer or say you do not know. Write query as a standalone phrase in the language the documents are written in, and put other wordings in queries.
+When a result is cut short or you need the text around it, read around it with the plexon_knowledge_read tool and the result's ref.
+When an answer comes from the documents, say which document.`
+
+	// roleKnowledgeEnd ends the knowledge lines of a turn without the web.
+	roleKnowledgeEnd = `When the documents do not answer the question either, say so and suggest calling the shop.`
+
+	// roleWebAfterKnowledge takes roleWeb's place on a turn that also holds
+	// the knowledge tools: the documents come before the web.
+	roleWebAfterKnowledge = `When neither the shop facts nor the documents answer a question, say so, then search the web with the plexon_web_search tool. When the customer sends links, read them with the plexon_read_url tool, all of them in one call.`
+
 	// roleLastRound is for the last round of the tool loop, which offers no
 	// tools but keeps the role that names them.
 	roleLastRound = `No more lookups on this turn: answer from what you already have.`
@@ -108,6 +123,10 @@ type scope struct {
 	// hasWebTools is a turn whose tools include Plexon's web search and
 	// page reader.
 	hasWebTools bool
+	// hasKnowledge is a turn whose tools include the knowledge tools, which
+	// read the store named storeName.
+	hasKnowledge bool
+	storeName    string
 	// lastRound is the last round of a turn with tools: this call offers
 	// none.
 	lastRound bool
@@ -119,14 +138,20 @@ type scope struct {
 // shopRole answers the role of one call.
 //
 // A turn with tools on a server without -web gets the role this example has
-// always sent, word for word, on every round but the last.
+// always sent, word for word, on every round but the last. With -knowledge
+// the knowledge lines come after the food lookup's and before the web's.
 func shopRole(c scope) string {
 	var lines []string
+	knowledge := fmt.Sprintf(roleKnowledge, strings.Join(strings.Fields(c.storeName), " "))
 	switch {
 	case c.web != nil:
 		lines = []string{roleCommon, roleShopFirst, roleBoth, roleSay, rolePicture}
+	case c.hasWebTools && c.hasKnowledge:
+		lines = []string{roleCommon, roleShopFirst, roleFood, rolePicture, knowledge, roleWebAfterKnowledge, roleSay}
 	case c.hasWebTools:
 		lines = []string{roleCommon, roleShopFirst, roleFood, rolePicture, roleWeb, roleSay}
+	case c.hasKnowledge:
+		lines = []string{roleCommon, roleTools, knowledge, roleKnowledgeEnd}
 	case c.tools:
 		lines = []string{roleCommon, roleTools}
 	default:
@@ -147,9 +172,16 @@ func shopRole(c scope) string {
 const (
 	toolWebSearch = "plexon_web_search"
 	toolReadURL   = "plexon_read_url"
+	// toolNutrition is the food lookup, which every turn with tools holds.
+	toolNutrition = "plexon_nutrition"
 )
 
 var webToolNames = map[string]bool{toolWebSearch: true, toolReadURL: true}
+
+// knowledgeToolNames are the two tools that read the company's knowledge
+// stores. A server started with -knowledge offers them, and runs every call
+// of them itself, fenced to the one store (runKnowledge).
+var knowledgeToolNames = map[string]bool{plexon.KnowledgeSearchTool: true, plexon.KnowledgeReadTool: true}
 
 const (
 	cookieName    = "ck_session"
@@ -223,13 +255,43 @@ func (sess *session) viewAt(i int) view {
 type server struct {
 	client *plexon.Client
 	web    bool
+	// store is the one knowledge store -knowledge names, nil without it.
+	store *knowledgeStore
 
 	mu       sync.Mutex
 	sessions map[string]*session
 }
 
-func newServer(client *plexon.Client, web bool) http.Handler {
-	s := &server{client: client, web: web, sessions: map[string]*session{}}
+// knowledgeStore is the one knowledge store of the company this help desk
+// reads. -knowledge names it, and the program finds it once, at startup.
+type knowledgeStore struct {
+	ID, Slug, Name string
+}
+
+// pickStore answers the store that value names: its id (in any case), its
+// slug or one of its aliases. A value that names none answers the sentence
+// the program ends with.
+func pickStore(stores []plexon.KnowledgeStore, value string) (*knowledgeStore, error) {
+	for _, st := range stores {
+		if strings.EqualFold(st.ID, value) || st.Slug == value || slices.Contains(st.Aliases, value) {
+			return &knowledgeStore{ID: st.ID, Slug: st.Slug, Name: st.Name}, nil
+		}
+	}
+	has := "none"
+	switch len(stores) {
+	case 0:
+	case 1:
+		has = "1 knowledge store"
+	default:
+		has = fmt.Sprintf("%d knowledge stores", len(stores))
+	}
+	return nil, fmt.Errorf("The company has no knowledge store whose id, slug or alias is %q. It has %s.", value, has)
+}
+
+// newServer answers the shop's handler. web is the -web flag, and store the
+// store -knowledge named, nil when it was not set.
+func newServer(client *plexon.Client, web bool, store *knowledgeStore) http.Handler {
+	s := &server{client: client, web: web, store: store, sessions: map[string]*session{}}
 	static, err := fs.Sub(staticFiles, "static")
 	if err != nil {
 		panic(err)
@@ -309,10 +371,27 @@ type view struct {
 	// the order found, with no number.
 	Results []source `json:"results,omitempty"`
 	NoWeb   bool     `json:"no_web,omitempty"`
+	// Store names the knowledge store the Passages came from.
+	Store string `json:"store,omitempty"`
+	// Passages are the passages of the company's documents the turn's
+	// knowledge tools found or read, each listed once.
+	Passages []passage `json:"passages,omitempty"`
+}
+
+// passage is a passage of the company's documents, as the page lists it under
+// a reply. Its text is clipped: the page shows a taste of it, and the model
+// read the whole of it.
+type passage struct {
+	// Ref is for this server alone, to list a passage once.
+	Ref      string   `json:"-"`
+	Document string   `json:"document"`
+	Path     []string `json:"path,omitempty"`
+	Key      string   `json:"key,omitempty"`
+	Text     string   `json:"text"`
 }
 
 func (v view) empty() bool {
-	return len(v.Marks) == 0 && len(v.Sources) == 0 && len(v.Results) == 0 && !v.NoWeb
+	return len(v.Marks) == 0 && len(v.Sources) == 0 && len(v.Results) == 0 && !v.NoWeb && len(v.Passages) == 0
 }
 
 // mark is one citation mark. At is where it sits in the reply's text,
@@ -331,10 +410,15 @@ type source struct {
 	Site  string `json:"site,omitempty"`
 }
 
-// config tells the page which controls this server offers. Today that is one:
-// the web switches, shown only when the server was started with -web.
+// config tells the page what this server offers: the web switches, shown
+// only when the server was started with -web, and the name of the knowledge
+// store it reads, sent only when it was started with -knowledge.
 func (s *server) config(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]bool{"web": s.web})
+	out := map[string]any{"web": s.web}
+	if s.store != nil {
+		out["knowledge"] = s.store.Name
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // history answers the transcript, for a page that was reloaded, as the live
@@ -429,23 +513,29 @@ func (s *server) balance(w http.ResponseWriter, r *http.Request) {
 }
 
 // event is what this server sends its own page. It is this example's wire
-// format, not Plexon's: the page needs these eight kinds and learns nothing
+// format, not Plexon's: the page needs these nine kinds and learns nothing
 // else. A tool is the food lookup running; a step is a sentence this server
-// words about one step on the web; results are pages the turn found that the
-// page had not been sent yet, with no number; a cite is a mark, by number,
-// for the end of the text written so far, and carries its source, numbered,
-// on its first citation.
+// words about one step on the web or in the company's documents; results are
+// pages the turn found that the page had not been sent yet, with no number;
+// passages are passages of the company's documents the turn found that the
+// page had not been sent yet; a cite is a mark, by number, for the end of the
+// text written so far, and carries its source, numbered, on its first
+// citation.
 type event struct {
-	Type    string   `json:"type"` // picture, delta, tool, step, results, cite, done, error
+	Type    string   `json:"type"` // picture, delta, tool, step, results, passages, cite, done, error
 	Text    string   `json:"text,omitempty"`
 	N       int      `json:"n,omitempty"`
 	Source  *source  `json:"source,omitempty"`
 	Sources []source `json:"sources,omitempty"`
 	// NoWeb is set on done when the turn asked for the web and the model
 	// that answered runs no web tools.
-	NoWeb  bool    `json:"no_web,omitempty"`
-	Tokens int     `json:"tokens,omitempty"`
-	Cost   float64 `json:"cost_credits,omitempty"`
+	NoWeb bool `json:"no_web,omitempty"`
+	// Store and Passages are a passages event: the store's name and the
+	// passages of it the page had not been sent yet.
+	Store    string    `json:"store,omitempty"`
+	Passages []passage `json:"passages,omitempty"`
+	Tokens   int       `json:"tokens,omitempty"`
+	Cost     float64   `json:"cost_credits,omitempty"`
 }
 
 // chat takes the customer's message, asks Plexon for the reply with the whole
@@ -554,9 +644,10 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	// A turn holds Plexon's tools, or the web inside one call, never both:
 	// Plexon refuses web tools sent with tools, before anything is spent.
 	//
-	// An ordinary message holds every tool Plexon runs, and the model picks
-	// by the question: the food lookup, and with -web the web search and the
-	// page reader beside it. Search in one call is the cheaper way for a
+	// An ordinary message holds the tools this help desk offers (offers),
+	// and the model picks by the question: the food lookup, with -web the
+	// web search and the page reader, and with -knowledge the search and read
+	// of the company's documents. Search in one call is the cheaper way for a
 	// message that needs no tool of the shop's own: one call that searches
 	// and reads links inside itself, so the food lookup is not there for it.
 	//
@@ -574,7 +665,11 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		web:            web,
 		tools:          len(tools) > 0,
 		hasWebTools:    slices.ContainsFunc(tools, func(t plexon.Tool) bool { return webToolNames[t.Name] }),
+		hasKnowledge:   slices.ContainsFunc(tools, func(t plexon.Tool) bool { return knowledgeToolNames[t.Name] }),
 		searchedBefore: sess.searched,
+	}
+	if s.store != nil {
+		shape.storeName = s.store.Name
 	}
 	offered := func(name string) bool {
 		return slices.ContainsFunc(tools, func(t plexon.Tool) bool { return t.Name == name })
@@ -585,7 +680,16 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		tokens int
 		micro  int64 // the turn's cost in microcredits, over all its calls
 		cites  citer // the reply's sources and its citation marks
+		docs   shelf // the passages of the company's documents the turn found
 	)
+	// turnView is what the page needs to show the turn's reply again.
+	turnView := func(noWeb bool) view {
+		v := cites.view(noWeb)
+		if len(docs.list) > 0 {
+			v.Store, v.Passages = s.store.Name, docs.list
+		}
+		return v
+	}
 	fail := func(err error) {
 		if errors.Is(err, context.Canceled) && shown.Len() > 0 {
 			// The customer stopped a reply part of the way. Keep their
@@ -595,7 +699,7 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 			// are kept only for replies, and keepView overwrites the slot.
 			sess.conv.Truncate(mark + 1)
 			sess.conv.Add(plexon.AssistantText(shown.String()))
-			sess.keepView(mark+1, cites.view(false))
+			sess.keepView(mark+1, turnView(false))
 			sess.searched = sess.searched || web != nil
 			return
 		}
@@ -686,7 +790,7 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 			// model names its sources with their addresses in its words.
 			noWeb := web != nil && reply.Web != nil && !reply.Web.Served
 			sess.conv.Add(reply.Message())
-			sess.keepView(sess.conv.Len()-1, cites.view(noWeb))
+			sess.keepView(sess.conv.Len()-1, turnView(noWeb))
 			sess.searched = sess.searched || (web != nil && !noWeb)
 			send(event{Type: "done", NoWeb: noWeb, Tokens: tokens, Cost: float64(micro) / 1e6})
 			return
@@ -715,7 +819,27 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 			// tools for any call that names them, and charges for them.
 			if !offered(name) {
 				log.Printf("chat for %s: the model asked for %s, which this turn did not offer", sess.handle, name)
-				sess.conv.Add(plexon.ToolResult(call, "The tool is not available right now."))
+				sess.conv.Add(plexon.ToolResult(call, msgToolUnavailable))
+				continue
+			}
+			if knowledgeToolNames[name] {
+				// The store is the flag's, whatever the model asked for.
+				send(event{Type: "step", Text: knowledgeStep(call, s.store.Name)})
+				log.Printf("chat for %s: running %s", sess.handle, name)
+				ans, err := s.runKnowledge(ctx, acct, call)
+				if err != nil {
+					if ctx.Err() != nil {
+						fail(ctx.Err())
+						return
+					}
+					log.Printf("tool %s for %s: %v", name, sess.handle, err)
+					ans.text = msgToolUnavailable
+				}
+				micro += ans.cost
+				if fresh := docs.add(ans.passages); len(fresh) > 0 {
+					send(event{Type: "passages", Store: s.store.Name, Passages: fresh})
+				}
+				sess.conv.Add(plexon.ToolResult(call, ans.text))
 				continue
 			}
 			if webToolNames[name] {
@@ -725,7 +849,7 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 			}
 			if args := strings.TrimSpace(call.Function.Arguments); args != "" && !json.Valid([]byte(args)) {
 				// Plexon would never see it. The model can correct it.
-				sess.conv.Add(plexon.ToolResult(call, "The arguments of that call were not valid JSON."))
+				sess.conv.Add(plexon.ToolResult(call, msgBadArguments))
 				continue
 			}
 			log.Printf("chat for %s: running %s", sess.handle, name)
@@ -736,7 +860,7 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				log.Printf("tool %s for %s: %v", name, sess.handle, err)
-				result = plexon.ToolResult(call, "The tool is not available right now.")
+				result = plexon.ToolResult(call, msgToolUnavailable)
 			} else if webToolNames[name] {
 				if fresh := cites.add(toolPages(result.Content.String())); len(fresh) > 0 {
 					send(event{Type: "results", Sources: fresh})
@@ -747,11 +871,10 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// hostedTools answers the tools Plexon runs, in the shape a chat request
-// takes: plexon_nutrition, a food lookup, and the two that reach the web,
-// which a server started without -web leaves out. The library keeps the list
-// for an hour. A failure here is not worth losing the turn over: the
-// assistant then answers without tools.
+// hostedTools answers the tools Plexon runs that this help desk offers, in
+// the shape a chat request takes and in the order Plexon lists them. The
+// library keeps the list for an hour. A failure here is not worth losing the
+// turn over: the assistant then answers without tools.
 func (s *server) hostedTools(ctx context.Context, acct *plexon.Account) []plexon.Tool {
 	hosted, err := acct.HostedTools(ctx)
 	if err != nil {
@@ -760,12 +883,28 @@ func (s *server) hostedTools(ctx context.Context, acct *plexon.Account) []plexon
 	}
 	tools := make([]plexon.Tool, 0, len(hosted))
 	for _, t := range hosted {
-		if webToolNames[t.Name] && !s.web {
-			continue
+		if s.offers(t.Name) {
+			tools = append(tools, t.Tool())
 		}
-		tools = append(tools, t.Tool())
 	}
 	return tools
+}
+
+// offers reports a tool this help desk offers. The list is fixed: the food
+// lookup always, the web pair with -web, the knowledge pair with -knowledge.
+// Plexon lists more tools than these, and lists new ones over time, and none
+// of them is sent: a bakery's help desk has no use for a drug lookup, and
+// every tool in a request is input the model reads on every call.
+func (s *server) offers(name string) bool {
+	switch {
+	case name == toolNutrition:
+		return true
+	case webToolNames[name]:
+		return s.web
+	case knowledgeToolNames[name]:
+		return s.store != nil
+	}
+	return false
 }
 
 // toolStep words a call to one of the web tools for the page, as stepSentence
@@ -817,6 +956,232 @@ func toolPages(text string) []plexon.Source {
 		}
 	}
 	return pages
+}
+
+// The sentences a tool message may hold when a tool did not answer.
+const (
+	msgToolUnavailable = "The tool is not available right now."
+	msgBadArguments    = "The arguments of that call were not valid JSON."
+	// msgEmptyQuery is the knowledge search's own sentence for an empty
+	// query. The library refuses one before it sends anything, so this
+	// server gives the model the tool's words itself.
+	msgEmptyQuery = "query is empty. Send what to look for, in the language the documents are written in."
+	// msgNotOurStore answers a read whose answer came from another store
+	// of the company (see runKnowledge).
+	msgNotOurStore = "That passage is not among the documents this help desk reads."
+	// msgSearchArgs and msgReadArgs answer arguments that are JSON but do
+	// not fit the tool (see decodeKnowledgeArgs).
+	msgSearchArgs = "The arguments did not fit the tool. plexon_knowledge_search takes query (a string), queries (a list of strings), stores (a list of strings) and max_results (a whole number)."
+	msgReadArgs   = "The arguments did not fit the tool. plexon_knowledge_read takes ref, store and document (strings), and before, after, page and max_chars (whole numbers)."
+)
+
+// knowledgeAnswer is what one call of a knowledge tool gives the turn.
+type knowledgeAnswer struct {
+	text     string    // the tool message the model reads
+	passages []passage // the passages the page lists under the reply
+	cost     int64     // what the call cost, in microcredits
+}
+
+// runKnowledge runs one call of a knowledge tool for the model. The store is
+// fixed by -knowledge and never by the model's arguments, so nothing a
+// visitor writes can make the help desk read another store of the company:
+//
+//   - A search is sent with the one store's id in Stores, whatever stores
+//     the model named, also none.
+//   - A read without a ref is sent with the one store's id in Store, so a
+//     call with no arguments lists that store's documents and never the
+//     company's stores.
+//   - A ref names its own passage, and a ref of another store of the same
+//     company resolves on the server. So a read's answer that names another
+//     store is not passed on: the model reads msgNotOurStore, and the page
+//     gets nothing of it. It was served, so its fee still counts.
+//
+// The model reads a served answer as the typed result in JSON, without its
+// fee, and a refusal as the tool's own sentence, so it can correct the call.
+// Any other error is returned, for the loop to treat as it treats a failed
+// tool.
+func (s *server) runKnowledge(ctx context.Context, acct *plexon.Account, call plexon.ToolCall) (knowledgeAnswer, error) {
+	if call.Function.Name == plexon.KnowledgeSearchTool {
+		var req plexon.KnowledgeSearchRequest
+		if msg := decodeKnowledgeArgs(call, &req); msg != "" {
+			return knowledgeAnswer{text: msg}, nil
+		}
+		if strings.TrimSpace(req.Query) == "" {
+			return knowledgeAnswer{text: msgEmptyQuery}, nil
+		}
+		req.Stores = []string{s.store.ID}
+		res, err := acct.KnowledgeSearch(ctx, req)
+		if err != nil {
+			return refused(err)
+		}
+		ans := knowledgeAnswer{cost: microOf(res.Metered)}
+		for _, h := range res.Results {
+			ans.passages = append(ans.passages, newPassage(h.Ref, h.Document, h.Path, h.Key, h.Text))
+		}
+		res.Metered = nil
+		ans.text = asJSON(res)
+		return ans, nil
+	}
+
+	var req plexon.KnowledgeReadRequest
+	if msg := decodeKnowledgeArgs(call, &req); msg != "" {
+		return knowledgeAnswer{text: msg}, nil
+	}
+	// The server trims the ref, and a blank one is a read with no ref.
+	req.Ref = strings.TrimSpace(req.Ref)
+	if req.Ref == "" {
+		req.Store = s.store.ID
+	}
+	res, err := acct.KnowledgeRead(ctx, req)
+	if err != nil {
+		return refused(err)
+	}
+	ans := knowledgeAnswer{cost: microOf(res.Metered)}
+	// Every read this help desk may show names its store. The company's list
+	// of stores names none, and a store renamed since startup names another
+	// slug: both are dropped.
+	if s.store.Slug == "" || res.Store != s.store.Slug {
+		log.Printf("knowledge read: dropped an answer that names the store %q; this help desk reads %q (restart it after changing the store's slug)", res.Store, s.store.Slug)
+		ans.text = msgNotOurStore
+		return ans, nil
+	}
+	if res.Kind() == plexon.KnowledgeReadPassages {
+		for _, p := range res.Passages {
+			ans.passages = append(ans.passages, newPassage(p.Ref, res.Document, p.Path, p.Key, p.Text))
+		}
+	}
+	res.Metered = nil
+	ans.text = asJSON(res)
+	return ans, nil
+}
+
+// refused answers a knowledge tool's refusal as its own sentence for the
+// model. Any other error is returned as it is.
+func refused(err error) (knowledgeAnswer, error) {
+	if te, ok := errors.AsType[*plexon.ToolError](err); ok {
+		if strings.TrimSpace(te.Message) == "" {
+			return knowledgeAnswer{text: msgToolUnavailable}, nil
+		}
+		return knowledgeAnswer{text: te.Message}, nil
+	}
+	return knowledgeAnswer{}, err
+}
+
+// decodeKnowledgeArgs decodes the model's arguments for a knowledge tool into
+// req, a *plexon.KnowledgeSearchRequest or a *plexon.KnowledgeReadRequest, and
+// answers the sentence the model reads when they do not decode, or "".
+//
+// The members runKnowledge overwrites are dropped first (a search's stores,
+// a read's store when it has no ref), so a value of the wrong type there
+// costs the model nothing. Arguments that are JSON but still do not fit the
+// tool get a sentence that names what the tool takes, not the one for
+// arguments that are not JSON.
+func decodeKnowledgeArgs(call plexon.ToolCall, req any) string {
+	raw := strings.TrimSpace(call.Function.Arguments)
+	if raw == "" {
+		raw = "{}"
+	}
+	if !json.Valid([]byte(raw)) {
+		return msgBadArguments
+	}
+	search := call.Function.Name == plexon.KnowledgeSearchTool
+	notFit := msgReadArgs
+	if search {
+		notFit = msgSearchArgs
+	}
+	var members map[string]json.RawMessage
+	if json.Unmarshal([]byte(raw), &members) != nil || members == nil {
+		return notFit
+	}
+	if search {
+		delete(members, "stores")
+	} else {
+		var ref string
+		_ = json.Unmarshal(members["ref"], &ref)
+		if strings.TrimSpace(ref) == "" {
+			delete(members, "store")
+		}
+	}
+	b, _ := json.Marshal(members)
+	if json.Unmarshal(b, req) != nil {
+		return notFit
+	}
+	return ""
+}
+
+func microOf(m *plexon.KnowledgeMetered) int64 {
+	if m == nil {
+		return 0
+	}
+	return m.CostMicrocredits
+}
+
+func asJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+// newPassage answers a passage as the page lists it. The text is the
+// company's own documents and is clipped: the list shows a taste of each
+// passage, and the model read the whole of it.
+func newPassage(ref, document string, path []string, key, text string) passage {
+	p := passage{Ref: ref, Document: clip(document, 200), Key: clip(key, 120), Text: clip(text, 600)}
+	for _, part := range path {
+		p.Path = append(p.Path, clip(part, 120))
+	}
+	return p
+}
+
+// shelf keeps the passages one turn's knowledge tools found, each once, by
+// its ref, in the order found.
+type shelf struct {
+	seen map[string]bool
+	list []passage
+}
+
+// add keeps the passages not seen before and answers them.
+func (s *shelf) add(found []passage) []passage {
+	var fresh []passage
+	for _, p := range found {
+		if s.seen[p.Ref] {
+			continue
+		}
+		if s.seen == nil {
+			s.seen = map[string]bool{}
+		}
+		s.seen[p.Ref] = true
+		s.list = append(s.list, p)
+		fresh = append(fresh, p)
+	}
+	return fresh
+}
+
+// knowledgeStep words a call of a knowledge tool for the page, as toolStep
+// words a web tool's call. It names the store by its name. The model wrote
+// the arguments; ones that do not decode still get a sentence.
+func knowledgeStep(call plexon.ToolCall, store string) string {
+	store = clip(store, 60)
+	var args struct {
+		Query    string `json:"query"`
+		Ref      string `json:"ref"`
+		Document string `json:"document"`
+	}
+	ok := call.DecodeArguments(&args) == nil
+	oneLine := func(s string, n int) string { return clip(strings.Join(strings.Fields(s), " "), n) }
+	switch {
+	case call.Function.Name == plexon.KnowledgeSearchTool && ok && oneLine(args.Query, 80) != "":
+		return "Searching " + store + ` for "` + oneLine(args.Query, 80) + `"`
+	case call.Function.Name == plexon.KnowledgeSearchTool:
+		return "Searching " + store
+	case ok && strings.TrimSpace(args.Ref) != "":
+		return "Reading more of " + store
+	case ok && oneLine(args.Document, 80) != "":
+		return "Reading " + oneLine(args.Document, 80) + " in " + store
+	case ok:
+		return "Listing the documents in " + store
+	default:
+		return "Reading " + store
+	}
 }
 
 // citer keeps the pages one reply found, numbers the ones it cites and places
@@ -1165,15 +1530,45 @@ func customerMessage(err error) string {
 	}
 }
 
+// options are the program's flags.
+type options struct {
+	key, addr, base, knowledge *string
+	web                        *bool
+}
+
+// defineFlags defines the program's flags on fl. The key, the store, the
+// address and the server default to environment variables, so a deployment
+// can keep the key out of its command line. -web has no variable: the web is
+// switched on where the server starts.
+//
+// The key and the store are read from the environment after the flags are
+// parsed (fromEnv), not as the flags' defaults: -h prints every default, and
+// the usage text must never show the company key.
+func defineFlags(fl *flag.FlagSet) options {
+	return options{
+		key:       fl.String("key", "", "your company key, plx_c_... (default $PLEXON_COMPANY_KEY)"),
+		addr:      fl.String("addr", envOr("ADDR", "localhost:8090"), "the address this server listens on"),
+		base:      fl.String("server", envOr("PLEXON_BASE_URL", plexon.DefaultBaseURL), "the Plexon server"),
+		web:       fl.Bool("web", false, "let the help desk search the web and read links (each search or page read costs credits)"),
+		knowledge: fl.String("knowledge", "", "let the help desk search and read this knowledge store of the company, by its id, slug or alias (each search or read costs credits; default $PLEXON_KNOWLEDGE_STORE)"),
+	}
+}
+
+// fromEnv fills the flags left empty from their environment variables.
+func (o options) fromEnv() {
+	if *o.key == "" {
+		*o.key = os.Getenv("PLEXON_COMPANY_KEY")
+	}
+	if *o.knowledge == "" {
+		*o.knowledge = os.Getenv("PLEXON_KNOWLEDGE_STORE")
+	}
+}
+
 func main() {
-	// The key, the address and the server default to environment
-	// variables, so a deployment can keep the key out of its command line.
-	// -web has no variable: the web is switched on where the server starts.
-	key := flag.String("key", os.Getenv("PLEXON_COMPANY_KEY"), "your company key, plx_c_... (default $PLEXON_COMPANY_KEY)")
-	addr := flag.String("addr", envOr("ADDR", "localhost:8090"), "the address this server listens on")
-	base := flag.String("server", envOr("PLEXON_BASE_URL", plexon.DefaultBaseURL), "the Plexon server")
-	web := flag.Bool("web", false, "let the help desk search the web and read links (each search or page read costs credits)")
+	opts := defineFlags(flag.CommandLine)
 	flag.Parse()
+	opts.fromEnv()
+	key, addr, base, web, knowledge := opts.key, opts.addr, opts.base, opts.web, opts.knowledge
 
 	if !strings.HasPrefix(*key, "plx_c_") {
 		fmt.Fprintln(os.Stderr, "A company key is needed: -key plx_c_... or PLEXON_COMPANY_KEY.")
@@ -1181,9 +1576,30 @@ func main() {
 		os.Exit(2)
 	}
 	client := plexon.New(*key, plexon.WithBaseURL(*base), plexon.WithUserAgent("company-chat-example"))
-	srv := &http.Server{Addr: *addr, Handler: newServer(client, *web), ReadHeaderTimeout: 10 * time.Second}
+	var store *knowledgeStore
+	if v := strings.TrimSpace(*knowledge); v != "" {
+		var err error
+		if store, err = findStore(client, v); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		log.Printf("Reading the knowledge store %q (%s)", store.Name, store.Slug)
+	}
+	srv := &http.Server{Addr: *addr, Handler: newServer(client, *web, store), ReadHeaderTimeout: 10 * time.Second}
 	log.Printf("Crumb & Kettle help desk on http://%s", *addr)
 	log.Fatal(srv.ListenAndServe())
+}
+
+// findStore reads the company's stores once, before the server listens, and
+// answers the one value names. Listing the stores is free.
+func findStore(client *plexon.Client, value string) (*knowledgeStore, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	k, err := client.KnowledgeStores(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("The company's knowledge stores could not be read: %w", err)
+	}
+	return pickStore(k.Stores, value)
 }
 
 func envOr(name, def string) string {

@@ -2,7 +2,7 @@
 
 A Go client for the [Plexon API](https://plexon.ai/api/), the pay as you go API a company uses to serve its own customers with Plexon's models.
 
-It covers every route a key can call: chat (whole or streamed, with tools, web search or an answer in a JSON schema), pictures, clips, songs, speech, transcription, the hosted tools (nutrition, web search and page reads), balances, and the company's money routes (pool, accounts, top ups, ledgers, desktop access).
+It covers every route a key can call: chat (whole or streamed, with tools, web search or an answer in a JSON schema), pictures, clips, songs, speech, transcription, the hosted tools (nutrition, Medical Reference, web search and page reads, text from a document), the company's knowledge stores and the two tools that search them, balances, and the company's money routes (pool, accounts, top ups, ledgers, desktop access).
 
 ```
 go get github.com/hellenic-development/plexon-go
@@ -198,7 +198,7 @@ What the model does with these switches depends on what it is told and what it h
 
 ## Hosted tools, and the web beside your own tools
 
-Plexon runs tools you can offer the model next to your own, among them `plexon_nutrition`, a food lookup, two that reach the public web, `plexon_web_search` and `plexon_read_url`, and `plexon_ocr`, which reads the text of a document ([below](#text-from-a-document-or-a-picture)). `HostedTools` lists them, `t.Tool()` gives each in the shape `ChatRequest.Tools` takes, and `RunToolCall` forwards a call the model made and answers the message to send back.
+Plexon runs tools you can offer the model next to your own: `plexon_nutrition`, a food lookup; the 16 `medical_*` tools of Medical Reference; two that reach the public web, `plexon_web_search` and `plexon_read_url`; `plexon_ocr`, which reads the text of a document ([below](#text-from-a-document-or-a-picture)); and `plexon_knowledge_search` and `plexon_knowledge_read`, which read your company's own documents ([further down](#your-companys-knowledge)). `HostedTools` lists them, `t.Tool()` gives each in the shape `ChatRequest.Tools` takes, and `RunToolCall` forwards a call the model made and answers the message to send back.
 
 ```go
 hosted, err := acct.HostedTools(ctx) // one request an hour, free
@@ -242,7 +242,7 @@ return errors.New("no answer after 4 rounds of tool calls")
 
 A search that returned results costs 0.12 credits. A read costs 0.12 credits for each page it returned. An empty search, a page that could not be read, and a call Plexon refused or could not run cost nothing. Two calls are charged though they may not help: a search that found only weak matches comes back with a note that says so, and a page too large to hand on is charged and says so in its entry. A read that fails as a whole after some of its pages were read is still charged for those pages. A call you cancel, or one your deadline cuts, still runs to its end on Plexon and is charged for what it found, so give a read time to finish: a page can take up to 30 seconds.
 
-Listing and the nutrition tool are free, and a search answers in about a second. The tool's answer does not carry its cost: each charged call is one row of the account's history, with the task `web_search` or `read_url`. A call can be refused before it runs, as a `*plexon.Error` with the key `feature_not_included`, `credits_exhausted`, `credits_in_use`, `credits_unavailable` or `rate_limited`.
+The food lookup and each Medical Reference tool cost 0.1 credit for every call they served, a lookup that found nothing included. A call the tool turned away with a sentence, a source that was busy and a fault on Plexon's side cost nothing. Listing is free, and a search answers in about a second. The tool's answer does not carry its cost: each charged call is one row of the account's history, with the task `nutrition`, `medical`, `web_search`, `read_url`, `ocr` or `knowledge`. The two knowledge tools are the exception and name their fee in the answer. A call can be refused before it runs, as a `*plexon.Error` with the key `feature_not_included`, `credits_exhausted`, `credits_in_use`, `credits_unavailable` or `rate_limited`.
 
 Which one when:
 
@@ -283,6 +283,148 @@ By address, send `plexon.OCRRequest{URL: signedLink}` instead. The address must 
 - The file goes to a text recognition service outside Plexon, and Plexon keeps no copy of it or of the text.
 - The model can call the tool too: it is in `HostedTools` as `plexon_ocr`, and a model calls it with an address, since it cannot write a file's bytes.
 
+## Your company's knowledge
+
+A knowledge store holds your company's own documents: a price list, the safety rules, a staff handbook. Plexon keeps them, and the model searches and reads them through two hosted tools. The server reads md, txt, html, csv, tsv, json, docx, xlsx and pdf files as they are, with no conversion on your side.
+
+```go
+store, err := client.CreateKnowledgeStore(ctx, "Kayak Club Handbook",
+	plexon.WithStoreSlug("kayak-club"),
+	plexon.WithStoreDescription("Prices, safety rules and the season calendar."),
+	plexon.WithStoreAliases("handbook"))
+if err != nil {
+	return err
+}
+
+f, err := os.Open("price-list.md")
+if err != nil {
+	return err
+}
+defer f.Close()
+doc, err := client.UploadKnowledgeDocument(ctx, store.ID, plexon.KnowledgeUpload{
+	File:     f,
+	Filename: "price-list.md", // the extension picks the reader when the server knows it
+	Path:     "rentals",       // a folder inside the store, optional
+})
+if err != nil {
+	return err
+}
+fmt.Println(doc.ID, doc.Status, doc.Passages, doc.Unchanged)
+```
+
+A file with the same folder and name as a document of the store replaces it and keeps its id. When that document is ready and the bytes, the media type and the encoding are the same too, nothing is written and `doc.Unchanged` is true, so sending a whole folder again after one edit rewrites only the file that changed. A file that failed is read again, and refused again.
+
+The library reads the whole file into memory before it sends it, and refuses one over `plexon.MaxKnowledgeFileBytes` (50 MB) without sending it. The server takes 25 MB unless Plexon changed that. It can also hold an upload for up to 30 seconds waiting for a free slot and up to 60 seconds reading the file, so give the context about two minutes beyond the transfer.
+
+When the name says nothing about the content, such as `README` or `notes.log`, set `MediaType: "text/plain"`. A PDF, a Word file or a workbook is read by its content under a name whose extension the server does not know, or under no extension, when `MediaType` is empty.
+
+`KnowledgeStores` lists the stores, with what your company stores and its limit (`UsedBytes`, `CapBytes`). `KnowledgeStore(ctx, id)` reads one store with its documents, failed ones included. `UpdateKnowledgeStore` changes what its options name and keeps the rest: `WithStoreAliases` replaces the whole list and `WithoutStoreAliases` empties it. `RenameKnowledgeStore` changes the name alone. `DeleteKnowledgeDocument` and `DeleteKnowledgeStore` cannot be undone. These calls name a store by its id only; a slug or an alias in their place answers `ErrKnowledgeStoreNotFound`.
+
+### When an upload is refused
+
+Text saved in an older encoding is refused with a `*plexon.KnowledgeNotUTF8Error`. A Greek price list from an old Windows program is the usual case. Ask which encoding the file is in, then send it again:
+
+```go
+data, err := os.ReadFile("timokatalogos.txt")
+if err != nil {
+	return err
+}
+up := plexon.KnowledgeUpload{File: bytes.NewReader(data), Filename: "timokatalogos.txt"}
+doc, err := client.UploadKnowledgeDocument(ctx, store.ID, up)
+var notUTF8 *plexon.KnowledgeNotUTF8Error
+if errors.As(err, &notUTF8) {
+	up.File = bytes.NewReader(data) // the first try read it to the end
+	up.Encoding = "windows-1253"    // what the person said
+	doc, err = client.UploadKnowledgeDocument(ctx, store.ID, up)
+}
+```
+
+The refusal leaves a failed document in the store (`notUTF8.DocumentID`). It counts against your company's storage until the next upload of the same folder and name replaces it, or until you delete it with `DeleteKnowledgeDocument(ctx, store.ID, notUTF8.DocumentID)`. A scan refused the same way stays too. The other refusals worth knowing:
+
+- A PDF whose pages are images, a scan with no text in it, is refused with a `*plexon.KnowledgeScannedError`.
+- `ErrKnowledgeFileTooLarge` is a file over 25 MB unless Plexon changed that (`LimitName` is `bytes`), or one over a limit of the reader, such as `pages` or `cells`. Show the server's `Message`: for a workbook it says to upload the sheet as csv.
+- A file the server cannot place by its extension, its media type or its content, a `.zip` for example, answers `ErrKnowledgeFormatUnsupported` and leaves nothing behind.
+- An empty file, a name over 255 bytes, a bad folder path, an encoding the server does not know or a store that already holds 10,000 documents answers `invalid_request` with the server's sentence.
+- `ErrKnowledgeQuotaExceeded` means your company's storage is full. Delete documents, or ask Plexon for more room.
+- `ErrKnowledgeBusy`: the server is reading other documents. Try again in a minute.
+- `ErrKnowledgeUploadTimeout` means the upload stopped before the whole file arrived (30 seconds with no byte, or 5 minutes in all). Send it again.
+
+```go
+var pe *plexon.Error
+if errors.Is(err, plexon.ErrKnowledgeFileTooLarge) && errors.As(err, &pe) {
+	log.Printf("%s (limit %s)", pe.Message, pe.LimitName)
+}
+```
+
+### Moving from an OpenAI vector store
+
+```go
+in := plexon.OpenAIImport{APIKey: openAIKey, VectorStoreID: "vs_abc123", Prune: true}
+res, err := client.ImportOpenAIVectorStore(ctx, in)
+for try := 0; err == nil && !res.Done && res.Imported > 0 && try < 5; try++ {
+	res, err = client.ImportOpenAIVectorStore(ctx, in) // picks up where the last run stopped
+}
+if err != nil {
+	return err
+}
+fmt.Println(res.Imported, res.Skipped, len(res.Failed), res.RemovedUpstream)
+```
+
+The OpenAI key is used for that one run and kept nowhere. The vector store's id becomes an alias of the new store, so code that named the vector store can go on naming it. A second import of the same vector store is a sync: files the store already holds are skipped and new ones added, and with `Prune` the documents whose file is gone from OpenAI are deleted. Documents you uploaded yourself are never touched. A run has 10 minutes. Files that could not be stored are in `Failed`, each with a sentence. `Done == false` has two causes, and neither is an error. The 10 minutes ran out: call again and it picks up the rest (`Store` can be nil then). Or a limit stopped it, your company's storage, the store's size or its 10,000 documents: the reason is the last entry of `Failed`, and every later run stops at the same file until you make room. That is why the loop above ends when a run stored nothing.
+
+### Searching and reading
+
+```go
+acct := client.Account("cust-4821")
+found, err := acct.KnowledgeSearch(ctx, plexon.KnowledgeSearchRequest{
+	Query:      "How much is a single kayak for an hour?",
+	Queries:    []string{"single kayak hourly price"},
+	Stores:     []string{"kayak-club"},
+	MaxResults: 5,
+})
+if err != nil {
+	return err
+}
+for _, hit := range found.Results {
+	fmt.Println(hit.Score, hit.Document, strings.Join(hit.Path, " > "), hit.Text)
+}
+fmt.Println(found.Metered.Credits()) // 0.1
+```
+
+A result holds a `Ref`, the store's slug, the document's name, the headings above the passage in `Path`, and its text, cut at 4,000 characters with `Truncated` set. A score compares only with the other results of the same answer. `Stores` takes ids, slugs or aliases, up to 16; left empty it searches every store while your company has 16 or fewer. `Queries` takes up to 4 other wordings, and `MaxResults` 1 to 20, 6 by default.
+
+```go
+around, err := acct.KnowledgeRead(ctx, plexon.KnowledgeReadRequest{Ref: found.Results[0].Ref, Before: 1, After: 1})
+if err != nil {
+	return err
+}
+for _, p := range around.Passages {
+	fmt.Println(p.Text)
+}
+```
+
+The members you set pick one of five reads, and `Kind()` says which came back:
+
+- `Ref`: the passage with its neighbours, two either side unless you say otherwise (`passages`).
+- `Store` and `Document`: the document's outline, a ref for each heading (`outline`).
+- `Store`, `Document` and `Page`: one page of the document's text (`page`).
+- `Store` alone: the store's documents (`documents`).
+- Nothing at all: your company's stores (`stores`).
+
+A list comes 200 entries to a page, with `Total` and a `Note` that names the next page. A ref stops working when its document changes; search again for a fresh one. A refusal, a store your company does not have or a ref that no longer resolves, is a `*plexon.ToolError` with the tool's sentence.
+
+The model can use the two tools as well. `HostedTools` lists them with the others and `RunToolCall` forwards the calls the model makes. The model names the stores itself, so a server that must fix which store a visitor can reach overwrites `stores` in a search's arguments before it forwards the call. A read needs its own fence, because a ref carries its store inside it: set `store` on a read that has no ref, and pass an answer on only when it names your store. [The example](#the-example) does both.
+
+### What it costs, and what Plexon keeps
+
+Managing stores, uploading and importing are free. Each search or read that was served costs 0.1 credit, a search that found nothing included, and the account the call was made for pays it. A refusal costs nothing. Unlike the other hosted tools, the answer says its fee: `Metered.CostMicrocredits`, 100,000 for 0.1 credit. That `Metered` is a `KnowledgeMetered` with that one member, not the block of a chat answer.
+
+Everything here takes a company key. The library refuses a store call on a user key before sending it. The two tools answer a user key on a pay as you go plan with a free refusal, and a user key on another plan is turned away before the tool with `feature_not_included` (403).
+
+The limits a caller meets: 25 MB a file unless Plexon changed that, 1 GB of source documents for the whole company unless Plexon raised yours, 16 stores in one search and 20 results. Plexon waits up to 45 seconds for a tool's answer, so give the context more than that.
+
+A store's documents stay on Plexon's server, sealed, until your company deletes the document or the store. What a search returns is your own text, and the model reads it like anything a person wrote. A document can hold words meant to steer the model, the same as a customer's message.
+
 ## Errors
 
 Every failure the server reports is a `*plexon.Error` with a stable `Key`. Branch on the key, never on the status or the message: a 429 is not always the same problem.
@@ -304,6 +446,8 @@ if errors.As(err, &pe) && pe.Retryable() {
 ```
 
 `Error.Message` is written for a developer. Show your customers your own words.
+
+The knowledge store calls have sixteen keys of their own, from `ErrKnowledgeStoreNotFound` to `ErrOpenAIUnreachable`; [When an upload is refused](#when-an-upload-is-refused) names the ones an upload meets. On such a refusal `Error.DocumentID` names the failed document it left in the store, and `Error.LimitName` the limit a file went over.
 
 ## What the library will not do for you
 
@@ -381,7 +525,9 @@ The amounts bind a person's own use: the desktop app, and the calls of a user ke
 go run ./_examples/company-chat -key plx_c_...
 ```
 
-Add `-web` to let it search the web and read links. The help desk then holds all three hosted tools on every message and the model picks by the question. A switch on the page sends a message down the one-call `WebTools` path instead, and the page shows the steps as they happen, the sources and the citations.
+Add `-web` to let it search the web and read links. The help desk then offers the web search and the page reader beside the food lookup it always holds, and the model picks by the question. A switch on the page sends a message down the one-call `WebTools` path instead, and the page shows the steps as they happen, the sources and the citations.
+
+Add `-knowledge <store>` and the help desk also offers the two knowledge tools, fixed to that one store; [the example's own README](_examples/company-chat/README.md) says the rest.
 
 ## Options
 
@@ -407,6 +553,8 @@ PLEXON_BASE_URL=https://server.plexon.ai PLEXON_COMPANY_KEY=plx_c_... go test -r
 ```
 
 Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and to test desktop access (it reads every desktop access route; only when your company's switch is off does it also change every setting and put it back, and `PLEXON_LIVE_GROUP` then names a group whose amount is changed too; with the switch on it changes nothing), and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses, then list the hosted tools and call `plexon_web_search` once and `plexon_read_url` once on one page (0.24 credits for the two tool calls, on top of the chat turns). `PLEXON_LIVE_STRUCTURED=1` runs one turn with a `ResponseFormat` and one with `ToolChoiceNone`; both fail against a server that does not serve them yet. It also runs one report turn with a larger schema (twelve required members, an enum, a nested list): it logs whether the answer matched, its problems and its charge, sends one repair request when it did not match, and never fails on a mismatch.
+
+`PLEXON_LIVE_KNOWLEDGE=1` makes one knowledge store of its own, renames it, uploads a markdown file, a Greek text in windows-1253 (refused, then sent again with its encoding), a scanned PDF and a zip, checks the refusals and the not-found answers, then makes six served calls of the two knowledge tools (0.6 credits) and deletes the store, even when a step failed. It never touches a store it did not make. The tool calls go to the account `plexon-go-live`, one fixed handle, so only the first run makes an account on the server; set `PLEXON_LIVE_HANDLE` to use one you already have.
 
 ## License
 

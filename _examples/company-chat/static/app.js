@@ -1,9 +1,11 @@
 // The page knows one server: the shop's own. It never sees a Plexon key, a
 // handle or the history format. It sends a message, with pictures when the
 // customer attached some and the web switches when the server offers them,
-// and reads the reply as eight kinds of event: picture, delta, tool (the
-// food lookup is running), step (a sentence about a step on the web), results
-// (pages found, listed under the reply), cite, done, error.
+// and reads the reply as nine kinds of event: picture, delta, tool (the food
+// lookup is running), step (a sentence about a step on the web or in the
+// company's documents), results (pages found, listed under the reply),
+// passages (passages of the company's documents, listed under the reply),
+// cite, done, error.
 
 const log = document.getElementById('log');
 const empty = document.getElementById('empty');
@@ -20,6 +22,7 @@ const devBalance = document.getElementById('dev-balance');
 const webBox = document.getElementById('web');
 const webOneCall = document.getElementById('web-onecall');
 const webDeep = document.getElementById('web-deep');
+const devStore = document.getElementById('dev-store');
 
 const MAX_PICTURES = 3;
 const MAX_SIDE = 1568; // a photo is shrunk to this before it is sent
@@ -332,6 +335,39 @@ function addSources(el, cited, results) {
   el.appendChild(box);
 }
 
+// addPassages lists under a reply the passages of the company's documents
+// that the turn's searches and reads found, folded: the summary says how many
+// and from which store. Each entry shows where the passage sits (the document,
+// then the headings above it) and its text under that.
+//
+// The text is the company's own documents, and the server passed it on from a
+// tool. It is treated like any text a person wrote: it goes into the page
+// through DOM calls and textContent, never into HTML as a string.
+function addPassages(el, store, passages) {
+  if (!passages || passages.length === 0) return;
+  const box = document.createElement('div');
+  box.className = 'sources passages';
+  const fold = document.createElement('details');
+  const summary = document.createElement('summary');
+  const from = store || 'the company documents';
+  summary.textContent = passages.length === 1 ? `1 passage from ${from}` : `${passages.length} passages from ${from}`;
+  const list = document.createElement('ul');
+  list.setAttribute('aria-label', 'Passages');
+  for (const p of passages) {
+    const item = document.createElement('li');
+    const where = document.createElement('span');
+    where.className = 'where';
+    where.textContent = [p.document, ...(p.path || [])].filter(Boolean).join(' > ');
+    const text = document.createElement('p');
+    text.textContent = p.text;
+    item.append(where, text);
+    list.appendChild(item);
+  }
+  fold.append(summary, list);
+  box.appendChild(fold);
+  el.appendChild(box);
+}
+
 // addStep puts an empty, hidden status line under a new reply's text. It is
 // there before the first step arrives: some screen readers skip a status line
 // that is created and filled in the same task.
@@ -383,7 +419,8 @@ function addPicture(el, src) {
 
 // addMessage shows a message. A reply from the history may carry what it had
 // when it was written: its marks, the sources they number, the other pages
-// found, and the note that the web was not available.
+// found, the note that the web was not available, and the passages of the
+// company's documents it found.
 function addMessage(role, text, pictures = [], view = {}) {
   empty.hidden = true;
   following = true; // a new message always comes into view
@@ -399,6 +436,7 @@ function addMessage(role, text, pictures = [], view = {}) {
     renderReply(body, withMarks(text, view.marks || []), cited);
     addSources(el, cited, view.results || []);
     if (view.no_web) addWebNote(el);
+    addPassages(el, view.store, view.passages);
   } else {
     body.textContent = text;
   }
@@ -555,6 +593,8 @@ async function send(text, pictures = []) {
   let raw = ''; // the reply as it was written, with its marks, before it is rendered
   const cited = new Map(); // the reply's cited sources by number
   const results = []; // the pages the web turn found, in the order found
+  const passages = []; // the passages of the company's documents, in the order found
+  let passageStore = ''; // the name of the store they came from
   let noWeb = false; // the turn asked for the web and the model had none
   reply.classList.add('writing');
   const controller = new AbortController();
@@ -586,13 +626,17 @@ async function send(text, pictures = []) {
         hideStep(reply);
         reply.classList.add('looking');
       } else if (ev.type === 'step') {
-        // One step on the web, worded by the server. The latest one shows
-        // until text arrives, and again between the pieces of a deep search
-        // or between the calls of a searched turn.
+        // One step on the web or in the company's documents, worded by the
+        // server. The latest one shows until text arrives, and again between
+        // the pieces of a deep search or between the calls of a searched turn.
         reply.classList.remove('writing', 'looking');
         showStep(reply, ev.text);
       } else if (ev.type === 'results') {
         results.push(...(ev.sources || []));
+      } else if (ev.type === 'passages') {
+        // The server sends each passage once, however many calls found it.
+        passageStore = ev.store || passageStore;
+        passages.push(...(ev.passages || []));
       } else if (ev.type === 'cite') {
         // The mark goes at the end of the text written so far. Its first
         // citation brings the source, with its number.
@@ -642,6 +686,7 @@ async function send(text, pictures = []) {
     if (reply.isConnected) {
       addSources(reply, cited, results);
       if (noWeb) addWebNote(reply);
+      addPassages(reply, passageStore, passages);
     }
     setRunning(null);
     loadBalance();
@@ -659,7 +704,9 @@ async function loadHistory() {
 // server every message may already search the web, through the tools the
 // model picks. The switches choose the other way: Search in one call, which
 // costs less and has no food lookup, and Deep search with it. They start off
-// and stay as the visitor sets them for the next messages.
+// and stay as the visitor sets them for the next messages. It also names, in
+// the developer panel, the knowledge store a server started with -knowledge
+// reads.
 async function loadConfig() {
   try {
     const res = await fetch('/api/config');
@@ -667,6 +714,7 @@ async function loadConfig() {
     const body = await res.json();
     webOffered = body.web === true;
     webBox.hidden = !webOffered;
+    if (typeof body.knowledge === 'string' && body.knowledge !== '') devStore.textContent = body.knowledge;
   } catch {
     // Without the config the page offers what it always did.
   }

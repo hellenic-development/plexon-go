@@ -76,8 +76,8 @@ type rpcResponse struct {
 }
 
 // rpc makes one call to the hosted tools route. The route never streams. A
-// tools/list and a nutrition call are free; a call of a web tool may be
-// charged, and its charge is a row of the account's history, not part of the
+// tools/list is free; a tools/call may be charged. The charge is a row of the
+// account's history, and only the two knowledge tools also name it in the
 // answer.
 func (a *Account) rpc(ctx context.Context, method, tool string, params map[string]any, out any) error {
 	if params == nil {
@@ -114,12 +114,16 @@ func (a *Account) rpc(ctx context.Context, method, tool string, params map[strin
 // hour), so calling this before every chat turn is one request an hour.
 // Listing is free.
 //
-// Among them: plexon_nutrition, a food lookup; two that reach the public
-// web, plexon_web_search and plexon_read_url: a search is charged when it
-// returns results, a read for each page it returns ([Account.CallHostedTool]
-// says what); and plexon_ocr, which reads the text of a document or a
-// picture and is charged for each page it read ([Account.OCR] calls it with
-// a file of yours). Offer only the ones you want the model to use.
+// Among them: plexon_nutrition, a food lookup, and the 16 medical_* tools of
+// Medical Reference, each charged for every call it served; two that reach
+// the public web, plexon_web_search and plexon_read_url: a search is charged
+// when it returns results, a read for each page it returns
+// ([Account.CallHostedTool] says what); plexon_ocr, which reads the text of
+// a document or a picture and is charged for each page it read ([Account.OCR]
+// calls it with a file of yours); and plexon_knowledge_search and
+// plexon_knowledge_read, which read your company's knowledge stores
+// ([Account.KnowledgeSearch] and [Account.KnowledgeRead] call them). Offer
+// only the ones you want the model to use.
 //
 // The request that fills the list is a POST, so with a handle nobody has used
 // it creates that account, like any first call.
@@ -151,7 +155,12 @@ func (a *Account) HostedTools(ctx context.Context) ([]HostedTool, error) {
 // CallHostedTool runs a hosted tool. args is the tool's arguments: a
 // json.RawMessage, a map, or any value that encodes to a JSON object.
 //
-// The nutrition tool is free. A search that returned results costs 0.12
+// plexon_nutrition and each medical_* tool of Medical Reference cost 0.1
+// credit for each call it served, a lookup that found nothing included. A
+// call the tool turned away with a sentence, a source that was busy and a
+// fault on the server cost nothing.
+//
+// A search of the web that returned results costs 0.12
 // credits. A read costs 0.12 credits for each page it returned. An empty
 // search, a page that could not be read, and a call Plexon refused or could
 // not run cost nothing. Two calls are charged though they may not help: a
@@ -166,10 +175,15 @@ func (a *Account) HostedTools(ctx context.Context) ([]HostedTool, error) {
 // plexon_ocr costs 0.036 credits for each page it read and can take
 // minutes; [Account.OCR] says the rest and takes a file's bytes for you.
 //
-// The answer does not carry the cost: it is one row of the account's
-// history, with the task web_search, read_url or ocr.
+// The two knowledge tools cost 0.1 credit for each answer they served;
+// [Account.KnowledgeSearch] says the rest.
 //
-// A call of a web tool can be refused before it runs, as an [*Error] with
+// Each charge is one row of the account's history, with the task nutrition,
+// medical, web_search, read_url, ocr or knowledge. The answer does not carry
+// the cost, except for the two knowledge tools: theirs says its fee in
+// "metered" ([KnowledgeMetered]).
+//
+// A call of a charged tool can be refused before it runs, as an [*Error] with
 // the key feature_not_included (403), credits_exhausted (402),
 // credits_in_use (429), credits_unavailable (503) or rate_limited (429).
 // Nothing is charged then.

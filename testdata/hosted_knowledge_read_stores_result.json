@@ -1,0 +1,41 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "_meta": {
+   "io.modelcontextprotocol/serverInfo": {
+    "name": "plexon",
+    "version": "1.0.0"
+   }
+  },
+  "content": [
+   {
+    "text": "{\"stores\":[{\"store\":\"harbour-kayaks\",\"name\":\"Harbour Kayak Club\",\"description\":\"Rentals, lessons and the club's safety rules.\",\"documents\":2,\"passages\":9},{\"store\":\"corner-bakery\",\"name\":\"Corner Bakery\",\"description\":\"Opening hours and the bread list.\",\"documents\":1,\"passages\":4}],\"total\":2,\"metered\":{\"cost_microcredits\":100000}}",
+    "type": "text"
+   }
+  ],
+  "resultType": "complete",
+  "structuredContent": {
+   "metered": {
+    "cost_microcredits": 100000
+   },
+   "stores": [
+    {
+     "description": "Rentals, lessons and the club's safety rules.",
+     "documents": 2,
+     "name": "Harbour Kayak Club",
+     "passages": 9,
+     "store": "harbour-kayaks"
+    },
+    {
+     "description": "Opening hours and the bread list.",
+     "documents": 1,
+     "name": "Corner Bakery",
+     "passages": 4,
+     "store": "corner-bakery"
+    }
+   ],
+   "total": 2
+  }
+ }
+}

@@ -51,8 +51,9 @@
 
     <details class="dev">
       <summary>For the developer</summary>
-      <p>This page talks only to the shop's own server. That server holds the Plexon company key and this visitor's history, and relays the reply as it is written. For a food question it runs Plexon's food lookup between two calls to the model. Started with -web, it also offers Plexon's web search and page reader on every message, and the model picks the tool by the question. "Search in one call" sends a message without those tools and lets the model search inside that one call, which costs less. The food lookup is not there for that message.</p>
+      <p>This page talks only to the shop's own server. That server holds the Plexon company key and this visitor's history, and relays the reply as it is written. For a food question it runs Plexon's food lookup between two calls to the model. Started with -web, it also offers Plexon's web search and page reader on every message, and the model picks the tool by the question. "Search in one call" sends a message without those tools and lets the model search inside that one call, which costs less. The food lookup is not there for that message. Started with -knowledge, it also offers Plexon's knowledge search and read, fixed to the one store of the company the flag names, and lists the passages they found under the reply. A message sent with "Search in one call" does not read the documents either.</p>
       <dl>
+        <dt>Knowledge store</dt><dd id="dev-store">none (start the server with -knowledge)</dd>
         <dt>Last turn</dt><dd id="dev-turn">none yet</dd>
         <dt>Credits this visitor can use</dt><dd id="dev-balance">not read yet</dd>
       </dl>

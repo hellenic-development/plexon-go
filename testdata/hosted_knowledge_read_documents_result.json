@@ -1,0 +1,38 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "_meta": {
+   "io.modelcontextprotocol/serverInfo": {
+    "name": "plexon",
+    "version": "1.0.0"
+   }
+  },
+  "content": [
+   {
+    "text": "{\"store\":\"harbour-kayaks\",\"documents\":[{\"document\":\"rentals/price-list.md\",\"passages\":3,\"chars\":190},{\"document\":\"safety/rules.md\",\"passages\":6,\"chars\":1100}],\"total\":2,\"metered\":{\"cost_microcredits\":100000}}",
+    "type": "text"
+   }
+  ],
+  "resultType": "complete",
+  "structuredContent": {
+   "documents": [
+    {
+     "chars": 190,
+     "document": "rentals/price-list.md",
+     "passages": 3
+    },
+    {
+     "chars": 1100,
+     "document": "safety/rules.md",
+     "passages": 6
+    }
+   ],
+   "metered": {
+    "cost_microcredits": 100000
+   },
+   "store": "harbour-kayaks",
+   "total": 2
+  }
+ }
+}

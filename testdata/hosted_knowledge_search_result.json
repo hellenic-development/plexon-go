@@ -1,0 +1,65 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "_meta": {
+   "io.modelcontextprotocol/serverInfo": {
+    "name": "plexon",
+    "version": "1.0.0"
+   }
+  },
+  "content": [
+   {
+    "text": "{\"query\":\"single kayak price per hour\",\"results\":[{\"ref\":\"kp_kayak_single_hour\",\"store\":\"harbour-kayaks\",\"document\":\"rentals/price-list.md\",\"path\":[\"price-list\",\"Prices\",\"Single kayak\"],\"key\":\"Single kayak\",\"text\":\"A single kayak rents for 18 euros an hour, or 60 euros for the day. Paddles and a buoyancy aid are included.\",\"score\":0.812,\"match\":[\"single\",\"kayak\",\"price\",\"hour\"]},{\"ref\":\"kp_kayak_double_hour\",\"store\":\"harbour-kayaks\",\"document\":\"rentals/price-list.md\",\"path\":[\"price-list\",\"Prices\",\"Double kayak\"],\"key\":\"Double kayak\",\"text\":\"A double kayak rents for 28 euros an hour.\",\"score\":0.4,\"match\":[\"kayak\",\"price\",\"hour\"],\"similar\":2}],\"metered\":{\"cost_microcredits\":100000}}",
+    "type": "text"
+   }
+  ],
+  "resultType": "complete",
+  "structuredContent": {
+   "metered": {
+    "cost_microcredits": 100000
+   },
+   "query": "single kayak price per hour",
+   "results": [
+    {
+     "document": "rentals/price-list.md",
+     "key": "Single kayak",
+     "match": [
+      "single",
+      "kayak",
+      "price",
+      "hour"
+     ],
+     "path": [
+      "price-list",
+      "Prices",
+      "Single kayak"
+     ],
+     "ref": "kp_kayak_single_hour",
+     "score": 0.812,
+     "store": "harbour-kayaks",
+     "text": "A single kayak rents for 18 euros an hour, or 60 euros for the day. Paddles and a buoyancy aid are included."
+    },
+    {
+     "document": "rentals/price-list.md",
+     "key": "Double kayak",
+     "match": [
+      "kayak",
+      "price",
+      "hour"
+     ],
+     "path": [
+      "price-list",
+      "Prices",
+      "Double kayak"
+     ],
+     "ref": "kp_kayak_double_hour",
+     "score": 0.4,
+     "similar": 2,
+     "store": "harbour-kayaks",
+     "text": "A double kayak rents for 28 euros an hour."
+    }
+   ]
+  }
+ }
+}

@@ -79,6 +79,61 @@ const (
 	KeyServerRestarting           ErrorKey = "server_restarting"
 )
 
+// The keys of the knowledge store routes and the import from OpenAI.
+const (
+	// KeyKnowledgeStoreNotFound answers a store id that is not one of your
+	// company's stores. Another company's store reads the same.
+	KeyKnowledgeStoreNotFound ErrorKey = "knowledge_store_not_found"
+	// KeyKnowledgeDocumentNotFound answers a document id that is not in the
+	// store.
+	KeyKnowledgeDocumentNotFound ErrorKey = "knowledge_document_not_found"
+	// KeyKnowledgeSlugTaken answers a slug or an alias that another store of
+	// your company already uses.
+	KeyKnowledgeSlugTaken ErrorKey = "knowledge_slug_taken"
+	// KeyKnowledgeFileTooLarge answers a file over one of the limits.
+	// [Error.LimitName] names which: "bytes" is the size of the file itself
+	// and leaves nothing in the store; any other name is a limit of the
+	// reader, and [Error.DocumentID] is then the failed document it left.
+	KeyKnowledgeFileTooLarge ErrorKey = "knowledge_file_too_large"
+	// KeyKnowledgeQuotaExceeded answers an upload when your company's
+	// storage is full. An import does not answer it: the limit ends the run
+	// with Done false and the reason as the last of its Failed entries.
+	KeyKnowledgeQuotaExceeded ErrorKey = "knowledge_quota_exceeded"
+	// KeyKnowledgeStoreTooLarge answers an upload this store cannot take:
+	// put it in another store. An import stops the same way as for the
+	// storage, with no error.
+	KeyKnowledgeStoreTooLarge ErrorKey = "knowledge_store_too_large"
+	// KeyKnowledgeFormatUnsupported answers a file the server cannot place
+	// by its extension, its media type or its content.
+	KeyKnowledgeFormatUnsupported ErrorKey = "knowledge_format_unsupported"
+	// KeyKnowledgeFileUnreadable answers a file the reader failed on. It
+	// leaves a failed document, named by [Error.DocumentID].
+	KeyKnowledgeFileUnreadable ErrorKey = "knowledge_file_unreadable"
+	// KeyKnowledgeFileNotUTF8 answers text that is not UTF-8 when no encoding
+	// was named. Send the file again with its encoding.
+	KeyKnowledgeFileNotUTF8 ErrorKey = "knowledge_file_not_utf8"
+	// KeyKnowledgeFileScanned answers a PDF whose pages are images, with no
+	// text to read.
+	KeyKnowledgeFileScanned ErrorKey = "knowledge_file_scanned"
+	// KeyKnowledgeUploadTimeout answers an upload whose body stopped
+	// arriving. Send it again.
+	KeyKnowledgeUploadTimeout ErrorKey = "knowledge_upload_timeout"
+	// KeyKnowledgeBusy answers when the server is reading other documents.
+	// Try again in a minute.
+	KeyKnowledgeBusy ErrorKey = "knowledge_busy"
+	// KeyKnowledgeUnavailable answers when the server has no knowledge
+	// stores. Trying again does not help.
+	KeyKnowledgeUnavailable ErrorKey = "knowledge_unavailable"
+	// KeyOpenAIKeyRefused answers an import whose OpenAI key OpenAI refused.
+	KeyOpenAIKeyRefused ErrorKey = "openai_key_refused"
+	// KeyOpenAIVectorStoreNotFound answers a vector store id OpenAI does not
+	// know for that key.
+	KeyOpenAIVectorStoreNotFound ErrorKey = "openai_vector_store_not_found"
+	// KeyOpenAIUnreachable answers when OpenAI could not be reached. Try
+	// again.
+	KeyOpenAIUnreachable ErrorKey = "openai_unreachable"
+)
+
 // Error is a failure the server reported, either as an HTTP status with an
 // error body or as an error event on a stream that had already opened.
 // [Client.FindAccount] also answers one, for a handle with no account.
@@ -122,6 +177,14 @@ type Error struct {
 	// InStream reports that the stream had opened before the failure. A
 	// paid call that failed this way may still have been charged.
 	InStream bool
+	// DocumentID comes with a refusal of a knowledge upload that left a
+	// failed document in the store: its id. Sending a file with the same path
+	// and name again replaces that document.
+	DocumentID string
+	// LimitName comes with [KeyKnowledgeFileTooLarge] and names the limit the
+	// file is over, such as "bytes" or "archive_bytes". It is a word, kept
+	// apart from Limit, which is a number.
+	LimitName string
 }
 
 // CompanyLimit names the desktop access limit that stopped a call. A refusal
@@ -186,7 +249,8 @@ func (e *Error) Retryable() bool {
 	case KeyServerRestarting, KeyRateLimited, KeyCreditsInUse, KeyProcessingFailed,
 		KeySummarizerFailed, KeyInternalError, KeyInternalErrorSpaced, KeyGenerationFailed,
 		KeyImageFailed, KeyImageBusy, KeyVideoFailed, KeyVideoBusy, KeyMusicFailed,
-		KeyTTSFailed, KeyTranscribeFailed, KeyCreditsUnavailable:
+		KeyTTSFailed, KeyTranscribeFailed, KeyCreditsUnavailable,
+		KeyKnowledgeBusy, KeyKnowledgeUploadTimeout, KeyOpenAIUnreachable:
 		return true
 	}
 	return false
@@ -215,6 +279,23 @@ var (
 	ErrPaygNotEnabled     = &Error{Key: KeyPaygNotEnabled}
 	ErrAccountDisabled    = &Error{Key: KeyAccountDisabled}
 	ErrAccountLeftCompany = &Error{Key: KeyAccountLeftCompany}
+
+	ErrKnowledgeStoreNotFound     = &Error{Key: KeyKnowledgeStoreNotFound}
+	ErrKnowledgeDocumentNotFound  = &Error{Key: KeyKnowledgeDocumentNotFound}
+	ErrKnowledgeSlugTaken         = &Error{Key: KeyKnowledgeSlugTaken}
+	ErrKnowledgeFileTooLarge      = &Error{Key: KeyKnowledgeFileTooLarge}
+	ErrKnowledgeQuotaExceeded     = &Error{Key: KeyKnowledgeQuotaExceeded}
+	ErrKnowledgeStoreTooLarge     = &Error{Key: KeyKnowledgeStoreTooLarge}
+	ErrKnowledgeFormatUnsupported = &Error{Key: KeyKnowledgeFormatUnsupported}
+	ErrKnowledgeFileUnreadable    = &Error{Key: KeyKnowledgeFileUnreadable}
+	ErrKnowledgeFileNotUTF8       = &Error{Key: KeyKnowledgeFileNotUTF8}
+	ErrKnowledgeFileScanned       = &Error{Key: KeyKnowledgeFileScanned}
+	ErrKnowledgeUploadTimeout     = &Error{Key: KeyKnowledgeUploadTimeout}
+	ErrKnowledgeBusy              = &Error{Key: KeyKnowledgeBusy}
+	ErrKnowledgeUnavailable       = &Error{Key: KeyKnowledgeUnavailable}
+	ErrOpenAIKeyRefused           = &Error{Key: KeyOpenAIKeyRefused}
+	ErrOpenAIVectorStoreNotFound  = &Error{Key: KeyOpenAIVectorStoreNotFound}
+	ErrOpenAIUnreachable          = &Error{Key: KeyOpenAIUnreachable}
 )
 
 // ErrStreamCut is returned, alone or wrapped around the transport's error,
@@ -244,6 +325,10 @@ type errorBody struct {
 	Uncounted  bool            `json:"uncounted"`
 	// CompanyLimit is a word where Limit, on the same body, is a number.
 	CompanyLimit string `json:"company_limit"`
+	// DocumentID and LimitName come on a knowledge upload's refusal.
+	// LimitName is a word too, a member apart from Limit.
+	DocumentID string `json:"document_id"`
+	LimitName  string `json:"limit_name"`
 }
 
 func (b errorBody) fill(e *Error) {
@@ -254,6 +339,7 @@ func (b errorBody) fill(e *Error) {
 	}
 	e.Window, e.Limit, e.Count, e.Uncounted = b.Window, b.Limit, b.Count, b.Uncounted
 	e.CompanyLimit = CompanyLimit(b.CompanyLimit)
+	e.DocumentID, e.LimitName = b.DocumentID, b.LimitName
 	if b.RetryAfter > 0 {
 		e.RetryAfter = time.Duration(b.RetryAfter) * time.Second
 	}

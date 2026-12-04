@@ -131,8 +131,10 @@ func WithHTTPClient(hc *http.Client) Option {
 // RetryNonIdempotent: it resends a paid call whose answer was lost. The
 // library sets no retry policy of its own.
 //
-// httpclient.Debug prints response bodies, and the answer to creating a user
-// key holds that key. Keep debug output out of shared logs.
+// httpclient.Debug prints request and response bodies: the answer to
+// creating a user key holds that key, and the request of
+// [Client.ImportOpenAIVectorStore] holds your OpenAI key. Keep debug output
+// out of shared logs.
 func WithHTTPOptions(opts ...httpclient.Option) Option {
 	return func(c *config) { c.http = append(c.http, opts...) }
 }

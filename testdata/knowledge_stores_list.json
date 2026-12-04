@@ -1,0 +1,39 @@
+{
+  "stores": [
+    {
+      "id": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b",
+      "slug": "kayak-club-handbook",
+      "name": "Kayak Club Handbook",
+      "description": "Safety rules, boat bookings and the season calendar.",
+      "aliases": [
+        "handbook"
+      ],
+      "source_kind": "upload",
+      "version": 3,
+      "status": "ready",
+      "documents": 2,
+      "source_bytes": 18432,
+      "passages": 41,
+      "updated_at": "2026-11-02T09:30:00Z"
+    },
+    {
+      "id": "7a2d3b9f-4c5e-4f60-9bac-1d2e3f4a5b6c",
+      "slug": "paddling-guides",
+      "name": "Paddling guides",
+      "description": "",
+      "aliases": [
+        "vs_kayak42"
+      ],
+      "source_kind": "openai",
+      "version": 4,
+      "status": "ready",
+      "documents": 3,
+      "source_bytes": 5120,
+      "passages": 12,
+      "updated_at": "2026-11-02T09:30:00Z"
+    }
+  ],
+  "used_bytes": 23552,
+  "cap_bytes": 1073741824
+}
+

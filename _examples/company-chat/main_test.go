@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
+	"log"
 	"maps"
 	"net/http"
 	"net/http/cookiejar"
@@ -16,8 +18,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hellenic-development/plexon-go"
 	"github.com/hellenic-development/plexon-go/internal/fakeserver"
@@ -101,7 +105,13 @@ func setupWeb(t *testing.T, web bool) (*fakeserver.Server, string) {
 // tools and tools, since Plexon refuses that call.
 func startShop(t *testing.T, fs *fakeserver.Server, web bool) string {
 	t.Helper()
-	shop := httptest.NewServer(newServer(plexon.New(testKey, plexon.WithBaseURL(fs.URL)), web))
+	return startShopWith(t, fs, web, nil)
+}
+
+// startShopWith is startShop with the store -knowledge named, nil for none.
+func startShopWith(t *testing.T, fs *fakeserver.Server, web bool, store *knowledgeStore) string {
+	t.Helper()
+	shop := httptest.NewServer(newServer(plexon.New(testKey, plexon.WithBaseURL(fs.URL)), web, store))
 	t.Cleanup(shop.Close)
 	t.Cleanup(func() {
 		for i, r := range chatRequests(fs) {
@@ -690,6 +700,8 @@ func trace(evs []event) string {
 			out = append(out, s)
 		case "error":
 			out = append(out, "error:"+ev.Text)
+		case "passages":
+			out = append(out, "passages:"+ev.Store+":"+strconv.Itoa(len(ev.Passages)))
 		default:
 			out = append(out, ev.Type)
 		}
@@ -1814,5 +1826,782 @@ func TestAddressesWithUserInfoAndLongHostsStayOut(t *testing.T) {
 	}
 	if got := stepSentence(&plexon.WebStep{Action: plexon.WebActionReadLink, URL: "https://user:pass@example.com/"}); got != "Reading a page" {
 		t.Errorf("step = %q", got)
+	}
+}
+
+// --- The knowledge store ------------------------------------------------------
+
+// kayaks is the store -knowledge names in these tests. Its slug is the one the
+// library's recorded knowledge answers carry.
+var kayaks = &knowledgeStore{ID: "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b", Slug: "harbour-kayaks", Name: "Harbour Kayaks handbook"}
+
+// everyTool is a tools/list that holds more than this help desk ever offers:
+// a medical tool, the OCR, the knowledge pair, the food lookup and the web
+// pair, in the order Plexon lists them.
+const everyTool = `{"jsonrpc":"2.0","id":1,"result":{"ttlMs":3600000,"cacheScope":"public","tools":[` +
+	`{"name":"medical_search_drugs","description":"Drugs.","inputSchema":{"type":"object"}},` +
+	`{"name":"plexon_knowledge_read","description":"Read.","inputSchema":{"type":"object"}},` +
+	`{"name":"plexon_knowledge_search","description":"Search.","inputSchema":{"type":"object"}},` +
+	`{"name":"plexon_nutrition","description":"Foods.","inputSchema":{"type":"object"}},` +
+	`{"name":"plexon_ocr","description":"Text in a file.","inputSchema":{"type":"object"}},` +
+	`{"name":"plexon_read_url","description":"Pages.","inputSchema":{"type":"object"}},` +
+	`{"name":"plexon_web_search","description":"The web.","inputSchema":{"type":"object"}}]}}`
+
+// setupKnowledge starts the shop with the flags given, in front of a Plexon
+// that lists everyTool and answers each tool call by its name. A name in
+// calls replaces that tool's recorded answer.
+func setupKnowledge(t *testing.T, web bool, store *knowledgeStore, calls map[string]http.HandlerFunc) (*fakeserver.Server, string) {
+	t.Helper()
+	answers := map[string]http.HandlerFunc{
+		"plexon_nutrition":         fakeserver.JSON(200, nutritionAnswer),
+		searchTool:                 fakeserver.JSON(200, golden(t, "hosted_web_search_result.json")),
+		readTool:                   fakeserver.JSON(200, golden(t, "hosted_read_url_result.json")),
+		plexon.KnowledgeSearchTool: fakeserver.JSON(200, golden(t, "hosted_knowledge_search_result.json")),
+		plexon.KnowledgeReadTool:   fakeserver.JSON(200, golden(t, "hosted_knowledge_read_passages_result.json")),
+	}
+	maps.Copy(answers, calls)
+	fs := fakeserver.New(t)
+	fs.On("POST /api/v1/mcp", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Mcp-Method") == "tools/list" {
+			fakeserver.JSON(200, everyTool)(w, r)
+			return
+		}
+		h, ok := answers[r.Header.Get("Mcp-Name")]
+		if !ok {
+			t.Errorf("a call to an unknown tool %q", r.Header.Get("Mcp-Name"))
+			http.Error(w, "no such tool", http.StatusNotFound)
+			return
+		}
+		h(w, r)
+	})
+	return fs, startShopWith(t, fs, web, store)
+}
+
+// servedAnswer answers a served knowledge tool answer that holds result, as
+// the tool route sends one: the JSON as text and as structured content.
+func servedAnswer(t *testing.T, result any) string {
+	t.Helper()
+	b, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 2, "result": map[string]any{
+		"content":           []map[string]string{{"type": "text", "text": string(b)}},
+		"structuredContent": json.RawMessage(b),
+	}})
+	return string(out)
+}
+
+// refusal answers a knowledge tool's refusal: one sentence, isError, nothing
+// else.
+func refusal(sentence string) string {
+	text, _ := json.Marshal(sentence)
+	return `{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":` + string(text) + `}],"isError":true}}`
+}
+
+// toolArgs answers the arguments a tool call sent to Plexon.
+func toolArgs(t *testing.T, r fakeserver.Request) map[string]any {
+	t.Helper()
+	args, _ := r.JSON(t)["params"].(map[string]any)["arguments"].(map[string]any)
+	return args
+}
+
+// toolMessage answers the tool message the model read in the second chat call.
+func toolMessage(t *testing.T, fs *fakeserver.Server) string {
+	t.Helper()
+	chats := chatRequests(fs)
+	if len(chats) < 2 {
+		t.Fatalf("%d chat calls", len(chats))
+	}
+	msgs := chats[1].JSON(t)["messages"].([]any)
+	tool := msgs[len(msgs)-1].(map[string]any)
+	if tool["role"] != "tool" {
+		t.Fatalf("the last message of the second call is %v", tool)
+	}
+	return fmt.Sprint(tool["content"])
+}
+
+func TestTheKnowledgeFlagPicksOneStore(t *testing.T) {
+	var k plexon.Knowledge
+	if err := json.Unmarshal([]byte(golden(t, "knowledge_stores_list.json")), &k); err != nil {
+		t.Fatal(err)
+	}
+	handbook := knowledgeStore{ID: "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b", Slug: "kayak-club-handbook", Name: "Kayak Club Handbook"}
+	guides := knowledgeStore{ID: "7a2d3b9f-4c5e-4f60-9bac-1d2e3f4a5b6c", Slug: "paddling-guides", Name: "Paddling guides"}
+	for value, want := range map[string]knowledgeStore{
+		"6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b": handbook,
+		"7A2D3B9F-4C5E-4F60-9BAC-1D2E3F4A5B6C": guides,
+		"kayak-club-handbook":                  handbook,
+		"handbook":                             handbook,
+		"vs_kayak42":                           guides,
+	} {
+		got, err := pickStore(k.Stores, value)
+		if err != nil || got == nil || *got != want {
+			t.Errorf("%s: got %+v, %v; want %+v", value, got, err, want)
+		}
+	}
+	for stores, want := range map[int]string{
+		2: `The company has no knowledge store whose id, slug or alias is "kayaks". It has 2 knowledge stores.`,
+		1: `The company has no knowledge store whose id, slug or alias is "kayaks". It has 1 knowledge store.`,
+		0: `The company has no knowledge store whose id, slug or alias is "kayaks". It has none.`,
+	} {
+		got, err := pickStore(k.Stores[:stores], "kayaks")
+		if got != nil || err == nil || err.Error() != want {
+			t.Errorf("%d stores: got %+v, %v; want %q", stores, got, err, want)
+		}
+	}
+}
+
+// Whatever Plexon lists, a turn offers the food lookup, the web pair with
+// -web and the knowledge pair with -knowledge, and nothing else.
+func TestTheToolsOfferedAreAFixedList(t *testing.T) {
+	for name, tc := range map[string]struct {
+		web   bool
+		store *knowledgeStore
+		want  []string
+	}{
+		"no flags":   {false, nil, []string{"plexon_nutrition"}},
+		"web":        {true, nil, []string{"plexon_nutrition", readTool, searchTool}},
+		"knowledge":  {false, kayaks, []string{plexon.KnowledgeReadTool, plexon.KnowledgeSearchTool, "plexon_nutrition"}},
+		"both flags": {true, kayaks, []string{plexon.KnowledgeReadTool, plexon.KnowledgeSearchTool, "plexon_nutrition", readTool, searchTool}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupKnowledge(t, tc.web, tc.store, nil)
+			fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"content","content":"Hello."}`, `data:[DONE]`))
+			newVisitor(t, shop).say("Hi")
+			if got := toolNames(t, fs.Last()); !slices.Equal(got, tc.want) {
+				t.Errorf("the call offered %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// The knowledge lines, written out as the role carries them for kayaks.
+const (
+	knowledgeLines = `Beside the shop facts you may also use the shop's stored documents, "Harbour Kayaks handbook". The shop facts come first.
+For any question the shop facts do not answer, search the documents with the plexon_knowledge_search tool before you answer or say you do not know. Write query as a standalone phrase in the language the documents are written in, and put other wordings in queries.
+When a result is cut short or you need the text around it, read around it with the plexon_knowledge_read tool and the result's ref.
+When an answer comes from the documents, say which document.`
+	knowledgeEnd = `When the documents do not answer the question either, say so and suggest calling the shop.`
+
+	// knowledgeRole is a turn with the food lookup and the knowledge pair.
+	knowledgeRole = todaysRole + "\n" + knowledgeLines + "\n" + knowledgeEnd
+
+	// knowledgeWebRole is a turn with all five tools.
+	knowledgeWebRole = shopCommon + `
+Answer questions about the shop from the shop facts first.
+For a question about calories or nutrition, look the food up with the plexon_nutrition tool, and say that the figures are for a typical item, not the shop's own recipe.
+When the customer sends a picture of food, name each food you can see in it with your estimate of its weight in grams, look those up with the plexon_nutrition tool, and say that weights read from a photo are estimates.
+` + picture + `
+` + knowledgeLines + `
+When neither the shop facts nor the documents answer a question, say so, then search the web with the plexon_web_search tool. When the customer sends links, read them with the plexon_read_url tool, all of them in one call.
+Say where each answer came from: the shop facts, or the page you found it on.`
+)
+
+// With -knowledge the role names the store by its name and widens "only the
+// shop facts"; the last round keeps it and is told to answer. Without the
+// flag the role is the one it always was, though Plexon lists the knowledge
+// tools.
+func TestTheKnowledgeRole(t *testing.T) {
+	for name, tc := range map[string]struct {
+		web   bool
+		store *knowledgeStore
+		want  string
+	}{
+		"knowledge":         {false, kayaks, knowledgeRole},
+		"knowledge and web": {true, kayaks, knowledgeWebRole},
+		"no flags":          {false, nil, todaysRole},
+		"web":               {true, nil, allToolsRole},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupKnowledge(t, tc.web, tc.store, map[string]http.HandlerFunc{
+				"plexon_nutrition": fakeserver.Error(429, "rate_limited", "Too many calls.", "Retry-After: 1"),
+			})
+			fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"tool_call","tool_id":"call_1","name":"plexon_nutrition","args":"{}"}`, `data:[DONE]`))
+			newVisitor(t, shop).say("Calories?")
+			chats := chatRequests(fs)
+			if len(chats) != maxToolRounds+1 {
+				t.Fatalf("%d chat calls", len(chats))
+			}
+			if role := roleOf(t, chats[0]); role != tc.want {
+				t.Errorf("the role:\n%s\nwant:\n%s", role, tc.want)
+			}
+			if role := roleOf(t, chats[maxToolRounds]); role != tc.want+"\n"+"No more lookups on this turn: answer from what you already have." {
+				t.Errorf("the last round's role:\n%s", role)
+			}
+			if tc.store == nil {
+				for _, s := range []string{"knowledge", "documents", "Harbour"} {
+					if strings.Contains(roleOf(t, chats[0]), s) {
+						t.Errorf("a turn without -knowledge holds %q", s)
+					}
+				}
+			}
+		})
+	}
+}
+
+// The store is fixed by the flag. Whatever stores the model names, the search
+// Plexon receives names the one store, by its id.
+func TestAKnowledgeSearchReadsOnlyTheFlagsStore(t *testing.T) {
+	for name, args := range map[string]string{
+		"another store": `{"query":"single kayak price","stores":["paddling-guides"]}`,
+		"several":       `{"query":"single kayak price","stores":["paddling-guides","harbour-kayaks","handbook"]}`,
+		"none":          `{"query":"single kayak price","queries":["kayak hire"]}`,
+		// Valid JSON that does not fit the typed request: stores is
+		// overwritten, so it is dropped before the decode.
+		"a word for stores": `{"query":"single kayak price","stores":"handbook"}`,
+		"stores as null":    `{"query":"single kayak price","stores":null}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupKnowledge(t, false, kayaks, nil)
+			fs.On("POST /api/v1/chat",
+				fakeserver.Stream(toolCallFrame("call_1", plexon.KnowledgeSearchTool, args), `data:[DONE]`),
+				fakeserver.Stream(`data:{"type":"content","content":"18 euros an hour."}`, `data:[DONE]`))
+			newVisitor(t, shop).say("How much is a kayak?")
+			calls := toolCalls(fs)
+			if len(calls) != 1 || calls[0].Header.Get("Mcp-Name") != plexon.KnowledgeSearchTool {
+				t.Fatalf("%d tool calls", len(calls))
+			}
+			got := toolArgs(t, calls[0])
+			if fmt.Sprint(got["stores"]) != "["+kayaks.ID+"]" || got["query"] != "single kayak price" {
+				t.Errorf("the search sent %v", got)
+			}
+		})
+	}
+}
+
+// A read is fenced to the store too: a read with no ref is sent with the
+// store's id, so it can never list the company's stores; a ref goes as the
+// model wrote it. Each read gets a sentence that names the store.
+func TestAKnowledgeReadIsFencedToTheFlagsStore(t *testing.T) {
+	for name, tc := range map[string]struct {
+		args string
+		sent string
+		step string
+	}{
+		"no arguments":    {``, `{"store":"` + kayaks.ID + `"}`, "Listing the documents in Harbour Kayaks handbook"},
+		"empty":           {`{}`, `{"store":"` + kayaks.ID + `"}`, "Listing the documents in Harbour Kayaks handbook"},
+		"another list":    {`{"store":"paddling-guides","page":2}`, `{"store":"` + kayaks.ID + `","page":2}`, "Listing the documents in Harbour Kayaks handbook"},
+		"a document":      {`{"store":"paddling-guides","document":"rentals/price-list.md"}`, `{"store":"` + kayaks.ID + `","document":"rentals/price-list.md"}`, "Reading rentals/price-list.md in Harbour Kayaks handbook"},
+		"a ref":           {`{"ref":"kp_kayak_single_hour","before":1,"after":3}`, `{"ref":"kp_kayak_single_hour","before":1,"after":3}`, "Reading more of Harbour Kayaks handbook"},
+		"a document only": {`{"document":"rentals/price-list.md"}`, `{"store":"` + kayaks.ID + `","document":"rentals/price-list.md"}`, "Reading rentals/price-list.md in Harbour Kayaks handbook"},
+		"a page only":     {`{"page":2}`, `{"store":"` + kayaks.ID + `","page":2}`, "Listing the documents in Harbour Kayaks handbook"},
+		// A blank ref is no ref: the server trims it, and a read with no
+		// arguments lists the company's stores.
+		"a blank ref":           {`{"ref":" \t"}`, `{"store":"` + kayaks.ID + `"}`, "Listing the documents in Harbour Kayaks handbook"},
+		"a blank ref and store": {`{"ref":"  ","store":"paddling-guides"}`, `{"store":"` + kayaks.ID + `"}`, "Listing the documents in Harbour Kayaks handbook"},
+		"a store not a string":  {`{"store":5}`, `{"store":"` + kayaks.ID + `"}`, "Listing the documents in Harbour Kayaks handbook"},
+		// A ref with a store goes as written: the server refuses the pair.
+		"a ref and a store": {`{"ref":"kp_kayak_single_hour","store":"paddling-guides"}`, `{"ref":"kp_kayak_single_hour","store":"paddling-guides"}`, "Reading more of Harbour Kayaks handbook"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupKnowledge(t, false, kayaks, nil)
+			fs.On("POST /api/v1/chat",
+				fakeserver.Stream(toolCallFrame("call_1", plexon.KnowledgeReadTool, tc.args), `data:[DONE]`),
+				fakeserver.Stream(`data:{"type":"content","content":"Here it is."}`, `data:[DONE]`))
+			evs := newVisitor(t, shop).say("What is in there?")
+			if len(evs) == 0 || evs[0].Type != "step" || evs[0].Text != tc.step {
+				t.Errorf("events:\n%s\nwant first step:%s", trace(evs), tc.step)
+			}
+			calls := toolCalls(fs)
+			if len(calls) != 1 {
+				t.Fatalf("%d tool calls", len(calls))
+			}
+			var want map[string]any
+			_ = json.Unmarshal([]byte(tc.sent), &want)
+			if got := toolArgs(t, calls[0]); fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("the read sent %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// A ref of another store of the company resolves on the server. Its answer
+// reaches neither the model nor the page.
+func TestARefIntoAnotherStoreReachesNeitherTheModelNorThePage(t *testing.T) {
+	other := servedAnswer(t, map[string]any{
+		"store": "paddling-guides", "document": "tides.md",
+		"passages": []map[string]any{{"ref": "kp_tide_1", "path": []string{"tides"}, "text": "Low tide at the slipway is at noon."}},
+		"metered":  map[string]any{"cost_microcredits": 100000},
+	})
+	fs, shop := setupKnowledge(t, false, kayaks, map[string]http.HandlerFunc{plexon.KnowledgeReadTool: fakeserver.JSON(200, other)})
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(toolCallFrame("call_1", plexon.KnowledgeReadTool, `{"ref":"kp_tide_1"}`), `data:[DONE]`),
+		fakeserver.Stream(`data:{"type":"content","content":"I cannot read that."}`, `data:[DONE]`))
+	logged := captureLog(t)
+	v := newVisitor(t, shop)
+	evs := v.say("When is low tide?")
+	if got, want := trace(evs), "step:Reading more of Harbour Kayaks handbook\ndelta\ndone"; got != want {
+		t.Errorf("events:\n%s\nwant:\n%s", got, want)
+	}
+	// The dropped answer was served, so its fee is in the turn's cost.
+	if done := evs[len(evs)-1]; done.Cost != 0.1 {
+		t.Errorf("the turn cost %v, want the read's 0.1", done.Cost)
+	}
+	if got := toolMessage(t, fs); got != "That passage is not among the documents this help desk reads." {
+		t.Errorf("the model read %q", got)
+	}
+	if h := v.history(); len(h) != 2 || len(h[1].Passages) != 0 {
+		t.Errorf("history = %+v", h)
+	}
+	// One log line names both slugs, and no line of the answer's text.
+	out := logged.String()
+	if want := `knowledge read: dropped an answer that names the store "paddling-guides"; this help desk reads "harbour-kayaks" (restart it after changing the store's slug)`; !strings.Contains(out, want) {
+		t.Errorf("the log:\n%s\nwant a line:\n%s", out, want)
+	}
+	if strings.Contains(out, "Low tide") || strings.Contains(out, "tides.md") {
+		t.Errorf("the log holds the answer's text:\n%s", out)
+	}
+}
+
+// A read answered with the company's stores (a read with no arguments, as
+// the server reads a blank ref) is dropped too: an answer is passed on only
+// when it names this help desk's store.
+func TestAReadThatListsTheStoresReachesNeitherTheModelNorThePage(t *testing.T) {
+	fs, shop := setupKnowledge(t, false, kayaks, map[string]http.HandlerFunc{
+		plexon.KnowledgeReadTool: fakeserver.JSON(200, golden(t, "hosted_knowledge_read_stores_result.json")),
+	})
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(toolCallFrame("call_1", plexon.KnowledgeReadTool, `{"ref":" "}`), `data:[DONE]`),
+		fakeserver.Stream(`data:{"type":"content","content":"I cannot list those."}`, `data:[DONE]`))
+	logged := captureLog(t)
+	v := newVisitor(t, shop)
+	evs := v.say("Which stores do you have?")
+	if got, want := trace(evs), "step:Listing the documents in Harbour Kayaks handbook\ndelta\ndone"; got != want {
+		t.Errorf("events:\n%s\nwant:\n%s", got, want)
+	}
+	if done := evs[len(evs)-1]; done.Cost != 0.1 {
+		t.Errorf("the turn cost %v, want the read's 0.1", done.Cost)
+	}
+	if got := toolMessage(t, fs); got != "That passage is not among the documents this help desk reads." {
+		t.Errorf("the model read %q", got)
+	}
+	if h := v.history(); len(h) != 2 || len(h[1].Passages) != 0 || h[1].Store != "" {
+		t.Errorf("history = %+v", h)
+	}
+	out := logged.String()
+	if !strings.Contains(out, `dropped an answer that names the store ""`) || strings.Contains(out, "corner-bakery") || strings.Contains(out, "Corner Bakery") {
+		t.Errorf("the log:\n%s", out)
+	}
+}
+
+// A help desk whose own store had an empty slug would match the empty store
+// of a read that lists the stores. The slug is never empty today, and the
+// check says so on its own rather than lean on that.
+func TestAStoreWithNoSlugPassesOnNoListOfTheStores(t *testing.T) {
+	noSlug := &knowledgeStore{ID: kayaks.ID, Name: kayaks.Name}
+	fs, shop := setupKnowledge(t, false, noSlug, map[string]http.HandlerFunc{
+		plexon.KnowledgeReadTool: fakeserver.JSON(200, golden(t, "hosted_knowledge_read_stores_result.json")),
+	})
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(toolCallFrame("call_1", plexon.KnowledgeReadTool, `{"ref":" "}`), `data:[DONE]`),
+		fakeserver.Stream(`data:{"type":"content","content":"I cannot list those."}`, `data:[DONE]`))
+	captureLog(t)
+	v := newVisitor(t, shop)
+	evs := v.say("Which stores do you have?")
+	if got := toolMessage(t, fs); got != msgNotOurStore {
+		t.Errorf("the model read %q", got)
+	}
+	if slices.ContainsFunc(evs, func(ev event) bool { return ev.Type == "passages" }) {
+		t.Errorf("events:\n%s", trace(evs))
+	}
+	if h := v.history(); len(h) != 2 || len(h[1].Passages) != 0 || h[1].Store != "" {
+		t.Errorf("history = %+v", h)
+	}
+}
+
+// Without -knowledge the knowledge tools are never offered, though Plexon
+// lists them, and a call of one the model makes anyway never reaches Plexon.
+func TestWithoutTheKnowledgeFlagNoKnowledgeCallIsRun(t *testing.T) {
+	for _, tc := range []struct{ tool, args string }{
+		{plexon.KnowledgeSearchTool, `{"query":"kayak","stores":["paddling-guides"]}`},
+		{plexon.KnowledgeReadTool, `{}`},
+	} {
+		t.Run(tc.tool, func(t *testing.T) {
+			fs, shop := setupKnowledge(t, false, nil, nil)
+			fs.On("POST /api/v1/chat",
+				fakeserver.Stream(toolCallFrame("call_1", tc.tool, tc.args), `data:[DONE]`),
+				fakeserver.Stream(`data:{"type":"content","content":"Sorry."}`, `data:[DONE]`))
+			evs := newVisitor(t, shop).say("Which stores do you have?")
+			if n := len(toolCalls(fs)); n != 0 {
+				t.Errorf("%d tool calls went to Plexon", n)
+			}
+			if got := toolMessage(t, fs); got != "The tool is not available right now." {
+				t.Errorf("the model read %q", got)
+			}
+			if slices.ContainsFunc(evs, func(ev event) bool { return ev.Type == "passages" || ev.Type == "step" }) {
+				t.Errorf("events:\n%s", trace(evs))
+			}
+		})
+	}
+}
+
+// Search in one call sends no tools, so on a -knowledge server that message
+// does not read the documents either.
+func TestAOneCallTurnOnAKnowledgeServerReadsNoDocuments(t *testing.T) {
+	fs, shop := setupKnowledge(t, true, kayaks, nil)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"content","content":"Hello."}`, `data:[DONE]`))
+	newVisitor(t, shop).sayWith(map[string]any{"message": "Hi", "web": oneCall})
+	chats := chatRequests(fs)
+	if len(chats) != 1 {
+		t.Fatalf("%d chat calls", len(chats))
+	}
+	if names := toolNames(t, chats[0]); len(names) != 0 {
+		t.Errorf("the one-call turn offered %v", names)
+	}
+	if role := roleOf(t, chats[0]); strings.Contains(role, "documents") || strings.Contains(role, "knowledge") {
+		t.Errorf("the one-call turn's role names the documents:\n%s", role)
+	}
+	if n := len(toolCalls(fs)); n != 0 {
+		t.Errorf("%d tool calls went to Plexon", n)
+	}
+}
+
+// findStore lists the company's stores once and keeps the one the value
+// names; a value that names none, and a list that fails, stop the program
+// with one sentence.
+func TestFindStoreReadsTheCompanysStores(t *testing.T) {
+	list := golden(t, "knowledge_stores_list.json")
+	for name, tc := range map[string]struct {
+		answer http.HandlerFunc
+		value  string
+		want   *knowledgeStore
+		err    string
+	}{
+		"by alias":    {fakeserver.JSON(200, list), "handbook", &knowledgeStore{ID: "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b", Slug: "kayak-club-handbook", Name: "Kayak Club Handbook"}, ""},
+		"not found":   {fakeserver.JSON(200, list), "kayaks", nil, `The company has no knowledge store whose id, slug or alias is "kayaks". It has 2 knowledge stores.`},
+		"failed read": {fakeserver.Error(401, "invalid_api_key", "The key is not valid."), "handbook", nil, "The company's knowledge stores could not be read: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs := fakeserver.New(t)
+			fs.On("GET /auth/company/payg/knowledge/stores", tc.answer)
+			got, err := findStore(plexon.New(testKey, plexon.WithBaseURL(fs.URL)), tc.value)
+			switch {
+			case tc.want != nil && (err != nil || got == nil || *got != *tc.want):
+				t.Errorf("got %+v, %v; want %+v", got, err, tc.want)
+			case tc.want == nil && (got != nil || err == nil || !strings.HasPrefix(err.Error(), tc.err)):
+				t.Errorf("got %+v, %v; want the sentence %q", got, err, tc.err)
+			}
+			if n := len(fs.Requests()); n != 1 {
+				t.Errorf("%d requests, want the one list", n)
+			}
+		})
+	}
+}
+
+// The usage text that -h prints never holds the company key or the store
+// from the environment; the environment fills a flag left empty.
+func TestTheUsageTextHoldsNoKeyFromTheEnvironment(t *testing.T) {
+	t.Setenv("PLEXON_COMPANY_KEY", testKey)
+	t.Setenv("PLEXON_KNOWLEDGE_STORE", "staff-rotas")
+	fl := flag.NewFlagSet("company-chat", flag.ContinueOnError)
+	var usage bytes.Buffer
+	fl.SetOutput(&usage)
+	opts := defineFlags(fl)
+	fl.PrintDefaults()
+	if s := usage.String(); strings.Contains(s, testKey) || strings.Contains(s, "staff-rotas") {
+		t.Errorf("the usage text holds the environment's values:\n%s", s)
+	} else if !strings.Contains(s, "(default $PLEXON_COMPANY_KEY)") || !strings.Contains(s, "$PLEXON_KNOWLEDGE_STORE") {
+		t.Errorf("the usage text does not name the variables:\n%s", s)
+	}
+	if err := fl.Parse(nil); err != nil {
+		t.Fatal(err)
+	}
+	opts.fromEnv()
+	if *opts.key != testKey || *opts.knowledge != "staff-rotas" {
+		t.Errorf("an empty flag reads the environment: key %q, knowledge %q", *opts.key, *opts.knowledge)
+	}
+
+	fl = flag.NewFlagSet("company-chat", flag.ContinueOnError)
+	opts = defineFlags(fl)
+	if err := fl.Parse([]string{"-key", "plx_c_from_the_flag", "-knowledge", "handbook"}); err != nil {
+		t.Fatal(err)
+	}
+	opts.fromEnv()
+	if *opts.key != "plx_c_from_the_flag" || *opts.knowledge != "handbook" {
+		t.Errorf("the flag wins: key %q, knowledge %q", *opts.key, *opts.knowledge)
+	}
+}
+
+// lockedBuffer is a log output the handler's goroutine writes and the test
+// reads.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// captureLog sends the standard log to a buffer for the rest of the test.
+func captureLog(t *testing.T) *lockedBuffer {
+	t.Helper()
+	b := &lockedBuffer{}
+	prev := log.Writer()
+	log.SetOutput(b)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	return b
+}
+
+// The sentences the model reads for arguments that are JSON but do not fit
+// the tool.
+const (
+	searchArgs = "The arguments did not fit the tool. plexon_knowledge_search takes query (a string), queries (a list of strings), stores (a list of strings) and max_results (a whole number)."
+	readArgs   = "The arguments did not fit the tool. plexon_knowledge_read takes ref, store and document (strings), and before, after, page and max_chars (whole numbers)."
+)
+
+// What the model reads for each kind of answer: a refusal's own sentence, the
+// loop's sentence for arguments that do not decode, the server's sentence for
+// an empty query (sent nowhere), and the loop's sentence for a failure.
+func TestTheModelReadsASentenceForEachKnowledgeFailure(t *testing.T) {
+	const stale = "This ref no longer resolves. Its document was changed or removed, or the ref was not copied whole. Search again and use a ref from the new results."
+	for name, tc := range map[string]struct {
+		tool, args string
+		answer     http.HandlerFunc
+		want       string
+		sent       bool
+	}{
+		"refusal":       {plexon.KnowledgeReadTool, `{"ref":"kp_gone"}`, fakeserver.JSON(200, refusal(stale)), stale, true},
+		"empty refusal": {plexon.KnowledgeReadTool, `{"ref":"kp_gone"}`, fakeserver.JSON(200, refusal("")), "The tool is not available right now.", true},
+		"bad args":      {plexon.KnowledgeSearchTool, `{"query":5}`, nil, searchArgs, false},
+		"a word count":  {plexon.KnowledgeSearchTool, `{"query":"kayak","max_results":"5"}`, nil, searchArgs, false},
+		"not an object": {plexon.KnowledgeSearchTool, `["kayak"]`, nil, searchArgs, false},
+		"not json":      {plexon.KnowledgeSearchTool, `{"query":`, nil, "The arguments of that call were not valid JSON.", false},
+		"empty query":   {plexon.KnowledgeSearchTool, `{"query":"  "}`, nil, "query is empty. Send what to look for, in the language the documents are written in.", false},
+		"busy":          {plexon.KnowledgeSearchTool, `{"query":"kayak"}`, fakeserver.Error(429, "credits_in_use", "Every credit of the pool is held."), "The tool is not available right now.", true},
+		"bad read arg":  {plexon.KnowledgeReadTool, `{"page":"two"}`, nil, readArgs, false},
+		"bad ref":       {plexon.KnowledgeReadTool, `{"ref":7}`, nil, readArgs, false},
+		"read not json": {plexon.KnowledgeReadTool, `{"ref":"kp`, nil, "The arguments of that call were not valid JSON.", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var calls map[string]http.HandlerFunc
+			if tc.answer != nil {
+				calls = map[string]http.HandlerFunc{tc.tool: tc.answer}
+			}
+			fs, shop := setupKnowledge(t, false, kayaks, calls)
+			fs.On("POST /api/v1/chat",
+				fakeserver.Stream(toolCallFrame("call_1", tc.tool, tc.args), `data:[DONE]`),
+				fakeserver.Stream(`data:{"type":"content","content":"Sorry."}`, `data:[DONE]`))
+			evs := newVisitor(t, shop).say("How much?")
+			if last := evs[len(evs)-1]; last.Type != "done" {
+				t.Errorf("events:\n%s", trace(evs))
+			}
+			if got := toolMessage(t, fs); got != tc.want {
+				t.Errorf("the model read %q, want %q", got, tc.want)
+			}
+			if n := len(toolCalls(fs)); (n == 1) != tc.sent {
+				t.Errorf("%d tool calls went to Plexon", n)
+			}
+			if slices.ContainsFunc(evs, func(ev event) bool { return ev.Type == "passages" }) {
+				t.Errorf("passages reached the page: %s", trace(evs))
+			}
+		})
+	}
+}
+
+// A served search reaches the model as the typed result without its fee, and
+// the turn's cost on the page is the model calls and the lookups together.
+func TestAServedSearchReachesTheModelWithoutItsFee(t *testing.T) {
+	fs, shop := setupKnowledge(t, false, kayaks, nil)
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(toolCallFrame("call_1", plexon.KnowledgeSearchTool, `{"query":"single kayak price"}`),
+			`data:{"type":"metered","metered":{"cost":0,"cost_microcredits":100000,"rate_card":"peak","purchased":0}}`, `data:[DONE]`),
+		fakeserver.Stream(`data:{"type":"content","content":"18 euros an hour."}`,
+			`data:{"type":"metered","metered":{"cost":0,"cost_microcredits":50000,"rate_card":"peak","purchased":0}}`, `data:[DONE]`))
+	evs := newVisitor(t, shop).say("How much is a kayak?")
+	if done := evs[len(evs)-1]; done.Type != "done" || done.Cost != 0.25 {
+		t.Errorf("the turn's cost must add the model calls and the search: %+v", done)
+	}
+	msg := toolMessage(t, fs)
+	if strings.Contains(msg, "metered") || strings.Contains(msg, "cost_microcredits") {
+		t.Errorf("the model read the fee: %s", msg)
+	}
+	var res plexon.KnowledgeSearchResult
+	if err := json.Unmarshal([]byte(msg), &res); err != nil || len(res.Results) != 2 || res.Results[0].Ref != "kp_kayak_single_hour" {
+		t.Errorf("the model read %s (%v)", msg, err)
+	}
+}
+
+// A searched turn: a step before each call, the passages each served call
+// found after it, each passage once, and a reload shows the same list.
+func TestKnowledgeStepsAndPassagesReachThePageInOrder(t *testing.T) {
+	long := strings.Repeat("Paddle on the left of the channel. ", 30)
+	search := servedAnswer(t, map[string]any{
+		"query": "single kayak price",
+		"results": []map[string]any{
+			{"ref": "kp_kayak_single_hour", "store": "harbour-kayaks", "document": "rentals/price-list.md", "path": []string{"price-list", "Prices", "Single kayak"}, "key": "Single kayak", "text": "A single kayak rents for 18 euros an hour.", "score": 0.8, "match": []string{"kayak"}},
+			{"ref": "kp_rules_channel", "store": "harbour-kayaks", "document": "rules.md", "path": []string{"rules", "On the water"}, "text": long, "score": 0.3, "match": []string{"kayak"}, "truncated": true},
+		},
+		"metered": map[string]any{"cost_microcredits": 100000},
+	})
+	fs, shop := setupKnowledge(t, false, kayaks, map[string]http.HandlerFunc{plexon.KnowledgeSearchTool: fakeserver.JSON(200, search)})
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(`data:{"type":"content","content":"Let me look."}`, toolCallFrame("call_1", plexon.KnowledgeSearchTool, `{"query":"single   kayak\nprice"}`), `data:[DONE]`),
+		fakeserver.Stream(toolCallFrame("call_2", plexon.KnowledgeReadTool, `{"ref":"kp_kayak_single_hour"}`), `data:[DONE]`),
+		fakeserver.Stream(`data:{"type":"content","content":"18 euros an hour, from rentals/price-list.md."}`, `data:[DONE]`))
+	v := newVisitor(t, shop)
+	evs := v.say("How much is a single kayak?")
+	want := `delta
+step:Searching Harbour Kayaks handbook for "single kayak price"
+passages:Harbour Kayaks handbook:2
+step:Reading more of Harbour Kayaks handbook
+passages:Harbour Kayaks handbook:2
+delta
+delta
+done`
+	if got := trace(evs); got != want {
+		t.Fatalf("events:\n%s\nwant:\n%s", got, want)
+	}
+	first := evs[2].Passages
+	if p := first[0]; p.Document != "rentals/price-list.md" || strings.Join(p.Path, " > ") != "price-list > Prices > Single kayak" || p.Key != "Single kayak" || p.Text != "A single kayak rents for 18 euros an hour." {
+		t.Errorf("the first passage = %+v", p)
+	}
+	if got := first[1].Text; got != clip(long, 600) || utf8.RuneCountInString(got) != 603 {
+		t.Errorf("a long passage reached the page with %d characters", utf8.RuneCountInString(got))
+	}
+	// The read's three passages hold the one the search found: it is not
+	// listed twice.
+	var texts []string
+	for _, p := range evs[4].Passages {
+		texts = append(texts, p.Text)
+	}
+	if !slices.Equal(texts, []string{"Prices are per boat and include the kit.", "A double kayak rents for 28 euros an hour."}) {
+		t.Errorf("the read listed %q", texts)
+	}
+
+	h := v.history()
+	if len(h) != 2 {
+		t.Fatalf("history = %+v", h)
+	}
+	if h[1].Store != kayaks.Name || len(h[1].Passages) != 4 || fmt.Sprint(h[1].Passages) != fmt.Sprint(append(slices.Clone(first), evs[4].Passages...)) {
+		t.Errorf("a reload lists %q %+v", h[1].Store, h[1].Passages)
+	}
+}
+
+// A reset and a failed turn leave no passages behind.
+func TestAResetAndAFailedTurnLeaveNoPassagesBehind(t *testing.T) {
+	fs, shop := setupKnowledge(t, false, kayaks, nil)
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(toolCallFrame("call_1", plexon.KnowledgeSearchTool, `{"query":"kayak"}`), `data:[DONE]`),
+		fakeserver.Stream(`data:{"type":"content","content":"18 euros."}`, `data:[DONE]`),
+		fakeserver.Stream(toolCallFrame("call_2", plexon.KnowledgeSearchTool, `{"query":"kayak"}`), `data:[DONE]`),
+		fakeserver.Error(402, "credits_exhausted", "Your credits and the company pool cannot pay for this call."),
+		fakeserver.Stream(`data:{"type":"content","content":"Hello."}`, `data:[DONE]`))
+	v := newVisitor(t, shop)
+	v.say("How much is a kayak?")
+	if h := v.history(); len(h) != 2 || len(h[1].Passages) != 2 {
+		t.Fatalf("the turn left no passages to clear: %+v", h)
+	}
+	res, err := v.hc.Post(shop+"/api/reset", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+
+	if evs := v.say("And a double?"); evs[len(evs)-1].Type != "error" {
+		t.Fatalf("events:\n%s", trace(evs))
+	}
+	v.say("Hi")
+	h := v.history()
+	if len(h) != 2 || h[1].Text != "Hello." || !h[1].empty() {
+		t.Errorf("history = %+v", h)
+	}
+}
+
+// A stopped turn keeps the passages the visitor saw, as it keeps web results.
+func TestAStoppedTurnKeepsItsPassages(t *testing.T) {
+	fs, shop := setupKnowledge(t, false, kayaks, nil)
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(toolCallFrame("call_1", plexon.KnowledgeSearchTool, `{"query":"kayak"}`), `data:[DONE]`),
+		fakeserver.StreamWith(func(r *http.Request) { <-r.Context().Done() }, contentFrame("A single kayak is 18 euros.")),
+		fakeserver.Stream(`data:{"type":"content","content":"You are welcome."}`, `data:[DONE]`))
+	v := newVisitor(t, shop)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	body, _ := json.Marshal(map[string]any{"message": "How much is a kayak?"})
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, shop+"/api/chat", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := v.hc.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc := bufio.NewScanner(res.Body)
+	for sc.Scan() {
+		if data, ok := strings.CutPrefix(sc.Text(), "data: "); ok {
+			var ev event
+			_ = json.Unmarshal([]byte(data), &ev)
+			if ev.Type == "delta" {
+				cancel() // the customer presses stop
+				break
+			}
+		}
+	}
+	res.Body.Close()
+
+	v.sayWhenFree(map[string]any{"message": "Thanks"})
+	h := v.history()
+	if len(h) != 4 || h[1].Text != "A single kayak is 18 euros." || len(h[1].Passages) != 2 || h[1].Store != kayaks.Name {
+		t.Errorf("history = %+v", h)
+	}
+}
+
+func TestTheConfigNamesTheKnowledgeStoreOnlyWithTheFlag(t *testing.T) {
+	_, off := setupKnowledge(t, false, nil, nil)
+	_, on := setupKnowledge(t, true, kayaks, nil)
+	if got, ok := config(t, off)["knowledge"]; ok {
+		t.Errorf("without -knowledge the config says knowledge = %v", got)
+	}
+	got := config(t, on)
+	if got["knowledge"] != kayaks.Name || got["web"] != true {
+		t.Errorf("with -knowledge and -web the config says %v", got)
+	}
+}
+
+// The page reads the event and the config member the server sends, and builds
+// the list of passages with DOM calls.
+func TestThePageReadsThePassages(t *testing.T) {
+	b, err := staticFiles.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(b)
+	for _, s := range []string{"'passages'", "body.knowledge", "view.passages", "addPassages"} {
+		if !strings.Contains(page, s) {
+			t.Errorf("the page does not hold %q", s)
+		}
+	}
+	// The passages are the company's documents, text a tool passed on: they
+	// go into the page through DOM calls and textContent, never as HTML.
+	_, body, ok := strings.Cut(page, "\nfunction addPassages(")
+	if ok {
+		body, _, ok = strings.Cut(body, "\n}\n")
+	}
+	if !ok {
+		t.Fatal("app.js holds no function addPassages")
+	}
+	for _, s := range []string{"innerHTML", "insertAdjacentHTML", "outerHTML"} {
+		if strings.Contains(body, s) {
+			t.Errorf("addPassages uses %s", s)
+		}
+	}
+	if !strings.Contains(body, "textContent") {
+		t.Error("addPassages sets no textContent")
+	}
+	html, err := staticFiles.ReadFile("static/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(html), `id="dev-store"`) {
+		t.Error(`index.html holds no dev-store row`)
 	}
 }

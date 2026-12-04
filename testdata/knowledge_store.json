@@ -1,0 +1,17 @@
+{
+  "id": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b",
+  "slug": "kayak-club-handbook",
+  "name": "Kayak Club Handbook",
+  "description": "Safety rules, boat bookings and the season calendar.",
+  "aliases": [
+    "handbook"
+  ],
+  "source_kind": "upload",
+  "version": 3,
+  "status": "ready",
+  "documents": 2,
+  "source_bytes": 18432,
+  "passages": 41,
+  "updated_at": "2026-11-02T09:30:00Z"
+}
+

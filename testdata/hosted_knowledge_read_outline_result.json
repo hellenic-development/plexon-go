@@ -1,0 +1,55 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "_meta": {
+   "io.modelcontextprotocol/serverInfo": {
+    "name": "plexon",
+    "version": "1.0.0"
+   }
+  },
+  "content": [
+   {
+    "text": "{\"store\":\"harbour-kayaks\",\"document\":\"rentals/price-list.md\",\"outline\":[{\"path\":[\"price-list\",\"Prices\"],\"ref\":\"kp_kayak_intro\",\"chars\":40},{\"path\":[\"price-list\",\"Prices\",\"Single kayak\"],\"ref\":\"kp_kayak_single_hour\",\"chars\":108},{\"path\":[\"price-list\",\"Prices\",\"Double kayak\"],\"ref\":\"kp_kayak_double_hour\",\"chars\":42}],\"pages\":1,\"metered\":{\"cost_microcredits\":100000}}",
+    "type": "text"
+   }
+  ],
+  "resultType": "complete",
+  "structuredContent": {
+   "document": "rentals/price-list.md",
+   "metered": {
+    "cost_microcredits": 100000
+   },
+   "outline": [
+    {
+     "chars": 40,
+     "path": [
+      "price-list",
+      "Prices"
+     ],
+     "ref": "kp_kayak_intro"
+    },
+    {
+     "chars": 108,
+     "path": [
+      "price-list",
+      "Prices",
+      "Single kayak"
+     ],
+     "ref": "kp_kayak_single_hour"
+    },
+    {
+     "chars": 42,
+     "path": [
+      "price-list",
+      "Prices",
+      "Double kayak"
+     ],
+     "ref": "kp_kayak_double_hour"
+    }
+   ],
+   "pages": 1,
+   "store": "harbour-kayaks"
+  }
+ }
+}

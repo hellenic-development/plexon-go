@@ -2,16 +2,21 @@ package plexon_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"net"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hellenic-development/plexon-go"
 )
@@ -35,6 +40,11 @@ import (
 //	                     schema B, which adds a required member, then the repair request
 //	                     sent (two charged calls when the first answer matches A; a
 //	                     second answer that misses B is logged, not failed)
+//	PLEXON_LIVE_KNOWLEDGE=1  also makes one knowledge store of its own, uploads to it (free),
+//	                     makes six served calls of the two knowledge tools (0.6 credits)
+//	                     and deletes the store; it never touches a store it did not make
+//	PLEXON_LIVE_HANDLE   the account the knowledge tool calls are made for, plexon-go-live
+//	                     when unset (one fixed handle, so only the first run makes an account)
 
 func liveClient(t *testing.T) *plexon.Client {
 	t.Helper()
@@ -1059,4 +1069,567 @@ func TestLive14ToolChoiceNone(t *testing.T) {
 	if strings.TrimSpace(resp.Response) == "" {
 		t.Error("no text in the answer")
 	}
+}
+
+// liveKayakMarkdown is an invented kayak club's handbook, the knowledge
+// test's markdown file.
+const liveKayakMarkdown = `# Harbour Kayak Club handbook
+
+## Prices
+
+A single kayak rents for 18 euros an hour, or 60 euros for the whole day.
+A double kayak rents for 28 euros an hour. Members pay half price on weekdays.
+
+## Safety rules
+
+Every paddler wears a buoyancy aid on the water, whatever the weather.
+Nobody paddles alone after sunset, and every boat carries a whistle.
+
+## Opening hours
+
+The boathouse opens at 8:00 and closes at 19:00, from April to October.
+`
+
+// liveKayakGreek is the same club's safety rules in Greek, which the test
+// sends encoded as windows-1253.
+const liveKayakGreek = "Κανόνες ασφαλείας του ομίλου.\n\n" +
+	"Το σωσίβιο είναι υποχρεωτικό για κάθε κωπηλάτη στο νερό.\n" +
+	"Κανείς δεν κάνει κουπί μόνος του μετά τη δύση του ηλίου.\n"
+
+// liveWindows1253 encodes s as windows-1253. It knows ASCII and the Greek
+// block U+0391 to U+03CE, which windows-1253 holds in order from 0xC1, and
+// fails the test on any other character.
+func liveWindows1253(t *testing.T, s string) []byte {
+	t.Helper()
+	out := make([]byte, 0, len(s))
+	for _, r := range s {
+		switch {
+		case r < 0x80:
+			out = append(out, byte(r))
+		case r >= 0x0391 && r <= 0x03CE && r != 0x03A2:
+			out = append(out, byte(r-0x0391+0xC1))
+		default:
+			t.Fatalf("the test's windows-1253 table has no byte for %q", r)
+		}
+	}
+	return out
+}
+
+// liveScannedPDF is a PDF of one page with an empty content stream, which is
+// what a scanned page looks like to a text reader: the bytes the server's own
+// pdftest.Build writes for one empty page.
+func liveScannedPDF() []byte {
+	var buf bytes.Buffer
+	var offsets []int
+	obj := func(body string) {
+		offsets = append(offsets, buf.Len())
+		fmt.Fprintf(&buf, "%d 0 obj\n%s\nendobj\n", len(offsets), body)
+	}
+	buf.WriteString("%PDF-1.4\n")
+	obj("<< /Type /Catalog /Pages 2 0 R >>")
+	obj("<< /Type /Pages /Kids [4 0 R] /Count 1 >>")
+	obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+	obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>")
+	obj("<< /Length 0 >>\nstream\n\nendstream")
+	xref := buf.Len()
+	fmt.Fprintf(&buf, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)
+	for _, off := range offsets {
+		fmt.Fprintf(&buf, "%010d 00000 n \n", off)
+	}
+	fmt.Fprintf(&buf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xref)
+	return buf.Bytes()
+}
+
+// liveUUID answers a random version 4 UUID, an id no store or document has.
+func liveUUID() string {
+	var b [16]byte
+	rand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// liveLoopback reports a base URL on this machine: one server instance,
+// whose catalog is never stale.
+func liveLoopback(base string) bool {
+	u, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	if u.Hostname() == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(u.Hostname())
+	return ip != nil && ip.IsLoopback()
+}
+
+// liveUpload uploads data under up, trying again, a few times and a few
+// seconds apart, while the server answers knowledge_busy. The library reads
+// the file whole on every try, so each try gets a fresh reader.
+func liveUpload(t *testing.T, ctx context.Context, c *plexon.Client, storeID string, up plexon.KnowledgeUpload, data []byte) (*plexon.KnowledgeDocument, error) {
+	t.Helper()
+	for try := 1; ; try++ {
+		up.File = bytes.NewReader(data)
+		doc, err := c.UploadKnowledgeDocument(ctx, storeID, up)
+		if !errors.Is(err, plexon.ErrKnowledgeBusy) || try >= 4 {
+			return doc, err
+		}
+		t.Logf("upload of %s try %d: the server is busy, trying again in 5 seconds", up.Filename, try)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(5 * time.Second):
+		}
+	}
+}
+
+// liveStoreDocument reads the store and answers its document named name.
+func liveStoreDocument(t *testing.T, ctx context.Context, c *plexon.Client, storeID, name string) (plexon.KnowledgeDocument, bool) {
+	t.Helper()
+	detail, err := c.KnowledgeStore(ctx, storeID)
+	if err != nil {
+		t.Fatalf("read the store: %v", err)
+	}
+	for _, d := range detail.Documents {
+		if d.Name == name {
+			return d, true
+		}
+	}
+	return plexon.KnowledgeDocument{}, false
+}
+
+// TestLive17Knowledge makes one knowledge store, fills it, calls the two
+// knowledge tools on it and deletes it. Every write goes to that store alone:
+// the test never changes or deletes a store it did not make. Managing the
+// store is free; the tools step makes six served calls, 0.6 credits, charged
+// to the account PLEXON_LIVE_HANDLE names (plexon-go-live when unset: one
+// fixed handle, so only the first run makes an account).
+func TestLive17Knowledge(t *testing.T) {
+	if os.Getenv("PLEXON_LIVE_KNOWLEDGE") == "" {
+		t.Skip("set PLEXON_LIVE_KNOWLEDGE=1 to make, fill, search and delete a knowledge store")
+	}
+	c := liveClient(t)
+	acct := c.Account(cmp.Or(os.Getenv("PLEXON_LIVE_HANDLE"), "plexon-go-live"), plexon.WithCustomer("live+test"))
+
+	// A timeout of the test binary (10 minutes by default for all the live
+	// tests together) ends the process without running any cleanup, so the
+	// store would stay. The cleanup needs up to two minutes: every context
+	// below ends before that margin, and the test does not start with less
+	// than five minutes left.
+	const cleanupMargin = 150 * time.Second
+	deadline, hasDeadline := t.Deadline()
+	if hasDeadline && time.Until(deadline) < 5*time.Minute {
+		t.Skip("less than five minutes are left before the test binary times out, and a timeout runs no cleanup: run with -timeout 30m")
+	}
+	kctx := func(t *testing.T, d time.Duration) context.Context {
+		if hasDeadline {
+			d = min(d, time.Until(deadline)-cleanupMargin)
+		}
+		return liveCtx(t, d)
+	}
+
+	// now and the random part make every name of this run its own, also
+	// for two runs in the same second.
+	now := time.Now().Unix()
+	var rnd [3]byte
+	rand.Read(rnd[:])
+	run := fmt.Sprintf("%d-%x", now, rnd)
+	name := "plexon-go live test " + run
+	alias := "plexon-go-live-" + run + "-a"
+	const mdName, greekName, scanName = "kayak-club.md", "greek.txt", "scan.pdf"
+
+	// lastWrite is when the test last changed a store or a document. Another
+	// server instance may serve a catalog loaded up to a minute before it.
+	var lastWrite time.Time
+	wrote := func() { lastWrite = time.Now() }
+
+	// made holds every store this test made. The cleanup is registered
+	// before the create: it deletes each store by its id and every store
+	// whose name begins with this run's name (a create that committed but
+	// answered an error left one only the name finds), also after a failure,
+	// then checks the list no longer holds any.
+	var made []string
+	ours := func(s plexon.KnowledgeStore) bool {
+		return slices.Contains(made, s.ID) || strings.HasPrefix(s.Name, name)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		if list, err := c.KnowledgeStores(ctx); err != nil {
+			t.Errorf("list the stores before the delete: %v", err)
+		} else {
+			for _, s := range list.Stores {
+				if strings.HasPrefix(s.Name, name) && !slices.Contains(made, s.ID) {
+					made = append(made, s.ID)
+				}
+			}
+		}
+		for _, id := range made {
+			if err := c.DeleteKnowledgeStore(ctx, id); err != nil && !errors.Is(err, plexon.ErrKnowledgeStoreNotFound) {
+				t.Errorf("delete store %s: %v", id, err)
+			}
+		}
+		list, err := c.KnowledgeStores(ctx)
+		if err != nil {
+			t.Errorf("list the stores after the delete: %v", err)
+			return
+		}
+		for _, s := range list.Stores {
+			if ours(s) {
+				t.Errorf("store %s (%s) is still listed after its delete", s.ID, s.Slug)
+			}
+		}
+	})
+
+	store, err := c.CreateKnowledgeStore(kctx(t, time.Minute), name,
+		plexon.WithStoreDescription("An invented kayak club's prices and safety rules, made by the plexon-go live test and deleted at its end."),
+		plexon.WithStoreAliases(alias))
+	wrote()
+	if err != nil {
+		t.Fatal(err)
+	}
+	made = append(made, store.ID)
+	t.Logf("made store %s, slug %s", store.ID, store.Slug)
+
+	t.Run("stores", func(t *testing.T) {
+		ctx := kctx(t, 2*time.Minute)
+		if store.Name != name || store.Description == "" || !slices.Equal(store.Aliases, []string{alias}) || store.SourceKind != plexon.KnowledgeSourceUpload || store.Documents != 0 {
+			t.Errorf("created %+v", store)
+		}
+		list, err := c.KnowledgeStores(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("the company has %d stores, %d of %d bytes used", len(list.Stores), list.UsedBytes, list.CapBytes)
+		if !slices.ContainsFunc(list.Stores, func(s plexon.KnowledgeStore) bool { return s.ID == store.ID }) {
+			t.Errorf("the list does not hold store %s", store.ID)
+		}
+		if list.CapBytes <= 0 {
+			t.Errorf("cap_bytes = %d", list.CapBytes)
+		}
+		detail, err := c.KnowledgeStore(ctx, store.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if detail.Store.ID != store.ID || len(detail.Documents) != 0 {
+			t.Errorf("a new store's detail: %+v", detail)
+		}
+
+		again := name + " again"
+		dup, err := c.CreateKnowledgeStore(ctx, again, plexon.WithStoreSlug(store.Slug))
+		wrote()
+		if dup != nil {
+			made = append(made, dup.ID)
+		}
+		if !errors.Is(err, plexon.ErrKnowledgeSlugTaken) {
+			t.Errorf("a create with a slug in use: %v, want knowledge_slug_taken", err)
+		}
+		if list, err := c.KnowledgeStores(ctx); err != nil {
+			t.Error(err)
+		} else {
+			for _, s := range list.Stores {
+				if s.Name == again {
+					t.Errorf("the refused create made store %s", s.ID)
+					if !slices.Contains(made, s.ID) {
+						made = append(made, s.ID)
+					}
+				}
+			}
+		}
+
+		renamed := name + " renamed"
+		got, err := c.RenameKnowledgeStore(ctx, store.ID, renamed)
+		wrote()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Name != renamed || got.Slug != store.Slug {
+			t.Errorf("renamed %+v", got)
+		}
+
+		slug := "plexon-go-live-" + run
+		aliases := []string{"plexon-go-live-" + run + "-b", "plexon-go-live-" + run + "-c"}
+		_, err = c.UpdateKnowledgeStore(ctx, store.ID, plexon.WithStoreSlug(slug), plexon.WithStoreAliases(aliases...))
+		wrote()
+		if err != nil {
+			t.Fatal(err)
+		}
+		detail, err = c.KnowledgeStore(ctx, store.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if detail.Store.Slug != slug || detail.Store.Name != renamed || !slices.Equal(detail.Store.Aliases, aliases) {
+			t.Errorf("after the update: %+v", detail.Store)
+		}
+		cleared, err := c.UpdateKnowledgeStore(ctx, store.ID, plexon.WithoutStoreAliases())
+		wrote()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cleared.Aliases) != 0 || cleared.Slug != slug {
+			t.Errorf("after removing the aliases: %+v", cleared)
+		}
+	})
+
+	uploaded := t.Run("uploads", func(t *testing.T) {
+		ctx := kctx(t, 5*time.Minute)
+		md := plexon.KnowledgeUpload{Filename: mdName, Path: "live"}
+		doc, err := liveUpload(t, ctx, c, store.ID, md, []byte(liveKayakMarkdown))
+		wrote()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("markdown: %s %s, %d passages, %s", doc.ID, doc.Status, doc.Passages, doc.MediaType)
+		if doc.Status != plexon.KnowledgeDocumentReady || doc.Passages == 0 || doc.MediaType != "text/markdown" || doc.Path != "live" || doc.Name != mdName || doc.Unchanged {
+			t.Errorf("the markdown upload answered %+v", doc)
+		}
+		same, err := liveUpload(t, ctx, c, store.ID, md, []byte(liveKayakMarkdown))
+		wrote()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !same.Unchanged || same.ID != doc.ID {
+			t.Errorf("the same bytes again answered %+v, want unchanged with id %s", same, doc.ID)
+		}
+
+		greek := liveWindows1253(t, liveKayakGreek)
+		if utf8.Valid(greek) {
+			t.Fatal("the windows-1253 bytes read as UTF-8, so the refusal cannot be tested")
+		}
+		_, err = liveUpload(t, ctx, c, store.ID, plexon.KnowledgeUpload{Filename: greekName}, greek)
+		wrote()
+		var notUTF8 *plexon.KnowledgeNotUTF8Error
+		if !errors.As(err, &notUTF8) || notUTF8.DocumentID == "" || !errors.Is(err, plexon.ErrKnowledgeFileNotUTF8) {
+			t.Fatalf("windows-1253 with no encoding: %v, want a KnowledgeNotUTF8Error with a document id", err)
+		}
+		if d, ok := liveStoreDocument(t, ctx, c, store.ID, greekName); !ok || d.Status != plexon.KnowledgeDocumentFailed || d.ErrorCode != plexon.KeyKnowledgeFileNotUTF8 || d.ID != notUTF8.DocumentID {
+			t.Errorf("the refused Greek file in the store: %+v (found %v), want failed %s", d, ok, notUTF8.DocumentID)
+		}
+		gr, err := liveUpload(t, ctx, c, store.ID, plexon.KnowledgeUpload{Filename: greekName, Encoding: "windows-1253"}, greek)
+		wrote()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("Greek with its encoding: %s %s, %d passages, %s", gr.ID, gr.Status, gr.Passages, gr.MediaType)
+		if gr.Status != plexon.KnowledgeDocumentReady || gr.Passages == 0 {
+			t.Errorf("the Greek file with its encoding answered %+v", gr)
+		}
+		if d, ok := liveStoreDocument(t, ctx, c, store.ID, greekName); !ok || d.Status == plexon.KnowledgeDocumentFailed {
+			t.Errorf("after the second upload the store holds %+v (found %v)", d, ok)
+		}
+
+		_, err = liveUpload(t, ctx, c, store.ID, plexon.KnowledgeUpload{Filename: scanName}, liveScannedPDF())
+		wrote()
+		var scanned *plexon.KnowledgeScannedError
+		if !errors.As(err, &scanned) || scanned.DocumentID == "" || !errors.Is(err, plexon.ErrKnowledgeFileScanned) {
+			t.Fatalf("a PDF with no text: %v, want a KnowledgeScannedError with a document id", err)
+		}
+		if d, ok := liveStoreDocument(t, ctx, c, store.ID, scanName); !ok || d.Status != plexon.KnowledgeDocumentFailed || d.ErrorCode != plexon.KeyKnowledgeFileScanned {
+			t.Errorf("the refused PDF in the store: %+v (found %v)", d, ok)
+		}
+		err = c.DeleteKnowledgeDocument(ctx, store.ID, scanned.DocumentID)
+		wrote()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d, ok := liveStoreDocument(t, ctx, c, store.ID, scanName); ok {
+			t.Errorf("the deleted PDF is still in the store: %+v", d)
+		}
+
+		_, err = liveUpload(t, ctx, c, store.ID, plexon.KnowledgeUpload{Filename: "notes.zip"}, []byte("PK\x03\x04 not an archive"))
+		wrote()
+		if !errors.Is(err, plexon.ErrKnowledgeFormatUnsupported) {
+			t.Errorf("a zip: %v, want knowledge_format_unsupported", err)
+		}
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		ctx := kctx(t, 2*time.Minute)
+		ghost := liveUUID()
+		if _, err := c.KnowledgeStore(ctx, ghost); !errors.Is(err, plexon.ErrKnowledgeStoreNotFound) {
+			t.Errorf("read an unknown store: %v", err)
+		}
+		_, err := c.UploadKnowledgeDocument(ctx, ghost, plexon.KnowledgeUpload{File: strings.NewReader("# Nothing\n\nNo store holds this.\n"), Filename: "ghost.md"})
+		if !errors.Is(err, plexon.ErrKnowledgeStoreNotFound) {
+			t.Errorf("upload to an unknown store: %v", err)
+		}
+		if err := c.DeleteKnowledgeStore(ctx, ghost); !errors.Is(err, plexon.ErrKnowledgeStoreNotFound) {
+			t.Errorf("delete an unknown store: %v", err)
+		}
+		if err := c.DeleteKnowledgeDocument(ctx, store.ID, liveUUID()); !errors.Is(err, plexon.ErrKnowledgeDocumentNotFound) {
+			t.Errorf("delete an unknown document: %v", err)
+		}
+	})
+
+	if !uploaded {
+		t.Log("the knowledge tools are not called: the uploads did not finish")
+		return
+	}
+
+	t.Run("tools", func(t *testing.T) {
+		if hasDeadline && time.Until(deadline) < cleanupMargin+65*time.Second+4*time.Minute {
+			t.Skip("too little time is left before the test binary times out to wait out the catalogs, call the tools and still clean up: run with -timeout 30m")
+		}
+		// Another server instance keeps a store's catalog for up to 60
+		// seconds, and one loaded before the test's last write refuses the
+		// store or lists the company without it. Wait until 65 seconds after
+		// that write; a server on this machine is one instance.
+		if base := os.Getenv("PLEXON_BASE_URL"); !liveLoopback(base) {
+			if wait := time.Until(lastWrite.Add(65 * time.Second)); wait > 0 {
+				t.Logf("waiting %s for the other instances' catalogs to pass the last write", wait.Round(time.Second))
+				time.Sleep(wait)
+			}
+		} else {
+			t.Log("the server is on this machine: no catalog to wait out")
+		}
+
+		detail, err := c.KnowledgeStore(liveCtx(t, time.Minute), store.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slug := detail.Store.Slug
+
+		// Every served answer names its fee; a refusal names none and is free.
+		var served int
+		var spent int64
+		fee := func(what string, m *plexon.KnowledgeMetered) {
+			served++
+			if m == nil || m.CostMicrocredits <= 0 {
+				t.Errorf("%s: a served answer with no fee: %+v", what, m)
+				return
+			}
+			spent += m.CostMicrocredits
+		}
+		defer func() {
+			t.Logf("%d served calls; the answers named %d microcredits (%.2f credits)", served, spent, float64(spent)/1e6)
+		}()
+
+		// A store made seconds ago can be unknown, for up to a minute, to
+		// another instance of the server. That refusal is free: wait and ask
+		// again, at most 7 times.
+		search := plexon.KnowledgeSearchRequest{
+			Query:      "How much does a single kayak cost for an hour?",
+			Queries:    []string{"σωσίβιο υποχρεωτικό"},
+			Stores:     []string{store.ID},
+			MaxResults: 5,
+		}
+		var found *plexon.KnowledgeSearchResult
+		for try := 1; ; try++ {
+			found, err = acct.KnowledgeSearch(liveCtx(t, 90*time.Second), search)
+			var refused *plexon.ToolError
+			if !errors.As(err, &refused) || try > 7 {
+				t.Logf("search answered on try %d", try)
+				break
+			}
+			t.Logf("search try %d refused, free: %s", try, refused.Message)
+			time.Sleep(10 * time.Second)
+		}
+		if err != nil {
+			t.Fatalf("search: %v", err)
+		}
+		fee("search", found.Metered)
+		var docs []string
+		for i, h := range found.Results {
+			t.Logf("result %d: %s, %s, %v, score %v, match %v", i, h.Store, h.Document, h.Path, h.Score, h.Match)
+			if h.Ref == "" || h.Store != slug || h.Document == "" || h.Score <= 0 {
+				t.Errorf("result %d: %+v", i, h)
+			}
+			if !slices.Contains(docs, h.Document) {
+				docs = append(docs, h.Document)
+			}
+		}
+		from := func(name string) bool {
+			return slices.ContainsFunc(docs, func(d string) bool { return strings.HasSuffix(d, name) })
+		}
+		if !from(mdName) || !from(greekName) {
+			t.Errorf("the results came from %v, want both %s and %s", docs, mdName, greekName)
+		}
+		if len(found.Results) == 0 {
+			t.Fatal("the search found nothing")
+		}
+
+		ref := found.Results[0].Ref
+		around, err := acct.KnowledgeRead(liveCtx(t, 90*time.Second), plexon.KnowledgeReadRequest{Ref: ref, Before: 1, After: 1})
+		if err != nil {
+			t.Fatalf("read the ref: %v", err)
+		}
+		fee("ref read", around.Metered)
+		if around.Kind() != plexon.KnowledgeReadPassages || !slices.ContainsFunc(around.Passages, func(p plexon.KnowledgePassage) bool { return p.Ref == ref }) {
+			t.Errorf("the ref read is a %q read of %d passages, without the ref's own", around.Kind(), len(around.Passages))
+		}
+
+		list, err := acct.KnowledgeRead(liveCtx(t, 90*time.Second), plexon.KnowledgeReadRequest{Store: store.ID})
+		if err != nil {
+			t.Fatalf("list the documents: %v", err)
+		}
+		fee("documents", list.Metered)
+		var mdDoc string
+		for _, d := range list.Documents {
+			t.Logf("document %s: %d passages, %d characters", d.Document, d.Passages, d.Chars)
+			if strings.HasSuffix(d.Document, mdName) {
+				mdDoc = d.Document
+			}
+		}
+		if list.Kind() != plexon.KnowledgeReadDocuments || list.Total != 2 || len(list.Documents) != 2 || mdDoc == "" {
+			t.Errorf("the documents read: kind %q, total %d, %d documents", list.Kind(), list.Total, len(list.Documents))
+		}
+		if mdDoc == "" {
+			t.Fatal("the list does not name the markdown file")
+		}
+
+		outline, err := acct.KnowledgeRead(liveCtx(t, 90*time.Second), plexon.KnowledgeReadRequest{Store: store.ID, Document: mdDoc})
+		if err != nil {
+			t.Fatalf("read the outline: %v", err)
+		}
+		fee("outline", outline.Metered)
+		if outline.Kind() != plexon.KnowledgeReadOutline || outline.Pages < 1 || len(outline.Outline) == 0 {
+			t.Errorf("the outline read: kind %q, %d pages, %d entries", outline.Kind(), outline.Pages, len(outline.Outline))
+		}
+		for i, e := range outline.Outline {
+			if e.Ref == "" {
+				t.Errorf("outline entry %d %v has no ref", i, e.Path)
+			}
+		}
+
+		page, err := acct.KnowledgeRead(liveCtx(t, 90*time.Second), plexon.KnowledgeReadRequest{Store: store.ID, Document: mdDoc, Page: 1})
+		if err != nil {
+			t.Fatalf("read page 1: %v", err)
+		}
+		fee("page", page.Metered)
+		if page.Kind() != plexon.KnowledgeReadPage || !strings.Contains(strings.ToLower(page.Text), "kayak") {
+			t.Errorf("the page read: kind %q, page %d of %d, %d characters", page.Kind(), page.Page, page.Pages, len(page.Text))
+		}
+
+		stores, err := acct.KnowledgeRead(liveCtx(t, 90*time.Second), plexon.KnowledgeReadRequest{})
+		if err != nil {
+			t.Fatalf("list the stores: %v", err)
+		}
+		fee("stores", stores.Metered)
+		listed := slices.ContainsFunc(stores.Stores, func(s plexon.KnowledgeStoreEntry) bool { return s.Store == slug })
+		switch {
+		case stores.Kind() != plexon.KnowledgeReadStores:
+			t.Errorf("the stores read is a %q read", stores.Kind())
+		case !listed && stores.Total > len(stores.Stores):
+			t.Logf("the test's store is not on the first page of %d stores", stores.Total)
+		case !listed:
+			t.Errorf("the stores read does not list %s: %d stores", slug, len(stores.Stores))
+		}
+		if served != 6 {
+			t.Errorf("%d served calls, want 6", served)
+		}
+
+		_, err = acct.KnowledgeSearch(liveCtx(t, 90*time.Second), plexon.KnowledgeSearchRequest{Query: "kayak", Stores: []string{fmt.Sprintf("plexon-go-live-%d-nobody", now)}})
+		var refused *plexon.ToolError
+		if !errors.As(err, &refused) {
+			t.Errorf("a search of a store nobody has: %v, want a ToolError", err)
+		} else {
+			t.Logf("unknown store, refused and free: %s", refused.Message)
+		}
+		_, err = acct.KnowledgeRead(liveCtx(t, 90*time.Second), plexon.KnowledgeReadRequest{Ref: fmt.Sprintf("kp_not_a_ref_%d", now)})
+		if !errors.As(err, &refused) {
+			t.Errorf("a read of a ref that is not one: %v, want a ToolError", err)
+		} else {
+			t.Logf("not a ref, refused and free: %s", refused.Message)
+		}
+	})
 }

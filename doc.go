@@ -17,7 +17,10 @@
 // [Account.Speak], [Account.Transcribe], [Account.HostedTools] and
 // [Account.Balance]. The company's money routes hang off [Client]:
 // [Client.Company], [Client.TopUpPool], [Client.CreateAccount],
-// [Client.TopUpAccount] and the histories.
+// [Client.TopUpAccount] and the histories. So do your company's knowledge
+// stores, documents Plexon keeps for you and the model searches with
+// [Account.KnowledgeSearch] and [Account.KnowledgeRead]: start at
+// [Client.KnowledgeStores].
 //
 // Desktop access lets your people use the Plexon desktop app from your pool,
 // inside monthly amounts: [Client.DesktopAccess] reads it,
@@ -36,7 +39,9 @@
 // from [Account.HostedTools] in [ChatRequest.Tools], beside tools of your
 // own, and forward each call the model makes with [Account.RunToolCall]. That
 // takes more chat calls, and each search that returns results and each page
-// a read returns is charged.
+// a read returns is charged. The other hosted tools are charged too: the food
+// lookup, Medical Reference and the knowledge tools for each call they
+// served, plexon_ocr for each page it read.
 //
 // A chat turn can also answer as a JSON document that follows a schema: set
 // [ChatRequest.ResponseFormat] with [JSONSchema]. The server asks the model
