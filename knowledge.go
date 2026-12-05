@@ -102,6 +102,14 @@ type KnowledgeDocument struct {
 	SHA256      string `json:"sha256"`
 	SourceBytes int64  `json:"source_bytes"`
 	Passages    int    `json:"passages"`
+	// UnreadPages is how many pages of a PDF the server could not read. Those
+	// pages are stored with no text, so a search never finds what they hold.
+	// It points to 0 when every page was read. It is nil when the document was
+	// never counted: a file that is not a PDF, a failed document, one that came
+	// through the OpenAI import, or a PDF stored by an older server. Nil is not
+	// zero. To get a count for a PDF stored earlier, delete it and upload it
+	// again: the same bytes uploaded over it answer Unchanged and gain none.
+	UnreadPages *int `json:"unread_pages,omitempty"`
 	// Status is [KnowledgeDocumentReady] or [KnowledgeDocumentFailed]. A
 	// failed document counts against your company's storage like a ready one
 	// until it is replaced or deleted.

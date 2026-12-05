@@ -187,6 +187,20 @@ type Error struct {
 	// file is over, such as "bytes" or "archive_bytes". It is a word, kept
 	// apart from Limit, which is a number.
 	LimitName string
+	// Charged says whether a chat call that failed was charged: true when
+	// something was charged for it, false when nothing was. Nil is not false:
+	// it means the server could not say (a charge it tried to write did not
+	// come back clean), or the server is older than the member. It rides a
+	// chat or summary failure that reached the models. The server's own
+	// refusals of the request before any model (a validation error, a credits
+	// refusal) carry none, and nothing was charged for them. A credits refusal
+	// partway through a call has the same body, so a missing member still
+	// means the server did not say, never that nothing was charged. The error
+	// event of a stream carries none today: there a metered event before the
+	// error event means a part of the call was charged; its absence proves
+	// nothing. The library reads the member wherever a body or an event
+	// carries it.
+	Charged *bool
 }
 
 // CompanyLimit names the desktop access limit that stopped a call. A refusal
@@ -236,8 +250,9 @@ func (e *Error) Is(target error) bool {
 // Retryable reports whether the same call may succeed later without any
 // change on your side. The library never retries by itself: a paid model call
 // takes no idempotency key, so decide with what you know about the call. An
-// [*Error] that came before the stream opened made nothing and charged
-// nothing.
+// [*Error] that came before the stream opened usually charged nothing. On a
+// chat call that was not streamed, [Error.Charged] says whether it did, and
+// nil means the server could not say.
 //
 // A daily limit answers false: the call does succeed later, but only after
 // ResetsAt, which is hours away.
@@ -331,6 +346,9 @@ type errorBody struct {
 	// LimitName is a word too, a member apart from Limit.
 	DocumentID string `json:"document_id"`
 	LimitName  string `json:"limit_name"`
+	// Charged is raw so a value that is not a boolean is dropped alone,
+	// rather than failing the whole body and losing its key.
+	Charged json.RawMessage `json:"charged"`
 }
 
 func (b errorBody) fill(e *Error) {
@@ -342,6 +360,11 @@ func (b errorBody) fill(e *Error) {
 	e.Window, e.Limit, e.Count, e.Uncounted = b.Window, b.Limit, b.Count, b.Uncounted
 	e.CompanyLimit = CompanyLimit(b.CompanyLimit)
 	e.DocumentID, e.LimitName = b.DocumentID, b.LimitName
+	// A null leaves the pointer nil, as no key does. The decode goes to a
+	// local, since a failed one may have set the pointer already.
+	if charged := (*bool)(nil); len(b.Charged) > 0 && json.Unmarshal(b.Charged, &charged) == nil {
+		e.Charged = charged
+	}
 	if b.RetryAfter > 0 {
 		e.RetryAfter = time.Duration(b.RetryAfter) * time.Second
 	}

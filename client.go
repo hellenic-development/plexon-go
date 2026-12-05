@@ -123,10 +123,11 @@ func WithHTTPClient(hc *http.Client) Option {
 // included, so it cuts long calls that are still charged.
 //
 // httpclient.Retry repeats a request the server answered with 429, 502, 503
-// or 504, whatever its method, and that includes a paid POST. Plexon's own
-// refusals with those statuses come before anything is made, but a gateway
-// can answer 502 or 504 for a call that did run, and some 429s (a daily
-// limit, a model that is unavailable) will not pass on a repeat. If you set a
+// or 504, whatever its method, and that includes a paid POST. Plexon itself
+// can answer 502, 503 or 504 for a chat call that was already charged
+// ([Error.Charged]), a gateway can answer 502 or 504 for a call that did run,
+// and some 429s (a daily limit, a model that is unavailable) will not pass on
+// a repeat. If you set a
 // policy, give it a RetryOn that keeps to GET, and never set
 // RetryNonIdempotent: it resends a paid call whose answer was lost. The
 // library sets no retry policy of its own.

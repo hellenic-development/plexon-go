@@ -316,6 +316,8 @@ fmt.Println(doc.ID, doc.Status, doc.Passages, doc.Unchanged)
 
 A file with the same folder and name as a document of the store replaces it and keeps its id. When that document is ready and the bytes, the media type and the encoding are the same too, nothing is written and `doc.Unchanged` is true, so sending a whole folder again after one edit rewrites only the file that changed. One exception: after a change of Plexon's reader, the first upload of the same bytes reads the document again and answers as a replace, with the same id. A file that failed is read again, and refused again.
 
+On a PDF, `doc.UnreadPages` counts the pages the server could not read; they are stored with no text, so a search never finds them. It points to 0 when every page was read, and it is nil on anything not counted: another kind of file, a failed document, an OpenAI import, or a PDF stored by an older server. To count a PDF stored earlier, delete it and upload it again, since the same bytes answer `Unchanged` and gain no count.
+
 The library reads the whole file into memory before it sends it, and refuses one over `plexon.MaxKnowledgeFileBytes` (50 MB) without sending it. The server takes 25 MB unless Plexon changed that. It can also hold an upload for up to 30 seconds waiting for a free slot and up to 60 seconds reading the file, so give the context about two minutes beyond the transfer.
 
 When the name says nothing about the content, such as `README` or `notes.log`, set `MediaType: "text/plain"`. A PDF, a Word file or a workbook is read by its content under a name whose extension the server does not know, or under no extension, when `MediaType` is empty.
@@ -486,13 +488,17 @@ if errors.As(err, &pe) && pe.Retryable() {
 }
 ```
 
+On a chat failure, check `pe.Charged` before you send the same call again. Nil is not false.
+
 `Error.Message` is written for a developer. Show your customers your own words.
+
+When a chat or summary call fails after it reached the models, `Error.Charged` says whether anything was charged for it: true or false. Nil is not false. It means the server could not say, or is older than the field, so look for the debit in `Client.AccountHistory`. Plexon's own refusals before any model (a validation error, a credits refusal) carry no `Charged`, and nothing was charged for them. A credits refusal partway through a call has the same body, so a missing `Charged` still means the server did not say, never that nothing was charged. A stream's error carries none today. There a `metered` event before the `error` event means a part of the call was charged; its absence proves nothing.
 
 The knowledge store calls have sixteen keys of their own, from `ErrKnowledgeStoreNotFound` to `ErrOpenAIUnreachable`; [When an upload is refused](#when-an-upload-is-refused) names the ones an upload meets. On such a refusal `Error.DocumentID` names the failed document it left in the store, and `Error.LimitName` the limit a file went over.
 
 ## What the library will not do for you
 
-- **It never retries.** A paid model call takes no idempotency key, so a blind retry after a timeout is a second, charged call. `Error.Retryable()` tells you when the same call may succeed later. A `*plexon.Error` returned before a stream opened made nothing and charged nothing. A timeout or a lost connection is different: the call may have run.
+- **It never retries.** A paid model call takes no idempotency key, so a blind retry after a timeout is a second, charged call. `Error.Retryable()` tells you when the same call may succeed later. A `*plexon.Error` returned before a stream opened usually charged nothing. On a chat call that was not streamed, `Error.Charged` says whether it did, and nil means the server could not say. A timeout or a lost connection is different: the call may have run.
 - **It checks a JSON answer, and stops there.** With a `ResponseFormat` the library checks the document against your schema and, on a mismatch, builds the repair request (`SchemaError.RepairRequest`). Sending it is a second, charged call, and you decide whether to make it.
 - **It sets no whole-request timeout.** A clip takes minutes. Bound a call with its `context`. A read that waits 45 seconds with nothing arriving gives up (`WithIdleTimeout`), since the server writes a keep-alive every 10.
 - **Closing a stream does not cancel the charge.** A paid call that has started is finished and charged on the server. A stream that was cut (`ErrStreamCut`, `ErrIdleTimeout`) carries no cost on its answer: find it as the debit in `Client.AccountHistory`.

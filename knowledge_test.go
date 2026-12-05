@@ -666,6 +666,62 @@ func TestKnowledgeUploadUnchangedDecodes(t *testing.T) {
 	}
 }
 
+// TestKnowledgeDocumentUnreadPages holds the three states of unread_pages: a
+// count, a zero that is still a count, and no key at all, which is "never
+// counted" and must not read as zero.
+func TestKnowledgeDocumentUnreadPages(t *testing.T) {
+	pdf := knowledgeGolden(t, "document_pdf_unread_pages")
+	zero := strings.Replace(pdf, `"unread_pages": 2`, `"unread_pages": 0`, 1)
+	if zero == pdf {
+		t.Fatal("the golden no longer carries \"unread_pages\": 2")
+	}
+	for name, tc := range map[string]struct {
+		body string
+		want *int
+	}{
+		"two pages unread":  {pdf, new(2)},
+		"every page read":   {zero, new(0)},
+		"never counted":     {knowledgeGolden(t, "document"), nil},
+		"unchanged, no key": {knowledgeGolden(t, "document_unchanged"), nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST "+knowledgePath+"/stores/s1/documents", fakeserver.JSON(201, tc.body))
+			doc, err := c.UploadKnowledgeDocument(context.Background(), "s1", plexon.KnowledgeUpload{File: strings.NewReader("x"), Filename: "Fleet Manual.pdf"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch {
+			case tc.want == nil && doc.UnreadPages != nil:
+				t.Errorf("UnreadPages = %d, want nil", *doc.UnreadPages)
+			case tc.want != nil && doc.UnreadPages == nil:
+				t.Errorf("UnreadPages = nil, want %d", *tc.want)
+			case tc.want != nil && *doc.UnreadPages != *tc.want:
+				t.Errorf("UnreadPages = %d, want %d", *doc.UnreadPages, *tc.want)
+			}
+		})
+	}
+	// Marshalled back, nil leaves the member out and a pointer to 0 keeps it.
+	for _, tc := range []struct {
+		pages      *int
+		has, lacks string
+	}{
+		{nil, "", `"unread_pages"`},
+		{new(0), `"unread_pages":0`, ""},
+	} {
+		out, err := json.Marshal(plexon.KnowledgeDocument{UnreadPages: tc.pages})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.has != "" && !strings.Contains(string(out), tc.has) {
+			t.Errorf("marshal = %s, want %s", out, tc.has)
+		}
+		if tc.lacks != "" && strings.Contains(string(out), tc.lacks) {
+			t.Errorf("marshal = %s, want no %s", out, tc.lacks)
+		}
+	}
+}
+
 func uploadAnswer(t *testing.T, h http.HandlerFunc) error {
 	t.Helper()
 	c, fs := newClient(t, companyKey)

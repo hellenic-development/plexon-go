@@ -323,6 +323,80 @@ func TestSummarizerAnswersWholeOnAStream(t *testing.T) {
 	}
 }
 
+// TestChatFailureCharged reads charged off the failure body of a chat call
+// that is not streamed. The bodies are the server's, byte for byte. A missing
+// key is "unknown", never false, and a key of the wrong type must not cost the
+// rest of the body.
+func TestChatFailureCharged(t *testing.T) {
+	const msg = "Plexon could not answer this request. Try again in a few minutes."
+	for name, tc := range map[string]struct {
+		body string
+		key  plexon.ErrorKey
+		want *bool
+	}{
+		"charged":       {`{"error":"processing_failed","message":"` + msg + `","code":502,"charged":true}` + "\n", plexon.KeyProcessingFailed, new(true)},
+		"not charged":   {`{"error":"processing_failed","message":"` + msg + `","code":502,"charged":false}` + "\n", plexon.KeyProcessingFailed, new(false)},
+		"unknown":       {`{"error":"processing_failed","message":"` + msg + `","code":502}` + "\n", plexon.KeyProcessingFailed, nil},
+		"summary":       {`{"error":"api_error_summarizer","message":"` + msg + `","code":502,"charged":false}` + "\n", plexon.KeySummarizerFailed, new(false)},
+		"null":          {`{"error":"processing_failed","message":"` + msg + `","code":502,"charged":null}` + "\n", plexon.KeyProcessingFailed, nil},
+		"not a boolean": {`{"error":"processing_failed","message":"` + msg + `","code":502,"charged":"yes"}` + "\n", plexon.KeyProcessingFailed, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.JSON(502, tc.body))
+			_, err := c.Account("a").Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}})
+			var pe *plexon.Error
+			if !errors.As(err, &pe) || pe.Key != tc.key || pe.Message != msg || pe.Status != 502 {
+				t.Fatalf("err = %#v", err)
+			}
+			switch {
+			case tc.want == nil && pe.Charged != nil:
+				t.Errorf("Charged = %v, want nil", *pe.Charged)
+			case tc.want != nil && pe.Charged == nil:
+				t.Errorf("Charged = nil, want %v", *tc.want)
+			case tc.want != nil && *pe.Charged != *tc.want:
+				t.Errorf("Charged = %v, want %v", *pe.Charged, *tc.want)
+			}
+		})
+	}
+}
+
+// TestChatStreamErrorCharged pins that the library reads charged off a
+// stream's error event too, wherever a frame carries it. The server puts none
+// there today, so a frame without it must leave Charged nil.
+func TestChatStreamErrorCharged(t *testing.T) {
+	const msg = "Plexon could not answer this request. Try again in a few minutes."
+	for name, tc := range map[string]struct {
+		frame string
+		want  *bool
+	}{
+		"charged": {`data:{"type":"error","error":"` + msg + `","kind":"processing_failed","status":502,"charged":true,"is_done":true}`, new(true)},
+		"absent":  {`data:{"type":"error","error":"` + msg + `","kind":"processing_failed","status":502,"is_done":true}`, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.Stream(tc.frame))
+			s, err := c.Account("a").ChatStream(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = s.Collect()
+			var pe *plexon.Error
+			if !errors.As(err, &pe) || !pe.InStream || pe.Key != plexon.KeyProcessingFailed || pe.Message != msg {
+				t.Fatalf("err = %#v", err)
+			}
+			switch {
+			case tc.want == nil && pe.Charged != nil:
+				t.Errorf("Charged = %v, want nil", *pe.Charged)
+			case tc.want != nil && pe.Charged == nil:
+				t.Errorf("Charged = nil, want %v", *tc.want)
+			case tc.want != nil && *pe.Charged != *tc.want:
+				t.Errorf("Charged = %v, want %v", *pe.Charged, *tc.want)
+			}
+		})
+	}
+}
+
 func TestErrorsBeforeTheStream(t *testing.T) {
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/chat",
