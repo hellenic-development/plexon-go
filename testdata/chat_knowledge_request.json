@@ -1,0 +1,29 @@
+{
+  "flags": {"mode": "ask"},
+  "messages": [
+    {"role": "user", "content": "Is the club open on Saturday morning?"}
+  ],
+  "provider": {"name": "plexon", "model": "plexon-1.0"},
+  "session_id": "visitor-7f3a",
+  "mcp_tools": [
+    {
+      "name": "book_kayak",
+      "description": "Books a kayak at the club for one day.",
+      "inputSchema": {"type": "object", "properties": {"day": {"type": "string"}}, "required": ["day"]}
+    }
+  ],
+  "knowledge": {
+    "stores": ["harbour-kayaks", "kayak-club-handbook"],
+    "query": "Saturday opening hours",
+    "max_results": 6,
+    "max_chars": 6000
+  },
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "answer",
+      "schema": {"type": "object", "properties": {"open": {"type": "boolean"}, "hours": {"type": "string"}}, "required": ["open"]},
+      "strict": true
+    }
+  }
+}

@@ -240,6 +240,8 @@ return errors.New("no answer after 4 rounds of tool calls")
 
 `lookupOrderTool` and `lookupOrder` stand for a tool of your own. At the cap, a real server gives the customer its own fallback answer, or hands the turn to a person.
 
+Or it asks once more for an answer in words, as [the company chat example](_examples/company-chat) does: the same role, the same `Tools`, `ToolChoice: plexon.ToolChoiceNone`, and a line such as "answer from what you already have" at the end of the last tool result. Keeping the role and the tools keeps part of the opening in the prompt cache, not all of it. Measured: a last pass with the same role and tools read 4,096 of its 12,765 prompt tokens from cache, where the round before it read 11,008 of 13,280, because the model's host leaves the tools out of a `none` call; a last pass with another role and no tools read 256 of 10,537. `none` stays because it is the one setting under which the last call cannot be another tool call the server would have to refuse. A model can ignore `none` and call a tool anyway: run none of those calls, and keep only the words of that reply, as a plain assistant message.
+
 A search that returned results costs 0.12 credits. A read costs 0.12 credits for each page it returned. An empty search, a page that could not be read, and a call Plexon refused or could not run cost nothing. Two calls are charged though they may not help: a search that found only weak matches comes back with a note that says so, and a page too large to hand on is charged and says so in its entry. A read that fails as a whole after some of its pages were read is still charged for those pages. A call you cancel, or one your deadline cuts, still runs to its end on Plexon and is charged for what it found, so give a read time to finish: a page can take up to 30 seconds.
 
 The food lookup and each Medical Reference tool cost 0.1 credit for every call they served, a lookup that found nothing included. A call the tool turned away with a sentence, a source that was busy and a fault on Plexon's side cost nothing. Listing is free, and a search answers in about a second. The tool's answer does not carry its cost: each charged call is one row of the account's history, with the task `nutrition`, `medical`, `web_search`, `read_url`, `ocr` or `knowledge`. The two knowledge tools are the exception and name their fee in the answer. A call can be refused before it runs, as a `*plexon.Error` with the key `feature_not_included`, `credits_exhausted`, `credits_in_use`, `credits_unavailable` or `rate_limited`.
@@ -312,7 +314,7 @@ if err != nil {
 fmt.Println(doc.ID, doc.Status, doc.Passages, doc.Unchanged)
 ```
 
-A file with the same folder and name as a document of the store replaces it and keeps its id. When that document is ready and the bytes, the media type and the encoding are the same too, nothing is written and `doc.Unchanged` is true, so sending a whole folder again after one edit rewrites only the file that changed. A file that failed is read again, and refused again.
+A file with the same folder and name as a document of the store replaces it and keeps its id. When that document is ready and the bytes, the media type and the encoding are the same too, nothing is written and `doc.Unchanged` is true, so sending a whole folder again after one edit rewrites only the file that changed. One exception: after a change of Plexon's reader, the first upload of the same bytes reads the document again and answers as a replace, with the same id. A file that failed is read again, and refused again.
 
 The library reads the whole file into memory before it sends it, and refuses one over `plexon.MaxKnowledgeFileBytes` (50 MB) without sending it. The server takes 25 MB unless Plexon changed that. It can also hold an upload for up to 30 seconds waiting for a free slot and up to 60 seconds reading the file, so give the context about two minutes beyond the transfer.
 
@@ -339,7 +341,7 @@ if errors.As(err, &notUTF8) {
 }
 ```
 
-The refusal leaves a failed document in the store (`notUTF8.DocumentID`). It counts against your company's storage until the next upload of the same folder and name replaces it, or until you delete it with `DeleteKnowledgeDocument(ctx, store.ID, notUTF8.DocumentID)`. A scan refused the same way stays too. The other refusals worth knowing:
+The refusal leaves a failed document in the store (`notUTF8.DocumentID`). It counts against your company's storage until the next upload of the same folder and name replaces it, or until you delete it with `DeleteKnowledgeDocument(ctx, store.ID, notUTF8.DocumentID)`. A scan refused the same way stays too. One case leaves nothing: when the store already holds a ready reading of the same bytes under the same path and name, the refusal changes nothing and carries no id. The other refusals worth knowing:
 
 - A PDF whose pages are images, a scan with no text in it, is refused with a `*plexon.KnowledgeScannedError`.
 - `ErrKnowledgeFileTooLarge` is a file over 25 MB unless Plexon changed that (`LimitName` is `bytes`), or one over a limit of the reader, such as `pages` or `cells`. Show the server's `Message`: for a workbook it says to upload the sheet as csv.
@@ -370,7 +372,7 @@ if err != nil {
 fmt.Println(res.Imported, res.Skipped, len(res.Failed), res.RemovedUpstream)
 ```
 
-The OpenAI key is used for that one run and kept nowhere. The vector store's id becomes an alias of the new store, so code that named the vector store can go on naming it. A second import of the same vector store is a sync: files the store already holds are skipped and new ones added, and with `Prune` the documents whose file is gone from OpenAI are deleted. Documents you uploaded yourself are never touched. A run has 10 minutes. Files that could not be stored are in `Failed`, each with a sentence. `Done == false` has two causes, and neither is an error. The 10 minutes ran out: call again and it picks up the rest (`Store` can be nil then). Or a limit stopped it, your company's storage, the store's size or its 10,000 documents: the reason is the last entry of `Failed`, and every later run stops at the same file until you make room. That is why the loop above ends when a run stored nothing.
+The OpenAI key is used for that one run and kept nowhere. The vector store's id becomes an alias of the new store, so code that named the vector store can go on naming it. A second import of the same vector store is a sync: files the store already holds are skipped and new ones added, and with `Prune` the documents whose file is gone from OpenAI are deleted. After a change of Plexon's reader the first sync reads every file again and counts it as imported; the one after it skips them. Documents you uploaded yourself are never touched. A run has 10 minutes. Files that could not be stored are in `Failed`, each with a sentence. `Done == false` has two causes, and neither is an error. The 10 minutes ran out: call again and it picks up the rest (`Store` can be nil then). Or a limit stopped it, your company's storage, the store's size or its 10,000 documents: the reason is the last entry of `Failed`, and every later run stops at the same file until you make room. That is why the loop above ends when a run stored nothing.
 
 ### Searching and reading
 
@@ -414,6 +416,45 @@ The members you set pick one of five reads, and `Kind()` says which came back:
 A list comes 200 entries to a page, with `Total` and a `Note` that names the next page. A ref stops working when its document changes; search again for a fresh one. A refusal, a store your company does not have or a ref that no longer resolves, is a `*plexon.ToolError` with the tool's sentence.
 
 The model can use the two tools as well. `HostedTools` lists them with the others and `RunToolCall` forwards the calls the model makes. The model names the stores itself, so a server that must fix which store a visitor can reach overwrites `stores` in a search's arguments before it forwards the call. A read needs its own fence, because a ref carries its store inside it: set `store` on a read that has no ref, and pass an answer on only when it names your store. [The example](#the-example) does both.
+
+### Passages with the question
+
+A chat call can also do the search itself. Set `Knowledge` and the server searches your stores for the question before the model reads it, then hands the passages it found to the model with that question:
+
+```go
+resp, err := acct.Chat(ctx, plexon.ChatRequest{
+	Messages:  conv.Messages(),
+	Knowledge: &plexon.KnowledgeAsk{Stores: []string{"kayak-club"}},
+})
+if err != nil {
+	return err
+}
+for _, p := range resp.Knowledge.Passages {
+	fmt.Println(p.Store, p.Document, strings.Join(p.Path, " > "))
+}
+```
+
+Send it beside the two knowledge tools. We asked 50 questions about a company's own documents through the real chat route, three ways, and a model that could not tell which way wrote an answer marked each one:
+
+| Way | Right of 50 | Mean seconds | Median seconds | Model calls a turn | Credits a turn |
+|---|---:|---:|---:|---:|---:|
+| The two tools, the model searches | 48 | 7.9 | 5.3 | 2.66 | 0.50 |
+| `Knowledge` alone, no tools | 34 | 2.7 | 2.6 | 1.00 | 0.16 |
+| `Knowledge` beside the two tools | 48 | 5.4 | 3.0 | 1.66 | 0.37 |
+
+Beside the tools the model answers at once when the passages hold the answer (31 of the 50 turns took one model call), and searches again in its own words when they do not, if your instructions tell it to: a model that is handed passages tends to answer from them, also when they do not hold it. Alone, the search runs on the question's own words, so it misses a question worded far from the documents and one asked in another language: 2 of 8 paraphrased questions came back right, and 3 of 7 Greek questions on English documents. Alone is enough when the questions use the documents' own words, or when your own code writes the `Query`.
+
+An empty `KnowledgeAsk{}`, or one whose `Stores` is empty, searches every store of your company, so set `Stores` from a value you have checked: an empty list never narrows the search. A blank name in `Stores` is refused. `Query` replaces the text searched for, which is otherwise the last user message (a message with no text needs it for a search to run), and `MaxResults` (1 to 20, 6 by default) and `MaxChars` (500 to 20,000 characters, 6,000 by default) cap what is handed over.
+
+The passages are added after the question, on the last user message, and never kept in the history: your conversation does not hold them and there is nothing to send back. The server searches again on every call that carries the field. `Knowledge` can ride beside the two knowledge tools in `Tools`, so a question the passages do not answer falls back to a search the model runs itself. On a stream the same usage arrives once, as a `ChatKnowledge` event before the first piece of the reply, and `Collect` puts it on the response.
+
+It costs 0.1 credit, inside that call's `Metered`. A search that found nothing is still served and still charged. The fee is charged once per question, on every call that is not a tool-cycle continuation: a call is a continuation when a tool message follows its last user message, and it searches again for free. A call that ends on a prefilled assistant message pays. A tool cycle that your own code ends with a user-role instruction pays again on that call, and the passages then follow that instruction, so send `Query` with the question on such a call or leave `Knowledge` out of it.
+
+`resp.Knowledge.Served` is false when the search did not run: `Reason` is `KnowledgeUnavailable` (a fault on the server), `KnowledgeBusy` (the search ran out of time) or `KnowledgeReasonNoQuery` (`Query` is empty and the last user message has no text, a picture alone, so there was nothing to search for). The turn was then answered without passages, and no fee was charged.
+
+The field needs a company key. The server refuses it with `ErrValidation` and one sentence, before anything is spent, on a call made with a user key, in summarizer mode, beside `WebTools`, on a call with no user message, on a call that makes a picture, with a blank store name, with a value out of range, and when the stores to search are more, or larger, than one search holds (also when `Stores` is left out on a company with more than 16 stores). A message with no text is not refused: it is served, not searched, with `KnowledgeReasonNoQuery`. A store your company does not have answers `ErrKnowledgeStoreNotFound`; a store made in the last minute can still answer it from another instance, so try again. The library sends the field as you set it and leaves those checks to the server.
+
+A repair request (`SchemaError.RepairRequest`) carries no `Knowledge`: its last message is the repair instruction, so a search would look for those words and charge the fee again. Set it again, with `Query`, if the repair needs the passages; that call pays the fee again.
 
 ### What it costs, and what Plexon keeps
 
@@ -527,7 +568,7 @@ go run ./_examples/company-chat -key plx_c_...
 
 Add `-web` to let it search the web and read links. The help desk then offers the web search and the page reader beside the food lookup it always holds, and the model picks by the question. A switch on the page sends a message down the one-call `WebTools` path instead, and the page shows the steps as they happen, the sources and the citations.
 
-Add `-knowledge <store>` and the help desk also offers the two knowledge tools, fixed to that one store; [the example's own README](_examples/company-chat/README.md) says the rest.
+Add `-knowledge <store>` and the help desk also offers the two knowledge tools, fixed to that one store, with `Knowledge` set to the same store on every call; [the example's own README](_examples/company-chat/README.md) says the rest.
 
 ## Options
 
@@ -554,7 +595,7 @@ PLEXON_BASE_URL=https://server.plexon.ai PLEXON_COMPANY_KEY=plx_c_... go test -r
 
 Add `PLEXON_LIVE_MEDIA=1` to also make one picture, one clip and one song (about one dollar in credits), `PLEXON_LIVE_MONEY=1` to move one dollar from the reserve to the pool and one to an account, and to test desktop access (it reads every desktop access route; only when your company's switch is off does it also change every setting and put it back, and `PLEXON_LIVE_GROUP` then names a group whose amount is changed too; with the switch on it changes nothing), and `PLEXON_LIVE_WEB=1` to run a search turn, a link read, a turn without web tools and one request the server refuses, then list the hosted tools and call `plexon_web_search` once and `plexon_read_url` once on one page (0.24 credits for the two tool calls, on top of the chat turns). `PLEXON_LIVE_STRUCTURED=1` runs one turn with a `ResponseFormat` and one with `ToolChoiceNone`; both fail against a server that does not serve them yet. It also runs one report turn with a larger schema (twelve required members, an enum, a nested list): it logs whether the answer matched, its problems and its charge, sends one repair request when it did not match, and never fails on a mismatch.
 
-`PLEXON_LIVE_KNOWLEDGE=1` makes one knowledge store of its own, renames it, uploads a markdown file, a Greek text in windows-1253 (refused, then sent again with its encoding), a scanned PDF and a zip, checks the refusals and the not-found answers, then makes six served calls of the two knowledge tools (0.6 credits) and deletes the store, even when a step failed. It never touches a store it did not make. The tool calls go to the account `plexon-go-live`, one fixed handle, so only the first run makes an account on the server; set `PLEXON_LIVE_HANDLE` to use one you already have.
+`PLEXON_LIVE_KNOWLEDGE=1` makes one knowledge store of its own, renames it, uploads a markdown file, a Greek text in windows-1253 (refused, then sent again with its encoding), a scanned PDF and a zip, checks the refusals and the not-found answers, then makes six served calls of the two knowledge tools (0.6 credits) and one chat call with `Knowledge` naming that store (the model's cost plus 0.1 credit) and deletes the store, even when a step failed. It never touches a store it did not make. The tool calls go to the account `plexon-go-live`, one fixed handle, so only the first run makes an account on the server; set `PLEXON_LIVE_HANDLE` to use one you already have.
 
 ## License
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -85,12 +86,55 @@ func TestHostedToolsDecodesTheWebToolsList(t *testing.T) {
 				t.Errorf("%s in the chat shape: %s\nwant schema %s", tl.Name, b, want.Result.Tools[i].InputSchema)
 			}
 		}
-		if !slices.Equal(names, []string{"plexon_nutrition", "plexon_read_url", "plexon_web_search"}) {
-			t.Fatalf("tools = %v", names)
+		var wantNames []string
+		for _, w := range want.Result.Tools {
+			wantNames = append(wantNames, w.Name)
 		}
+		if !slices.Equal(names, wantNames) {
+			t.Fatalf("tools = %v\nwant %v", names, wantNames)
+		}
+		for _, w := range []string{"plexon_nutrition", "plexon_read_url", "plexon_web_search"} {
+			if !slices.Contains(names, w) {
+				t.Errorf("%s is not listed", w)
+			}
+		}
+		checkKnowledgeTool(t, tools, plexon.KnowledgeSearchTool, []string{"max_results", "queries", "query", "stores"}, []string{"query"})
+		checkKnowledgeTool(t, tools, plexon.KnowledgeReadTool, []string{"after", "before", "document", "max_chars", "page", "ref", "store"}, nil)
 	}
 	if n := len(fs.Requests()); n != 1 {
 		t.Errorf("the list was fetched %d times", n)
+	}
+}
+
+// checkKnowledgeTool fails the test unless the list holds the named tool with
+// exactly these arguments, of which exactly these are required. The list is
+// the server's own file, so a renamed tool or argument turns this red.
+func checkKnowledgeTool(t *testing.T, tools []plexon.HostedTool, name string, args, required []string) {
+	t.Helper()
+	i := slices.IndexFunc(tools, func(tl plexon.HostedTool) bool { return tl.Name == name })
+	if i < 0 {
+		t.Errorf("%s is not listed", name)
+		return
+	}
+	b, err := json.Marshal(tools[i].Tool())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tool struct {
+		InputSchema struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+			Required   []string                   `json:"required"`
+		} `json:"inputSchema"`
+	}
+	if err := json.Unmarshal(b, &tool); err != nil {
+		t.Fatal(err)
+	}
+	got := slices.Sorted(maps.Keys(tool.InputSchema.Properties))
+	if !slices.Equal(got, args) {
+		t.Errorf("%s takes %v, want %v", name, got, args)
+	}
+	if !slices.Equal(tool.InputSchema.Required, required) {
+		t.Errorf("%s requires %v, want %v", name, tool.InputSchema.Required, required)
 	}
 }
 

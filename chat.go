@@ -451,6 +451,14 @@ type ChatRequest struct {
 	// or all false, asks for nothing. See [WebTools] for what each costs.
 	WebTools *WebTools
 
+	// Knowledge searches your company's knowledge stores for the question
+	// and hands the passages to the model with it, for 0.1 credit once per
+	// question. Nil asks for nothing; a non-nil empty value searches every
+	// store of your company. See [KnowledgeAsk]. A repair request
+	// ([SchemaError.RepairRequest]) carries no Knowledge; set it again, with
+	// Query, if the repair needs the passages; that call pays the fee again.
+	Knowledge *KnowledgeAsk
+
 	// ResponseStyle is "concise" or "detailed".
 	ResponseStyle string
 	// InputModality is "voice" for short replies that read well aloud.
@@ -602,6 +610,8 @@ type chatWire struct {
 	InputModality        string      `json:"input_modality,omitempty"`
 	Examples             []Example   `json:"examples,omitempty"`
 	WebTools             *WebTools   `json:"web_tools,omitempty"`
+	// Knowledge follows web_tools: the C# library sends the same order.
+	Knowledge *KnowledgeAsk `json:"knowledge,omitempty"`
 	// ResponseFormat stays the last key: the C# library sends the same body.
 	ResponseFormat *responseFormatWire `json:"response_format,omitempty"`
 
@@ -636,6 +646,7 @@ func (r ChatRequest) wire(stream bool) (chatWire, error) {
 	if r.WebTools.asks() {
 		w.WebTools = r.WebTools
 	}
+	w.Knowledge = r.Knowledge
 	if r.ResponseFormat != nil {
 		f, s, err := r.ResponseFormat.wire()
 		if err != nil {
@@ -702,6 +713,10 @@ type ChatResponse struct {
 	// that was cut it holds the counts of the last usage event that arrived,
 	// which for a turn cut early are the first event's zeros.
 	Web *WebUsage `json:"web,omitempty"`
+
+	// Knowledge is what a call with [ChatRequest.Knowledge] found and handed
+	// to the model. It is nil on a call that did not ask.
+	Knowledge *KnowledgeUsage `json:"knowledge,omitempty"`
 
 	Marketplaces []string `json:"-"`
 
@@ -797,6 +812,10 @@ const (
 	// ChatCitation carries one citation in Citation. It follows the text it
 	// supports.
 	ChatCitation ChatEventType = "citation"
+	// ChatKnowledge carries, in Knowledge, what a turn with
+	// [ChatRequest.Knowledge] found. It arrives once, before the first piece
+	// of the reply.
+	ChatKnowledge ChatEventType = "knowledge"
 )
 
 // ChatEvent is one event of a streamed turn.
@@ -814,6 +833,8 @@ type ChatEvent struct {
 	WebTool  *WebStep
 	Sources  []Source
 	Citation *Citation
+	// Knowledge rides a knowledge event. It is the event's own copy.
+	Knowledge *KnowledgeUsage
 }
 
 // ToolCallPiece is one piece of a streamed tool call.
@@ -862,6 +883,7 @@ type chatFrame struct {
 	WebTool        *WebStep        `json:"web_tool"`
 	Sources        []Source        `json:"sources"`
 	Citation       *Citation       `json:"citation"`
+	Knowledge      *KnowledgeUsage `json:"knowledge"`
 }
 
 // ChatStream sends one turn and answers its events as they arrive.
@@ -905,6 +927,9 @@ func (a *Account) ChatStream(ctx context.Context, req ChatRequest) (*ChatStream,
 		cs.started = true
 		// The events get their own copies: a caller that edits one must not
 		// change the gathered answer.
+		if whole.Knowledge != nil {
+			s.queue = append(s.queue, ChatEvent{Type: ChatKnowledge, Knowledge: copyKnowledge(whole.Knowledge)})
+		}
 		if len(whole.Sources) > 0 {
 			s.queue = append(s.queue, ChatEvent{Type: ChatSources, Sources: slices.Clone(whole.Sources)})
 		}
@@ -1004,6 +1029,14 @@ func (cs *ChatStream) decode(typ string, data []byte) (ChatEvent, bool, error) {
 		}
 		cs.resp.Citations = append(cs.resp.Citations, *f.Citation)
 		return ChatEvent{Type: ChatCitation, Citation: f.Citation}, true, nil
+	case ChatKnowledge:
+		// Sent once per call; a later frame would not replace the usage the
+		// model was handed.
+		if f.Knowledge == nil || cs.resp.Knowledge != nil {
+			return ChatEvent{}, false, nil
+		}
+		cs.resp.Knowledge = f.Knowledge
+		return ChatEvent{Type: ChatKnowledge, Knowledge: copyKnowledge(f.Knowledge)}, true, nil
 	case ChatMetered:
 		if f.Metered == nil {
 			return ChatEvent{}, false, nil
@@ -1074,8 +1107,8 @@ func (cs *ChatStream) addToolPiece(id, name, args string) {
 // with [WebTools] the sources, the citations and the last usage event's web
 // counts. After a stream that failed it holds the part that arrived; see
 // [ChatResponse.Web] for what its counts are then. The sources and citations
-// are copies, and so are the tool calls and the web counts: editing them does
-// not change what the stream gathers.
+// are copies, and so are the tool calls, the web counts and the knowledge
+// usage: editing them does not change what the stream gathers.
 //
 // The reply is the text as it arrived, with only the end-of-answer marker
 // cut, even on a turn with a [ResponseFormat]: Response does not take off a
@@ -1089,6 +1122,7 @@ func (cs *ChatStream) Response() *ChatResponse {
 	out.Sources = slices.Clone(cs.resp.Sources)
 	out.Citations = slices.Clone(cs.resp.Citations)
 	out.Web = copyWeb(cs.resp.Web)
+	out.Knowledge = copyKnowledge(cs.resp.Knowledge)
 	out.Response = cs.text.String()
 	if !cs.started {
 		// Only a prefix of the marker ever arrived: it was the whole reply.
@@ -1167,6 +1201,8 @@ func (e *SchemaError) Is(target error) bool { return target == ErrSchemaMismatch
 // (left out when there was none or its text is empty), then one user message
 // that names every problem. Every other field is as it was, the same
 // ResponseFormat included, and req's own Messages slice is not touched.
+// A repair request carries no Knowledge; set it again, with Query, if the
+// repair needs the passages; that call pays the fee again.
 //
 // The library sends nothing. Sending the repair request is a second call,
 // charged like the first, and the choice is yours. An empty answer is the
@@ -1178,6 +1214,9 @@ func (e *SchemaError) RepairRequest(req ChatRequest) ChatRequest {
 		msgs = append(msgs, AssistantText(e.Response.Response))
 	}
 	req.Messages = append(msgs, UserText(repairText(e.Problems)))
+	// The last message is the repair instruction: a search for its words
+	// finds nothing useful and would charge the question's fee again.
+	req.Knowledge = nil
 	return req
 }
 

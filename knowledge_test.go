@@ -120,6 +120,7 @@ func TestKnowledgeErrorKeysMatchTheirValues(t *testing.T) {
 		{400, plexon.KeyOpenAIKeyRefused, plexon.ErrOpenAIKeyRefused},
 		{404, plexon.KeyOpenAIVectorStoreNotFound, plexon.ErrOpenAIVectorStoreNotFound},
 		{502, plexon.KeyOpenAIUnreachable, plexon.ErrOpenAIUnreachable},
+		{400, plexon.KeyInvalidRequest, &plexon.Error{Key: plexon.KeyInvalidRequest}},
 	} {
 		t.Run(string(tc.key), func(t *testing.T) {
 			if tc.want == nil || tc.want.Key != tc.key {
@@ -146,7 +147,7 @@ func TestKnowledgeErrorKeysAreTheServerWords(t *testing.T) {
 		plexon.KeyKnowledgeFormatUnsupported, plexon.KeyKnowledgeFileUnreadable, plexon.KeyKnowledgeFileNotUTF8,
 		plexon.KeyKnowledgeFileScanned, plexon.KeyKnowledgeUploadTimeout, plexon.KeyKnowledgeBusy,
 		plexon.KeyKnowledgeUnavailable, plexon.KeyOpenAIKeyRefused, plexon.KeyOpenAIVectorStoreNotFound,
-		plexon.KeyOpenAIUnreachable,
+		plexon.KeyOpenAIUnreachable, plexon.KeyInvalidRequest,
 	}
 	want := []plexon.ErrorKey{
 		"knowledge_store_not_found", "knowledge_document_not_found", "knowledge_slug_taken",
@@ -154,7 +155,7 @@ func TestKnowledgeErrorKeysAreTheServerWords(t *testing.T) {
 		"knowledge_format_unsupported", "knowledge_file_unreadable", "knowledge_file_not_utf8",
 		"knowledge_file_scanned", "knowledge_upload_timeout", "knowledge_busy",
 		"knowledge_unavailable", "openai_key_refused", "openai_vector_store_not_found",
-		"openai_unreachable",
+		"openai_unreachable", "invalid_request",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("keys = %v", got)
@@ -764,6 +765,27 @@ func TestKnowledgeUploadWorkbookTooLargeIsPlain(t *testing.T) {
 	}
 }
 
+// A full store answers 400 invalid_request with the server's own sentence
+// (server/internal/knowledgestore/ingest.go, the document count check). It is
+// a plain error, and sending the same file again does not help.
+func TestKnowledgeUploadToAFullStoreIsInvalidRequest(t *testing.T) {
+	err := uploadAnswer(t, fakeserver.Error(400, "invalid_request", "A store can have at most 10,000 documents."))
+	pe, ok := err.(*plexon.Error)
+	if !ok {
+		t.Fatalf("err = %T %v", err, err)
+	}
+	want := plexon.Error{Status: 400, Key: plexon.KeyInvalidRequest, Message: "A store can have at most 10,000 documents."}
+	if !reflect.DeepEqual(*pe, want) {
+		t.Errorf("got  %#v\nwant %#v", *pe, want)
+	}
+	if !errors.Is(err, &plexon.Error{Key: "invalid_request"}) {
+		t.Error("errors.Is is false")
+	}
+	if pe.Retryable() {
+		t.Error("a full store reads as retryable")
+	}
+}
+
 // --- import ---------------------------------------------------------------
 
 // testOpenAIKey is an invented value; no real key is used anywhere.
@@ -900,7 +922,7 @@ func TestOpenAIImportNeverPrintsTheKey(t *testing.T) {
 		"%v":         fmt.Sprintf("%v", in),
 		"%+v":        fmt.Sprintf("%+v", in),
 		"%#v":        fmt.Sprintf("%#v", in),
-		"%s":         fmt.Sprintf("%s", in),
+		"%s":         fmt.Sprintf("%s", in), //lint:ignore S1025 the verb is what is tested
 		"%v pointer": fmt.Sprintf("%v", &in),
 		"%+v nested": fmt.Sprintf("%+v", struct{ In plexon.OpenAIImport }{in}),
 		"slog json":  jsonLog.String(),

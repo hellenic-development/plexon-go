@@ -432,17 +432,23 @@ func TestAToolThatFailsStillGetsAnAnswerAndTheLoopEnds(t *testing.T) {
 			if len(chats) != maxToolRounds+1 {
 				t.Fatalf("%d chat calls, want %d", len(chats), maxToolRounds+1)
 			}
-			last := chats[maxToolRounds].JSON(t)
-			if _, offered := last["mcp_tools"]; offered {
-				t.Error("the last round still offered tools")
+			// The last round sends what round one sent, the role and the
+			// tools, which keeps part of its opening in the prompt cache,
+			// and forbids a call with tool_choice none.
+			first, last := chats[0].JSON(t), chats[maxToolRounds].JSON(t)
+			if last["tool_choice"] != plexon.ToolChoiceNone {
+				t.Errorf("the last round's tool_choice = %v, want none", last["tool_choice"])
 			}
-			// The last round keeps the turn's role and is told to answer;
-			// every round before it sends the turn's role as it is.
-			if role := last["persona_system_prompt"]; role != tc.role+"\nNo more lookups on this turn: answer from what you already have." {
-				t.Errorf("the last round's role:\n%v", role)
+			if last["mcp_tools"] == nil || fmt.Sprint(last["mcp_tools"]) != fmt.Sprint(first["mcp_tools"]) {
+				t.Errorf("the last round's tools:\n%v\nwant round one's:\n%v", last["mcp_tools"], first["mcp_tools"])
 			}
-			if role := chats[maxToolRounds-1].JSON(t)["persona_system_prompt"]; role != tc.role {
-				t.Errorf("a round before the last changed the role:\n%v", role)
+			for i, c := range chats {
+				if role := roleOf(t, c); role != tc.role {
+					t.Errorf("round %d sent another role:\n%s", i, role)
+				}
+				if _, set := c.JSON(t)["tool_choice"]; set && i < maxToolRounds {
+					t.Errorf("round %d set tool_choice", i)
+				}
 			}
 			second := chats[1].JSON(t)["messages"].([]any)
 			if tool := second[2].(map[string]any); tool["role"] != "tool" || !strings.Contains(tool["content"].(string), "not available") {
@@ -450,6 +456,202 @@ func TestAToolThatFailsStillGetsAnAnswerAndTheLoopEnds(t *testing.T) {
 			}
 			if h := v.history(); len(h) != 0 {
 				t.Errorf("a turn that never answered stayed in the history: %+v", h)
+			}
+		})
+	}
+}
+
+// lastWord is the sentence that closes the tool loop, as the model reads it.
+const lastWord = "No more lookups on this turn: answer from what you already have."
+
+// The sentence that closes the loop rides the last tool result of the round
+// before the last, as its final line: no message is added, no user message
+// carries it, and no earlier round sends it. The history keeps it, so the
+// next turn sends the same bytes the last round sent.
+func TestTheLastWordRidesTheLastToolResult(t *testing.T) {
+	fs, shop := setupTools(t, false, nil)
+	ask := func(ids ...string) http.HandlerFunc {
+		frames := []string{}
+		for _, id := range ids {
+			frames = append(frames, toolCallFrame(id, "plexon_nutrition", `{}`))
+		}
+		return fakeserver.Stream(append(frames, `data:[DONE]`)...)
+	}
+	fs.On("POST /api/v1/chat", ask("call_1"), ask("call_2"), ask("call_3", "call_4"),
+		fakeserver.Stream(`data:{"type":"content","content":"About 370 kcal."}`, `data:[DONE]`))
+	v := newVisitor(t, shop)
+	if evs := v.say("Calories?"); evs[len(evs)-1].Type != "done" {
+		t.Fatalf("events:\n%s", trace(evs))
+	}
+	chats := chatRequests(fs)
+	if len(chats) != maxToolRounds+1 {
+		t.Fatalf("%d chat calls, want %d", len(chats), maxToolRounds+1)
+	}
+	for i, c := range chats[:maxToolRounds] {
+		if strings.Contains(string(c.Body), "No more lookups") {
+			t.Errorf("round %d already carried the last word", i)
+		}
+	}
+	msgs := chats[maxToolRounds].JSON(t)["messages"].([]any)
+	if len(msgs) != 1+3*2+1 {
+		t.Fatalf("the last round carried %d messages, want a question, two tool cycles of one call and one of two", len(msgs))
+	}
+	for _, m := range msgs {
+		if m := m.(map[string]any); m["role"] == "user" && strings.Contains(fmt.Sprint(m["content"]), "No more lookups") {
+			t.Errorf("a user message carried the last word: %v", m)
+		}
+	}
+	prev, final := msgs[len(msgs)-2].(map[string]any), msgs[len(msgs)-1].(map[string]any)
+	if final["role"] != "tool" || final["tool_call_id"] != "call_4" {
+		t.Fatalf("the last message is %v", final)
+	}
+	if want := prev["content"].(string) + "\n" + lastWord; final["content"] != want {
+		t.Errorf("the last tool result:\n%q\nwant:\n%q", final["content"], want)
+	}
+
+	v.say("Thanks")
+	next := chatRequests(fs)[maxToolRounds+1].JSON(t)["messages"].([]any)
+	if len(next) < len(msgs) || fmt.Sprint(next[:len(msgs)]) != fmt.Sprint(msgs) {
+		t.Errorf("the next turn does not open with what the last round sent:\n%v\nwant:\n%v", next, msgs)
+	}
+}
+
+// A model may call a tool in the last round anyway. None of the calls runs.
+// With words beside them the words are the answer, kept as a plain assistant
+// message the next turn can send; with none the turn fails and leaves no
+// trace.
+func TestALastRoundThatCallsAToolAnyway(t *testing.T) {
+	ask := fakeserver.Stream(toolCallFrame("call_1", "plexon_nutrition", `{}`), `data:[DONE]`)
+
+	t.Run("with words", func(t *testing.T) {
+		fs, shop := setupTools(t, false, nil)
+		fs.On("POST /api/v1/chat", ask, ask, ask,
+			fakeserver.Stream(`data:{"type":"content","content":"About 370 kcal."}`, toolCallFrame("call_9", "plexon_nutrition", `{}`), `data:[DONE]`),
+			fakeserver.Stream(`data:{"type":"content","content":"You are welcome."}`, `data:[DONE]`))
+		v := newVisitor(t, shop)
+		evs := v.say("Calories?")
+		if last := evs[len(evs)-1]; last.Type != "done" {
+			t.Fatalf("events:\n%s", trace(evs))
+		}
+		if n := len(toolCalls(fs)); n != maxToolRounds {
+			t.Errorf("%d tool calls ran, want %d: the last round's call must not run", n, maxToolRounds)
+		}
+		if h := v.history(); len(h) != 2 || h[1].Text != "About 370 kcal." {
+			t.Errorf("history = %+v", h)
+		}
+		v.say("Thanks")
+		next := chatRequests(fs)[maxToolRounds+1].JSON(t)["messages"].([]any)
+		kept := next[len(next)-2].(map[string]any)
+		if kept["role"] != "assistant" || kept["content"] != "About 370 kcal." || kept["tool_calls"] != nil {
+			t.Errorf("the kept answer is %v, want a plain assistant message", kept)
+		}
+	})
+
+	t.Run("without words", func(t *testing.T) {
+		fs, shop := setupTools(t, false, nil)
+		fs.On("POST /api/v1/chat", ask, ask, ask, ask,
+			fakeserver.Stream(`data:{"type":"content","content":"Hello."}`, `data:[DONE]`))
+		v := newVisitor(t, shop)
+		if last := v.say("Calories?"); last[len(last)-1].Type != "error" {
+			t.Fatalf("events:\n%s", trace(last))
+		}
+		if n := len(toolCalls(fs)); n != maxToolRounds {
+			t.Errorf("%d tool calls ran, want %d", n, maxToolRounds)
+		}
+		if h := v.history(); len(h) != 0 {
+			t.Errorf("history = %+v", h)
+		}
+		v.say("Hi")
+		if msgs := fs.Last().JSON(t)["messages"].([]any); len(msgs) != 1 {
+			t.Errorf("the failed turn left %d messages behind: %v", len(msgs)-1, msgs)
+		}
+	})
+}
+
+// Plexon's processing_failed, before the stream or as its error frame (which
+// carries no kind), is worth a retry: the customer reads that, and never the
+// shop's "call us" sentence for a turn the shop cannot fix.
+func TestAnAnswerPlexonCouldNotGiveIsWorthARetry(t *testing.T) {
+	const words = "Plexon could not answer this request. Try again in a few minutes."
+	for name, h := range map[string]http.HandlerFunc{
+		"before the stream":        fakeserver.Error(500, "processing_failed", words),
+		"in the stream":            fakeserver.Stream(`data:{"type":"error","error":"` + words + `","status":500,"is_done":true}`),
+		"in the stream, no status": fakeserver.Stream(`data:{"type":"error","error":"` + words + `","is_done":true}`),
+		"in the stream, its kind":  fakeserver.Stream(`data:{"type":"error","error":"` + words + `","kind":"processing_failed","is_done":true}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupTools(t, false, nil)
+			fs.On("POST /api/v1/chat", h)
+			evs := newVisitor(t, shop).say("Hi")
+			if last := evs[len(evs)-1]; last.Type != "error" || last.Text != "The assistant could not answer that. Try again in a few minutes." {
+				t.Errorf("events:\n%s", trace(evs))
+			}
+		})
+	}
+	// The other mappings stay: a refused key is the shop's to fix.
+	if got := customerMessage(&plexon.Error{Status: 401, Key: plexon.KeyUnauthorized}); got != "The assistant is not available right now. Call the shop on 555 0142." {
+		t.Errorf("a refused key reads %q", got)
+	}
+	if got := customerMessage(&plexon.Error{Status: 402, Key: plexon.KeyCreditsExhausted, InStream: true}); got != "The assistant is not available right now. Call the shop on 555 0142." {
+		t.Errorf("spent credits in the stream read %q", got)
+	}
+}
+
+// Every model busy on a stream ends with a 429 frame: kind processing_failed
+// from a server that names it, no kind from one before that. Both read busy,
+// as a 429 before the stream does.
+func TestABusyModelOnAStreamReadsBusy(t *testing.T) {
+	const words = "Plexon is busy right now. Try again in a few minutes."
+	for name, h := range map[string]http.HandlerFunc{
+		"before the stream":       fakeserver.Error(429, "rate_limited", "Too many calls.", "Retry-After: 1"),
+		"in the stream, its kind": fakeserver.Stream(`data:{"type":"error","error":"` + words + `","kind":"processing_failed","status":429,"retry_after":20,"is_done":true}`),
+		"in the stream, no kind":  fakeserver.Stream(`data:{"type":"error","error":"` + words + `","status":429,"retry_after":20,"is_done":true}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupTools(t, false, nil)
+			fs.On("POST /api/v1/chat", h)
+			evs := newVisitor(t, shop).say("Hi")
+			if last := evs[len(evs)-1]; last.Type != "error" || last.Text != "The assistant is busy. Try again in a moment." {
+				t.Errorf("events:\n%s", trace(evs))
+			}
+		})
+	}
+}
+
+// A turn whose calls all went through and that still has nothing to show (an
+// empty reply, or a model that asked for tools after it was told to answer)
+// is not a lost connection: the customer reads that it could not be answered.
+func TestATurnWithNoAnswerIsNotALostConnection(t *testing.T) {
+	ask := fakeserver.Stream(toolCallFrame("call_1", "plexon_nutrition", `{}`), `data:[DONE]`)
+	for name, replies := range map[string][]http.HandlerFunc{
+		"an empty reply":          {fakeserver.Stream(`data:[DONE]`)},
+		"asking for tools to end": {ask, ask, ask, ask},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupTools(t, false, nil)
+			fs.On("POST /api/v1/chat", replies...)
+			evs := newVisitor(t, shop).say("Calories?")
+			if last := evs[len(evs)-1]; last.Type != "error" || last.Text != "The assistant could not answer that. Try again in a few minutes." {
+				t.Errorf("events:\n%s", trace(evs))
+			}
+		})
+	}
+}
+
+// A chat call Plexon refuses for the knowledge field (the store was deleted
+// after the help desk started, or the field itself is wrong) is the shop's to
+// fix, so the customer reads the shop's line.
+func TestAKnowledgeFieldPlexonRefusesReadsTheShopsLine(t *testing.T) {
+	for name, h := range map[string]http.HandlerFunc{
+		"the store is gone": fakeserver.Error(404, "knowledge_store_not_found", "No knowledge store with that id."),
+		"the field":         fakeserver.Error(400, "validation_error", "knowledge.stores: at most 16 stores."),
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupKnowledge(t, false, kayaks, nil)
+			fs.On("POST /api/v1/chat", h)
+			evs := newVisitor(t, shop).say("How much is a kayak?")
+			if last := evs[len(evs)-1]; last.Type != "error" || last.Text != "The assistant is not available right now. Call the shop on 555 0142." {
+				t.Errorf("events:\n%s", trace(evs))
 			}
 		})
 	}
@@ -1979,7 +2181,7 @@ func TestTheToolsOfferedAreAFixedList(t *testing.T) {
 // The knowledge lines, written out as the role carries them for kayaks.
 const (
 	knowledgeLines = `Beside the shop facts you may also use the shop's stored documents, "Harbour Kayaks handbook". The shop facts come first.
-For any question the shop facts do not answer, search the documents with the plexon_knowledge_search tool before you answer or say you do not know. Write query as a standalone phrase in the language the documents are written in, and put other wordings in queries.
+Passages of the documents found for the customer's message come with it. For any question the shop facts do not answer, answer from those passages when they hold the answer; when they do not, search the documents with the plexon_knowledge_search tool before you answer or say you do not know. Write query as a standalone phrase in the language the documents are written in, and put other wordings in queries.
 When a result is cut short or you need the text around it, read around it with the plexon_knowledge_read tool and the result's ref.
 When an answer comes from the documents, say which document.`
 	knowledgeEnd = `When the documents do not answer the question either, say so and suggest calling the shop.`
@@ -1999,7 +2201,7 @@ Say where each answer came from: the shop facts, or the page you found it on.`
 )
 
 // With -knowledge the role names the store by its name and widens "only the
-// shop facts"; the last round keeps it and is told to answer. Without the
+// shop facts"; the last round sends it unchanged. Without the
 // flag the role is the one it always was, though Plexon lists the knowledge
 // tools.
 func TestTheKnowledgeRole(t *testing.T) {
@@ -2026,7 +2228,7 @@ func TestTheKnowledgeRole(t *testing.T) {
 			if role := roleOf(t, chats[0]); role != tc.want {
 				t.Errorf("the role:\n%s\nwant:\n%s", role, tc.want)
 			}
-			if role := roleOf(t, chats[maxToolRounds]); role != tc.want+"\n"+"No more lookups on this turn: answer from what you already have." {
+			if role := roleOf(t, chats[maxToolRounds]); role != tc.want {
 				t.Errorf("the last round's role:\n%s", role)
 			}
 			if tc.store == nil {
@@ -2431,6 +2633,23 @@ func TestAServedSearchReachesTheModelWithoutItsFee(t *testing.T) {
 	}
 }
 
+// The model reads a page as the .NET example writes it: the " > " the server
+// joins a path with stays as it is, not >, and no newline is added.
+func TestAReadPageReachesTheModelAsWritten(t *testing.T) {
+	fs, shop := setupKnowledge(t, false, kayaks, map[string]http.HandlerFunc{
+		plexon.KnowledgeReadTool: fakeserver.JSON(200, golden(t, "hosted_knowledge_read_page_result.json")),
+	})
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(toolCallFrame("call_1", plexon.KnowledgeReadTool, `{}`), `data:[DONE]`),
+		fakeserver.Stream(`data:{"type":"content","content":"Here."}`, `data:[DONE]`))
+	newVisitor(t, shop).say("What do you have?")
+	msg := toolMessage(t, fs)
+	const start = `{"store":"harbour-kayaks","document":"rentals/price-list.md","pages":1,"page":1,"text":"price-list > Prices\n`
+	if !strings.HasPrefix(msg, start) || strings.HasSuffix(msg, "\n") {
+		t.Errorf("the model read:\n%s\nwant it to start:\n%s", msg, start)
+	}
+}
+
 // A searched turn: a step before each call, the passages each served call
 // found after it, each passage once, and a reload shows the same list.
 func TestKnowledgeStepsAndPassagesReachThePageInOrder(t *testing.T) {
@@ -2603,5 +2822,173 @@ func TestThePageReadsThePassages(t *testing.T) {
 	}
 	if !strings.Contains(string(html), `id="dev-store"`) {
 		t.Error(`index.html holds no dev-store row`)
+	}
+}
+
+// --- The knowledge field beside the tools -------------------------------------
+
+// knowledgeFrame is the knowledge event of a chat stream that found the
+// passages given, or served false with reason when reason is not "".
+func knowledgeFrame(t *testing.T, reason string, passages ...plexon.KnowledgeUsagePassage) string {
+	t.Helper()
+	k := plexon.KnowledgeUsage{Served: reason == "", Passages: passages, Reason: plexon.KnowledgeReason(reason)}
+	if k.Passages == nil {
+		k.Passages = []plexon.KnowledgeUsagePassage{}
+	}
+	for _, p := range passages {
+		k.Chars += p.Chars
+	}
+	b, err := json.Marshal(map[string]any{"type": "knowledge", "knowledge": k})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "data:" + string(b)
+}
+
+var priceList = plexon.KnowledgeUsagePassage{Ref: "kp_kayak_single_hour", Store: "harbour-kayaks", Document: "rentals/price-list.md", Path: []string{"Prices", "Single kayak"}, Chars: 44}
+var rulesPassage = plexon.KnowledgeUsagePassage{Ref: "kp_rules_channel", Store: "harbour-kayaks", Document: "rules.md", Path: []string{"On the water"}, Chars: 120}
+
+// knowledgeAskOf answers the knowledge member of a chat call, nil when the
+// call carried none.
+func knowledgeAskOf(t *testing.T, r fakeserver.Request) any {
+	t.Helper()
+	return r.JSON(t)["knowledge"]
+}
+
+// With -knowledge every call of a turn carries the field with the one store's
+// id, the question call, each tool round and the last round, beside the two
+// knowledge tools. Without the flag no call carries it, and neither does a
+// one-call web turn on a -knowledge server (Plexon refuses the field beside
+// web tools).
+func TestEveryCallOfAKnowledgeTurnCarriesTheField(t *testing.T) {
+	for name, tc := range map[string]struct {
+		web   bool
+		store *knowledgeStore
+	}{
+		"knowledge":         {false, kayaks},
+		"knowledge and web": {true, kayaks},
+		"no flags":          {false, nil},
+		"web":               {true, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupKnowledge(t, tc.web, tc.store, map[string]http.HandlerFunc{
+				"plexon_nutrition": fakeserver.Error(429, "rate_limited", "Too many calls.", "Retry-After: 1"),
+			})
+			fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"tool_call","tool_id":"call_1","name":"plexon_nutrition","args":"{}"}`, `data:[DONE]`))
+			newVisitor(t, shop).say("Calories?")
+			chats := chatRequests(fs)
+			if len(chats) != maxToolRounds+1 {
+				t.Fatalf("%d chat calls", len(chats))
+			}
+			for i, c := range chats {
+				got := knowledgeAskOf(t, c)
+				if tc.store == nil {
+					if got != nil {
+						t.Errorf("call %d carried knowledge %v without -knowledge", i, got)
+					}
+					continue
+				}
+				if fmt.Sprint(got) != "map[stores:["+kayaks.ID+"]]" {
+					t.Errorf("call %d carried knowledge %v", i, got)
+				}
+				if !slices.Contains(toolNames(t, c), plexon.KnowledgeSearchTool) {
+					t.Errorf("call %d carried the field without the knowledge tools: %v", i, toolNames(t, c))
+				}
+			}
+		})
+	}
+
+	fs, shop := setupKnowledge(t, true, kayaks, nil)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"content","content":"Hello."}`, `data:[DONE]`))
+	newVisitor(t, shop).sayWith(map[string]any{"message": "Hi", "web": map[string]bool{"one_call": true}})
+	chats := chatRequests(fs)
+	if len(chats) != 1 || chats[0].JSON(t)["web_tools"] == nil {
+		t.Fatalf("the one-call turn made %d calls", len(chats))
+	}
+	if got := knowledgeAskOf(t, chats[0]); got != nil {
+		t.Errorf("a one-call web turn carried knowledge %v", got)
+	}
+}
+
+// A picture sent with no words has nothing to search for, so no call of its
+// turn asks for knowledge, the tool rounds and the last round included.
+func TestAPictureAloneAsksForNoKnowledge(t *testing.T) {
+	fs, shop := setupKnowledge(t, false, kayaks, map[string]http.HandlerFunc{
+		"plexon_nutrition": fakeserver.Error(429, "rate_limited", "Too many calls.", "Retry-After: 1"),
+	})
+	fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"tool_call","tool_id":"call_1","name":"plexon_nutrition","args":"{}"}`, `data:[DONE]`))
+	newVisitor(t, shop).sayWith(map[string]any{"message": "", "images": []string{tinyPNG}})
+	chats := chatRequests(fs)
+	if len(chats) != maxToolRounds+1 {
+		t.Fatalf("%d chat calls", len(chats))
+	}
+	for i, c := range chats {
+		if got := knowledgeAskOf(t, c); got != nil {
+			t.Errorf("call %d of a picture alone carried knowledge %v", i, got)
+		}
+	}
+}
+
+// What the field did shows as one step before the answer, as a tool call
+// does: the passages read, nothing found, or a store that could not be
+// searched. The turn's cost is the metered frames, which hold the fee.
+func TestTheFieldsLineReachesThePage(t *testing.T) {
+	for name, tc := range map[string]struct {
+		frame string
+		want  string
+	}{
+		"served":      {knowledgeFrame(t, "", priceList, rulesPassage), "step:Read 2 passages from Harbour Kayaks handbook\n"},
+		"one":         {knowledgeFrame(t, "", priceList), "step:Read 1 passage from Harbour Kayaks handbook\n"},
+		"nothing":     {knowledgeFrame(t, ""), "step:Found no passage in Harbour Kayaks handbook for the question\n"},
+		"not served":  {knowledgeFrame(t, "busy"), "step:Harbour Kayaks handbook could not be searched\n"},
+		"unavailable": {knowledgeFrame(t, string(plexon.KnowledgeUnavailable)), "step:Harbour Kayaks handbook could not be searched\n"},
+		// A reason Plexon adds later still reads as a store that failed.
+		"a new reason": {knowledgeFrame(t, "some_new_reason"), "step:Harbour Kayaks handbook could not be searched\n"},
+		// Nothing to search for is not a store that failed: no line.
+		"no query": {knowledgeFrame(t, string(plexon.KnowledgeReasonNoQuery)), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fs, shop := setupKnowledge(t, false, kayaks, nil)
+			fs.On("POST /api/v1/chat", fakeserver.Stream(tc.frame, `data:{"type":"content","content":"18 euros an hour."}`,
+				`data:{"type":"metered","metered":{"cost":0,"cost_microcredits":150000,"rate_card":"peak","purchased":0}}`, `data:[DONE]`))
+			evs := newVisitor(t, shop).say("How much is a kayak?")
+			want := tc.want + "delta\ndone"
+			if got := trace(evs); got != want {
+				t.Errorf("events:\n%s\nwant:\n%s", got, want)
+			}
+			if done := evs[len(evs)-1]; done.Cost != 0.15 {
+				t.Errorf("the turn's cost = %v, want the metered 0.15", done.Cost)
+			}
+		})
+	}
+}
+
+// A turn whose first call answers from the passages makes one model call and
+// runs no tool. A turn that searches again gets the line once: the tool round
+// reads the same passages again, for free, and says nothing new.
+func TestAnAnswerFromThePassagesMakesOneModelCall(t *testing.T) {
+	fs, shop := setupKnowledge(t, false, kayaks, nil)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(knowledgeFrame(t, "", priceList), `data:{"type":"content","content":"18 euros an hour, from rentals/price-list.md."}`, `data:[DONE]`))
+	v := newVisitor(t, shop)
+	v.say("How much is a single kayak?")
+	if n, calls := len(chatRequests(fs)), len(toolCalls(fs)); n != 1 || calls != 0 {
+		t.Errorf("%d model calls and %d tool calls, want 1 and 0", n, calls)
+	}
+	if h := v.history(); len(h) != 2 || h[1].Text != "18 euros an hour, from rentals/price-list.md." {
+		t.Errorf("history = %+v", h)
+	}
+
+	fs, shop = setupKnowledge(t, false, kayaks, nil)
+	fs.On("POST /api/v1/chat",
+		fakeserver.Stream(knowledgeFrame(t, ""), toolCallFrame("call_1", plexon.KnowledgeSearchTool, `{"query":"single kayak price"}`), `data:[DONE]`),
+		fakeserver.Stream(knowledgeFrame(t, ""), `data:{"type":"content","content":"18 euros an hour."}`, `data:[DONE]`))
+	evs := newVisitor(t, shop).say("What does one boat cost?")
+	want := `step:Found no passage in Harbour Kayaks handbook for the question
+step:Searching Harbour Kayaks handbook for "single kayak price"
+passages:Harbour Kayaks handbook:2
+delta
+done`
+	if got := trace(evs); got != want {
+		t.Errorf("events:\n%s\nwant:\n%s", got, want)
 	}
 }

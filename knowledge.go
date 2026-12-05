@@ -24,8 +24,9 @@ type KnowledgeSourceKind string
 // The kinds of source a store has, as [KnowledgeStore.SourceKind] answers
 // them.
 const (
-	KnowledgeSourceUpload      KnowledgeSourceKind = "upload"
-	KnowledgeSourceOpenAI      KnowledgeSourceKind = "openai"
+	KnowledgeSourceUpload KnowledgeSourceKind = "upload"
+	KnowledgeSourceOpenAI KnowledgeSourceKind = "openai"
+	// KnowledgeSourceMarketplace is reserved. No store has this kind today.
 	KnowledgeSourceMarketplace KnowledgeSourceKind = "marketplace"
 )
 
@@ -113,8 +114,11 @@ type KnowledgeDocument struct {
 	CreatedAt time.Time `json:"created_at"`
 	// Unchanged is set on an upload that wrote nothing: the store already
 	// held a ready document at the same path and name with the same bytes,
-	// the same media type and the same encoding. A file that failed is read,
-	// and refused, again.
+	// the same media type and the same encoding, read by the server's
+	// current reader or a newer one. A document that an older version of
+	// Plexon's reader read is read again by the same upload, which answers
+	// as any replace: the same ID, Unchanged false. A file that failed is
+	// read, and refused, again.
 	Unchanged bool `json:"unchanged"`
 }
 
@@ -309,9 +313,11 @@ type KnowledgeUpload struct {
 	// it (.csv .docx .htm .html .json .markdown .md .pdf .text .tsv .txt
 	// .xlsx), else by MediaType, else by the content: a PDF, a Word file or
 	// a workbook is read under a name whose extension the server does not
-	// know, or with no extension, when MediaType is empty. What it cannot
-	// place answers
-	// [ErrKnowledgeFormatUnsupported].
+	// know, or with no extension, when MediaType is empty. One exception: a
+	// part whose MediaType is text/plain is read as plain text unless its
+	// extension is a text format (.md .markdown .txt .text .html .htm .csv
+	// .tsv .json), so a report.docx sent as text/plain is read as text. What
+	// it cannot place answers [ErrKnowledgeFormatUnsupported].
 	Filename string
 	// Path is the folder inside the store, such as "safety/boats". Empty
 	// puts the file at the top.
@@ -370,7 +376,9 @@ func knowledgeMediaType(up KnowledgeUpload) string {
 // document. It is free. A file with the same path and name as a document of
 // the store replaces it and keeps its id. When the store already holds a
 // ready document there with the same bytes, media type and encoding, nothing
-// is written and the answer has Unchanged set.
+// is written and the answer has Unchanged set. The one exception: after a
+// change of Plexon's reader, the first upload of the same bytes reads the
+// document again and answers as a replace, and the next one is unchanged.
 //
 // The file is read whole into memory before it is sent, and one over
 // [MaxKnowledgeFileBytes] is refused before anything is sent. The server's
@@ -476,7 +484,10 @@ func knowledgeUploadError(err error) error {
 // [Client.DeleteKnowledgeDocument] deletes it by DocumentID.
 type KnowledgeNotUTF8Error struct {
 	Err *Error
-	// DocumentID is the failed document the refusal left in the store.
+	// DocumentID is the failed document the refusal left in the store. It is
+	// empty when the store already held a ready reading of these same bytes
+	// under the same path and name: nothing was written then, and there is
+	// nothing to delete.
 	DocumentID string
 }
 
@@ -505,7 +516,10 @@ func (e *KnowledgeNotUTF8Error) Unwrap() error {
 // [Client.DeleteKnowledgeDocument] deletes it by DocumentID.
 type KnowledgeScannedError struct {
 	Err *Error
-	// DocumentID is the failed document the refusal left in the store.
+	// DocumentID is the failed document the refusal left in the store. It is
+	// empty when the store already held a ready reading of these same bytes
+	// under the same path and name: nothing was written then, and there is
+	// nothing to delete.
 	DocumentID string
 }
 
@@ -595,7 +609,8 @@ type OpenAIImportResult struct {
 	// Store is the store the files went into, nil when the run was cut
 	// short before one was picked.
 	Store *KnowledgeStore `json:"store"`
-	// Imported counts files stored, Skipped files the store already held.
+	// Imported counts files stored, Skipped files the store already held,
+	// read by the server's current reader or a newer one.
 	Imported int `json:"imported"`
 	Skipped  int `json:"skipped"`
 	// Failed lists the files not stored. It is empty rather than nil.
@@ -617,7 +632,9 @@ type OpenAIImportResult struct {
 //
 // A second import of the same vector store is a sync: files the store holds
 // are skipped, new ones are added, and with Prune the ones gone from the
-// vector store are deleted. A run has 10 minutes. A run that stops early
+// vector store are deleted. After a change of Plexon's reader the first sync
+// reads every file again and counts it in Imported, and the sync after it
+// skips them. A run has 10 minutes. A run that stops early
 // answers Done false and no error: when time ran out, calling it again picks
 // up the rest; when a limit stopped it, the reason is the last entry of
 // Failed, and calling again helps only after room is made. A loop that calls
@@ -627,7 +644,9 @@ type OpenAIImportResult struct {
 // into an error of this library. [ErrOpenAIKeyRefused] means OpenAI refused
 // it; [ErrOpenAIVectorStoreNotFound] that the key cannot see that vector
 // store; [ErrOpenAIUnreachable] that OpenAI could not be reached, and a
-// later call may succeed.
+// later call may succeed. A third import while two are already running waits
+// 30 seconds, then answers [ErrKnowledgeBusy] (503 knowledge_busy), which is
+// retryable.
 func (c *Client) ImportOpenAIVectorStore(ctx context.Context, in OpenAIImport) (*OpenAIImportResult, error) {
 	if err := c.money(); err != nil {
 		return nil, err

@@ -219,6 +219,47 @@ func TestChatStreamErrorAfterItOpened(t *testing.T) {
 	}
 }
 
+// A streamed call by key that Plexon could not answer ends with an error
+// event of kind processing_failed: every model's reply was refused, or every
+// model was busy. Both frames are the server's bytes. The same turn may be
+// sent again, so the error is retryable, and it came after the stream opened.
+func TestChatStreamProcessingFailedIsRetryable(t *testing.T) {
+	for _, tc := range []struct {
+		name, frame, message string
+		status               int
+		retryAfter           time.Duration
+	}{
+		{
+			"not answered",
+			`data:{"type":"error","error":"Plexon could not answer this request. Try again in a few minutes.","kind":"processing_failed","is_done":true}`,
+			"Plexon could not answer this request. Try again in a few minutes.", 0, 0,
+		},
+		{
+			"busy",
+			`data:{"type":"error","error":"Plexon is busy right now. Try again in a few minutes.","kind":"processing_failed","status":429,"retry_after":20,"is_done":true}`,
+			"Plexon is busy right now. Try again in a few minutes.", 429, 20 * time.Second,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.Stream(tc.frame))
+			s, err := c.Account("a").ChatStream(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = s.Collect()
+			if !errors.Is(err, plexon.ErrProcessingFailed) {
+				t.Fatalf("err = %v", err)
+			}
+			pe, ok := errors.AsType[*plexon.Error](err)
+			if !ok || pe.Key != plexon.KeyProcessingFailed || !pe.Retryable() || !pe.InStream ||
+				pe.Status != tc.status || pe.RetryAfter != tc.retryAfter || pe.Message != tc.message {
+				t.Errorf("error = %+v, retryable %v", pe, ok && pe.Retryable())
+			}
+		})
+	}
+}
+
 func TestStreamCutWithoutDone(t *testing.T) {
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/chat", fakeserver.Stream(`data:{"type":"content","content":"Half"}`))

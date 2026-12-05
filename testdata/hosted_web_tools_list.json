@@ -12,6 +12,2908 @@
   "resultType": "complete",
   "tools": [
    {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Get one PubMed article by its PMID: the abstract, authors, journal, DOI, and the full text when PubMed Central has a free copy. Use it after a search, to read an article the user picked or one a search result named. The abstract comes whole. Full text is attached only when the PubMed Central record carries this article's PMID (or, lacking one, its DOI), and is cut at 8,000 characters, less when the abstract is long (truncated marks a cut; full_text_url opens the whole article); full_text_status says whether it was attached, is in PubMed Central but could not be fetched, or is not in PubMed Central.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "pmid": {
+       "description": "PubMed ID, 1 to 10 digits, for example 34944478. Search results carry it as pmid.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "pmid"
+     ],
+     "type": "object"
+    },
+    "name": "medical_get_article",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "abstract": {
+       "type": "string"
+      },
+      "abstract_truncated": {
+       "description": "Only for an abnormally long record: the abstract was cut; url opens the whole abstract on PubMed.",
+       "type": "boolean"
+      },
+      "authors": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "date": {
+       "type": "string"
+      },
+      "doi": {
+       "type": "string"
+      },
+      "evidence": {
+       "type": "string"
+      },
+      "full_text": {
+       "type": "string"
+      },
+      "full_text_status": {
+       "type": "string"
+      },
+      "full_text_url": {
+       "type": "string"
+      },
+      "journal": {
+       "type": "string"
+      },
+      "notice": {
+       "type": "string"
+      },
+      "pmc_id": {
+       "type": "string"
+      },
+      "pmid": {
+       "type": "string"
+      },
+      "title": {
+       "type": "string"
+      },
+      "truncated": {
+       "description": "The full text was cut at its cap; full_text_url opens the whole article.",
+       "type": "boolean"
+      },
+      "url": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "pmid"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Read the current US label of one drug, quoted from the FDA label text, with the product, manufacturer, form, revision date and a DailyMed link. Use it for \"what is the boxed warning for X\", \"is X contraindicated in Y\", \"what monitoring does X need\", \"what does the X label say about pregnancy\". It reads the boxed warning, indications, dosage, dosage forms, contraindications, warnings and precautions, adverse reactions, interactions, use in specific populations, overdosage, clinical pharmacology and how supplied; it does not read clinical studies, patient counselling information or the medication guide. With no sections it returns the boxed warning, the contraindications and monitoring, and lists every section with its length under available. monitoring gathers the sentences that tell which test to do and when, or when to stop, from the boxed warning, dosage and warnings; ask for it for a test schedule even when the label never says monitor. When it is cut, more_in names the subsections that hold the rest. Name sections to read others, or a numbered subsection such as 5.1. A cut section lists its subsections and gives next_offset: to read on, call again with the same set_id (or the same query), that one section, and next_offset as offset. find keeps only the sentences that hold every one of its words and is never sent to a service. Pass one drug in query, brand or generic, with its form if it matters (ozempic injection, latanoprost eye drops) and without the strength. A prescription label is read before an OTC one, and a maker's label before a repackager's copy; with no form named, the most widely marketed form under the name is read, and the notice says so. Words that are not the drug's name are left out and listed in ignored_words. One name can cover several products: check that the returned title, form and route match the question, and use forms_found and other_labels, or pass set_id, to read another. kind says prescription, vaccine, otc or other; it is absent when a label read by set_id does not state its type. US labels only: EU, Canadian and Australian labels are not read. A drug with no US label answers status no_us_label. For approval in other countries use medical_search_drugs; for adverse event reports, recalls and shortages use medical_search_drug_safety.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "find": {
+       "description": "Words that must all appear in one sentence, each as the start of a word, for example hepatic monthly. Searches the named sections, or the whole label when none are named. Applied here, never sent to a service.",
+       "type": "string"
+      },
+      "offset": {
+       "description": "Continue one cut section from this character: pass the next_offset an earlier answer gave, with the same set_id or query and that one section in sections.",
+       "type": "integer"
+      },
+      "query": {
+       "description": "One drug, brand or generic name, optionally with its form: Veozah, fezolinetant, ozempic injection, latanoprost eye drops. Leave the strength out. Needed unless set_id is given.",
+       "type": "string"
+      },
+      "sections": {
+       "description": "Parts of the label to return: boxed_warning, indications, dosage, dosage_forms, contraindications, warnings, adverse_reactions, interactions, specific_populations, overdosage, clinical_pharmacology, how_supplied, monitoring, or a numbered subsection such as 5.1. Default: boxed_warning, contraindications and monitoring.",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "set_id": {
+       "description": "Read exactly this label, by the DailyMed set id an earlier answer gave in set_id or other_labels; no name search is made.",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "medical_get_drug_label",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "application_number": {
+       "type": "string"
+      },
+      "available": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "chars": {
+          "type": "integer"
+         },
+         "key": {
+          "type": "string"
+         },
+         "subsections": {
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "title": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "key",
+         "title",
+         "chars"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "find": {
+       "type": "string"
+      },
+      "form": {
+       "type": "string"
+      },
+      "forms_found": {
+       "description": "The distinct products and forms DailyMed lists under the name.",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "found": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "from": {
+          "description": "The section key or subsection number the passage comes from.",
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         },
+         "truncated": {
+          "description": "The passage was cut; the notice names the call that reads it whole.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "from",
+         "text"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "generic": {
+       "type": "string"
+      },
+      "ignored_words": {
+       "description": "Words of the query that were not used to find the label.",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "kind": {
+       "type": "string"
+      },
+      "label_revised": {
+       "type": "string"
+      },
+      "labels_matched": {
+       "type": "integer"
+      },
+      "manufacturer": {
+       "type": "string"
+      },
+      "more_found": {
+       "type": "integer"
+      },
+      "newer_on_dailymed": {
+       "type": "string"
+      },
+      "not_in_label": {
+       "description": "Asked-for sections or subsections this label does not have.",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "omitted": {
+       "description": "Sections left out whole to keep the answer short; ask for them alone.",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "other_labels": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "manufacturer": {
+          "type": "string"
+         },
+         "published": {
+          "type": "string"
+         },
+         "set_id": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "set_id",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "product": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "route": {
+       "type": "string"
+      },
+      "sections": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "key": {
+          "type": "string"
+         },
+         "more_in": {
+          "description": "The sections or subsections the left-out passages come from; ask for one to read them.",
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "more_passages": {
+          "description": "Passages left out to keep the answer short.",
+          "type": "integer"
+         },
+         "next_offset": {
+          "description": "Pass this as offset, with this one section, to read on.",
+          "type": "integer"
+         },
+         "offset": {
+          "description": "The character this text starts at, when the call passed an offset.",
+          "type": "integer"
+         },
+         "passages": {
+          "items": {
+           "additionalProperties": false,
+           "properties": {
+            "from": {
+             "description": "The section key or subsection number the passage comes from.",
+             "type": "string"
+            },
+            "text": {
+             "type": "string"
+            },
+            "truncated": {
+             "description": "The passage was cut; the notice names the call that reads it whole.",
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "from",
+            "text"
+           ],
+           "type": "object"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "subsections": {
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "text": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "truncated": {
+          "description": "The text was cut; read on by subsection or with next_offset.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "key",
+         "title"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "set_id": {
+       "type": "string"
+      },
+      "status": {
+       "type": "string"
+      },
+      "title": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      },
+      "version": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "status",
+      "url",
+      "labels_matched",
+      "notice"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Read one guideline in full, quoted from its source: NICE guidelines (England), USPSTF recommendation statements (United States), and by pmid any journal guideline with a free copy in PubMed Central, tables included. Use it after medical_search_guidelines, with the NICE id it gives in guideline_id (ng206) or the pmid of the hit, or with a USPSTF topic (statin-use-in-adults-preventive-medication). With only id or pmid it returns the outline: every section with its length and number of recommendations, and for the USPSTF the population, recommendation and grade table. Then read by section (sections: 1.5, or a name the outline gives), by recommendation number (recommendation: 1.5.4, or several separated by commas; the number must match exactly), or with find, which keeps the recommendations and sentences holding every word and is never sent to a service; a hit marked truncated was cut, so read it whole by its number. A long section is cut: call again with the same id, that one section and next_offset as offset to read on. Read every section a question touches before answering; thresholds and exceptions sit in later recommendations. A journal guideline (readable: pmc in the search) comes back in sections s1, s2 and so on, with each table row as text; read it with sections or find, since such an article does not number its recommendations. Prefer this over a general full-text fetch for a guideline: it does not cut the article or drop its tables. A guideline whose text only its journal holds answers text_unavailable with its abstract; take the detail from a second source.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "find": {
+       "description": "Words that must all appear in one recommendation or sentence, each as the start of a word, for example statin 10%. Searches the named sections, or the whole guideline. Applied here, never sent to a service.",
+       "type": "string"
+      },
+      "id": {
+       "description": "A NICE guideline id such as ng206 or cg181, or a USPSTF topic: the last part of its address, such as statin-use-in-adults-preventive-medication. medical_search_guidelines gives NICE ids in guideline_id. Give this or pmid, not both.",
+       "type": "string"
+      },
+      "offset": {
+       "description": "Continue one cut section from this character: pass the next_offset an earlier answer gave, with the same id and that one section in sections.",
+       "type": "integer"
+      },
+      "pmid": {
+       "description": "The PubMed ID of a guideline, as medical_search_guidelines gives it. A NICE guideline is read from the NICE site, and a journal guideline with a free copy in PubMed Central (readable: pmc in the search) is read from there in full, tables included; any other answers with its abstract. Give this or id, not both.",
+       "type": "string"
+      },
+      "recommendation": {
+       "description": "One recommendation by its number, such as 1.5.4, or several separated by commas. The number must match exactly. For a USPSTF statement, the row of its summary table: 1, 2.",
+       "type": "string"
+      },
+      "sections": {
+       "description": "Sections to read, by the key the outline gives in available: a number such as 1.5, or a name such as practice-considerations.",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "type": "object"
+    },
+    "name": "medical_get_guideline",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "abstract": {
+       "type": "string"
+      },
+      "available": {
+       "description": "The outline: every section with its length and its number of recommendations.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "chars": {
+          "type": "integer"
+         },
+         "key": {
+          "type": "string"
+         },
+         "recommendations": {
+          "type": "integer"
+         },
+         "title": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "key",
+         "title",
+         "chars",
+         "recommendations"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "doi": {
+       "type": "string"
+      },
+      "find": {
+       "type": "string"
+      },
+      "found": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "from": {
+          "description": "The section key or subsection number the passage comes from.",
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         },
+         "truncated": {
+          "description": "The passage was cut; the notice names the call that reads it whole.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "from",
+         "text"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "guideline_id": {
+       "type": "string"
+      },
+      "issuer": {
+       "type": "string"
+      },
+      "issuer_region": {
+       "type": "string"
+      },
+      "last_updated": {
+       "type": "string"
+      },
+      "more_found": {
+       "type": "integer"
+      },
+      "not_in_guideline": {
+       "description": "Asked-for sections or recommendation numbers this guideline does not have.",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "omitted": {
+       "description": "Sections or recommendations left out whole to keep the answer short; ask for them alone.",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "pmid": {
+       "type": "string"
+      },
+      "published": {
+       "type": "string"
+      },
+      "recommendations": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "grade": {
+          "description": "The USPSTF grade: A, B, C, D or I.",
+          "type": "string"
+         },
+         "number": {
+          "description": "The recommendation's number; for a USPSTF statement, the row of its summary table.",
+          "type": "string"
+         },
+         "population": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "number",
+         "text"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "replaced_by": {
+       "description": "The id of the guideline that replaced a withdrawn one; read that instead.",
+       "type": "string"
+      },
+      "sections": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "key": {
+          "type": "string"
+         },
+         "next_offset": {
+          "description": "Pass this as offset, with this one section, to read on.",
+          "type": "integer"
+         },
+         "offset": {
+          "description": "The character this text starts at, when the call passed an offset.",
+          "type": "integer"
+         },
+         "text": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "truncated": {
+          "description": "The text was cut; read on with next_offset.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "key",
+         "title",
+         "text"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "status": {
+       "type": "string"
+      },
+      "title": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "status",
+      "url",
+      "notice"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Get population health figures from the WHO Global Health Observatory: the latest year's value for an indicator such as life expectancy, maternal or infant mortality, obesity, diabetes or tuberculosis, by country, sex and age group, with the uncertainty range when WHO gives one. Use it for \"life expectancy in Greece\", \"maternal mortality in Nigeria\", \"how common is obesity in the US\". Put the measure in indicator in plain words; WHO's indicator names are searched for it and up to three matching indicators are shown, limit shared between them so each keeps its top rows, grouped by indicator. Put a three-letter ISO country code in country (GRC, USA, GBR); without one, rows come from every country and region. Each row carries data_url, a link to the raw WHO data (JSON) for that indicator and country, not a web page: WHO has no stable page address per indicator. Cite a figure as WHO asks, from attribution and the row: its source (WHO, the observatory and the indicator), the row's year, the accessed date and the row's country. These are national statistics, not clinical evidence; for studies use the literature search tools.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "country": {
+       "description": "Optional ISO 3166-1 alpha-3 country code, three letters, such as USA, GBR or GRC. Leave empty for every country and region WHO reports.",
+       "type": "string"
+      },
+      "indicator": {
+       "description": "What to measure, in plain words as WHO names it: life expectancy, maternal mortality, obesity, tuberculosis incidence, hypertension.",
+       "type": "string"
+      },
+      "limit": {
+       "description": "Rows to show, 1 to 20. Default 10.",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "indicator"
+     ],
+     "type": "object"
+    },
+    "name": "medical_get_health_statistics",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "attribution": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "accessed": {
+          "description": "The date (YYYY-MM-DD) these rows were read from WHO, the date of access in a citation.",
+          "type": "string"
+         },
+         "indicator_code": {
+          "type": "string"
+         },
+         "source": {
+          "description": "WHO, the Global Health Observatory and the indicator's title, the start of a citation.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "indicator_code",
+         "source",
+         "accessed"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "country": {
+       "type": "string"
+      },
+      "indicator": {
+       "type": "string"
+      },
+      "notice": {
+       "type": "string"
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "values": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "age_group": {
+          "type": "string"
+         },
+         "country": {
+          "type": "string"
+         },
+         "data_url": {
+          "type": "string"
+         },
+         "high": {
+          "type": [
+           "null",
+           "number"
+          ]
+         },
+         "indicator_code": {
+          "type": "string"
+         },
+         "indicator_name": {
+          "type": "string"
+         },
+         "low": {
+          "type": [
+           "null",
+           "number"
+          ]
+         },
+         "sex": {
+          "type": "string"
+         },
+         "unit": {
+          "type": "string"
+         },
+         "value": {
+          "type": "number"
+         },
+         "year": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "country",
+         "value",
+         "year",
+         "indicator_code",
+         "indicator_name",
+         "data_url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "indicator",
+      "values"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "List the drugs in a drug class, from RxClass at the US National Library of Medicine. Pass class with a class name (GLP-1 receptor agonists), or drug with one drug of the class (atorvastatin) to get its class and the other members. Use it before answering which drugs a class holds, so no member is missed, then read each member's label with medical_get_drug_label for the patients it is for. Members are ingredients, sorted by name. The answer names the classification the list comes from (the FDA established pharmacologic class first, then mechanism of action, ATC, chemical structure); other_classifications gives the same class in other systems with their member counts, and those lists differ. A word that is not a known class answers status ambiguous with candidates to pass back as class, or not_a_class; then pass one drug you know is in it as drug. A drug in two classes of the same kind (aspirin: NSAID and platelet aggregation inhibitor) answers ambiguous with both as candidates; pass the one you mean as class.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "class": {
+       "description": "A drug class by name, for example GLP-1 receptor agonists or beta blockers. Give this or drug, not both.",
+       "type": "string"
+      },
+      "drug": {
+       "description": "One drug of the class by ingredient name, for example atorvastatin. Answers its class and the other members. Give this or class, not both.",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "medical_list_drug_class",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "candidates": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "not_read": {
+          "description": "RxClass did not answer for this class's members; pass it as class to try again.",
+          "type": "boolean"
+         },
+         "type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "name",
+         "type"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "class": {
+       "additionalProperties": false,
+       "properties": {
+        "data_url": {
+         "type": "string"
+        },
+        "id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "source": {
+         "type": "string"
+        },
+        "type": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "name",
+        "type",
+        "source",
+        "data_url"
+       ],
+       "type": [
+        "null",
+        "object"
+       ]
+      },
+      "member_count": {
+       "type": "integer"
+      },
+      "members": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "rxcui": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "rxcui"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "other_classifications": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "member_count": {
+          "type": "integer"
+         },
+         "name": {
+          "type": "string"
+         },
+         "type": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "name",
+         "type",
+         "member_count"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "status": {
+       "type": "string"
+      },
+      "truncated": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "status",
+      "members",
+      "member_count",
+      "notice"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Find clinical trials on ClinicalTrials.gov: title, NCT number, status (recruiting, completed and so on), phase, start date, sponsor, interventions, first location country and a short summary, with a link to each study. Use it for \"trials of X\", \"is anyone recruiting for Y\", \"phase 3 studies of X in Y\", \"what trials tested X against Y\". status and phase filter on ClinicalTrials.gov itself, so the studies come from the matching ones only: for \"is anyone recruiting\" set status to recruiting (recruiting or not yet recruiting); active is active but not recruiting or enrolling by invitation, completed is completed, terminated is terminated, suspended or withdrawn; phase is 1, 2, 3 or 4. Without them every status and phase comes back, the first limit studies in ClinicalTrials.gov's order. filter in the answer says what was applied. Write the query as plain words. It recognises a generic drug by its INN stem (pembrolizumab, empagliflozin, apixaban) and a short list of brands (Ozempic, Wegovy, Mounjaro, Eliquis, Xarelto and a few more): those are searched as the intervention, the rest as the condition, and only studies that mention the drug are kept. A phrase like \"melanoma checkpoint inhibitor\" splits into condition and intervention. Any other query, a brand outside that list included (Keytruda melanoma), searches all its words across the study text, so prefer the generic name. Studies with unknown status sort last, and a limit above the default returns a long answer. For published trial results use the literature search tools instead.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "limit": {
+       "description": "Studies to return, 1 to 25. Default 10.",
+       "type": "integer"
+      },
+      "phase": {
+       "description": "Optional phase, one of 1, 2, 3 or 4. Leave it out for every phase.",
+       "type": "string"
+      },
+      "query": {
+       "description": "A condition, a drug or intervention, or both: semaglutide heart failure, melanoma checkpoint inhibitor, type 1 diabetes.",
+       "type": "string"
+      },
+      "status": {
+       "description": "Optional, one of recruiting (recruiting or not yet recruiting), active (active and not recruiting, or enrolling by invitation), completed, terminated (terminated, suspended or withdrawn). Leave it out for every status.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_clinical_trials",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "filter": {
+       "additionalProperties": false,
+       "description": "The status and phase filters applied on ClinicalTrials.gov. Absent when none was.",
+       "properties": {
+        "overall_statuses": {
+         "description": "The ClinicalTrials.gov statuses the search was limited to.",
+         "items": {
+          "type": "string"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
+        "phase": {
+         "type": "string"
+        },
+        "status": {
+         "type": "string"
+        }
+       },
+       "type": [
+        "null",
+        "object"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "trials": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "acronym": {
+          "type": "string"
+         },
+         "country": {
+          "type": "string"
+         },
+         "interventions": {
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "nct_id": {
+          "type": "string"
+         },
+         "phases": {
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "sponsor": {
+          "type": "string"
+         },
+         "start_date": {
+          "type": "string"
+         },
+         "status": {
+          "type": "string"
+         },
+         "summary": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "nct_id",
+         "phases",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "trials"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Find the RxNorm drug products for a name, each with its RxCUI: clinical drugs with ingredient, strength and form (metformin 500 MG Oral Tablet), branded drugs with the brand in brackets ([Glucophage]) and packs, from the US National Library of Medicine. Use it to normalise a drug name to a product, get a product's RxCUI, list the strengths and forms a drug comes in, or see which brands carry an ingredient. It does not return the ingredient concept itself or a bare brand concept: every RxCUI here is a product (term types SCD, SBD, GPCK, BPCK), never the ingredient's own RxCUI. Results run clinical drugs (SCD) before branded drugs (SBD) and packs, single-ingredient before combinations, lowest strength first. For approval status in other countries use medical_search_drugs.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "limit": {
+       "description": "Concepts to return, 1 to 50. Default 25.",
+       "type": "integer"
+      },
+      "query": {
+       "description": "A drug name, brand or generic (metformin, Glucophage), optionally with a strength or form (metformin 500 mg tablet).",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_drug_nomenclature",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "concepts": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "language": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "rxcui": {
+          "type": "string"
+         },
+         "synonyms": {
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "term_type": {
+          "type": "string"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "rxcui",
+         "term_type",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "query",
+      "concepts"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Check a drug's safety record in the FDA's public data: adverse event reports from FAERS, drug recalls and drug shortages, current or resolved. Use it for \"side effects reported for X\", \"has X been recalled\", \"is X in shortage\", \"how many FAERS reports link X and pancreatitis\". Put the drug name alone in query, brand or generic: the name is matched word by word against the drug fields, so \"semaglutide pancreatitis\" in query matches nothing. Put a MedDRA-style reaction term in reaction (cardiac failure, not heart failure). FAERS then gives two counts. matching_reports counts the reports that name a reaction term containing these words in this order, longer terms included (abdominal pain also counts ABDOMINAL PAIN UPPER). exact_term_reports counts the reports that name exactly that term. The reaction_counts rows are counts from one openFDA query, linked once as faers_data_url. With a reaction, the rows are the reaction terms named on the reports counted in matching_reports, longer forms of the queried term among them; only the queried term itself is left out, because exact_term_reports is its number. reaction does not filter recalls or shortages. Each list shows at most limit rows. For \"how many recalls\" quote counts.recalls.total, every FDA enforcement report for the drug; counts.shortages.feed_entries is the matching shortage feed entries, one per presentation, current and resolved alike; each shortage row carries the feed's status (Current, Resolved and so on), so read it before saying a drug is in shortage; counts.recalls.truncated and counts.shortages.truncated say more exist than are shown. counts.adverse_event_rows_shown is a row count, never a number of reports. A recall's product and reason and a shortage's note are cut at 200 characters (truncated marks it; url opens the full record), and a limit above the default returns a long answer. FAERS figures count reports, not patients or incidence. US data only; for approval status use medical_search_drugs.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "limit": {
+       "description": "Rows to return per list, 1 to 25. Default 10.",
+       "type": "integer"
+      },
+      "query": {
+       "description": "The drug name only, brand or generic (semaglutide, Ozempic). Do not put a reaction or condition here; use reaction for that.",
+       "type": "string"
+      },
+      "reaction": {
+       "description": "Optional reaction to count FAERS reports for together with the drug, written as a MedDRA-style reaction term such as pancreatitis, cardiac failure or lactic acidosis. matching_reports counts the reports naming any reaction term that contains these words in this order, longer terms included; exact_term_reports counts the reports naming exactly this term. Applies to adverse event reports only, not to recalls or shortages.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_drug_safety",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "adverse_events": {
+       "additionalProperties": false,
+       "properties": {
+        "faers_data_url": {
+         "description": "The openFDA query (JSON) the reaction_counts rows came from: the drug search, with a reaction the phrase search, counted on the exact reaction term. Each row's reports number is the count this query shows for its term.",
+         "type": "string"
+        },
+        "reaction_counts": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "reaction": {
+            "type": "string"
+           },
+           "reports": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "reaction",
+           "reports"
+          ],
+          "type": "object"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
+        "reports": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "drugs": {
+            "items": {
+             "type": "string"
+            },
+            "type": [
+             "null",
+             "array"
+            ]
+           },
+           "id": {
+            "type": "string"
+           },
+           "query_drug_not_named": {
+            "type": "boolean"
+           },
+           "reactions": {
+            "items": {
+             "type": "string"
+            },
+            "type": [
+             "null",
+             "array"
+            ]
+           },
+           "received": {
+            "type": "string"
+           },
+           "serious": {
+            "type": "boolean"
+           },
+           "url": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "id",
+           "serious",
+           "reactions",
+           "drugs",
+           "url"
+          ],
+          "type": "object"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        }
+       },
+       "type": "object"
+      },
+      "counts": {
+       "additionalProperties": false,
+       "properties": {
+        "adverse_event_rows_shown": {
+         "description": "How many rows adverse_events holds (reaction terms, or reports when FAERS could not count). A page size, not a number of reports: matching_reports and exact_term_reports are the report counts.",
+         "type": "integer"
+        },
+        "recalls": {
+         "additionalProperties": false,
+         "description": "The recall list against every FDA enforcement report for the drug. Absent when the recall search failed.",
+         "properties": {
+          "shown": {
+           "description": "Recalls in this answer.",
+           "type": "integer"
+          },
+          "total": {
+           "description": "Every FDA enforcement report (recall) for the drug. This is the number that answers how many recalls.",
+           "type": "integer"
+          },
+          "truncated": {
+           "description": "More recalls exist than are shown; raise limit to see more.",
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "shown",
+          "total"
+         ],
+         "type": [
+          "null",
+          "object"
+         ]
+        },
+        "shortages": {
+         "additionalProperties": false,
+         "description": "The shortage list against every matching FDA shortage feed entry. Absent when the shortage search failed.",
+         "properties": {
+          "feed_entries": {
+           "description": "Matching entries in the FDA shortage feed, one per presentation (strength or pack), before they are merged into rows. Current and resolved shortages both count; each row's status says which.",
+           "type": "integer"
+          },
+          "shown": {
+           "description": "Shortage rows in this answer, one per product and update.",
+           "type": "integer"
+          },
+          "truncated": {
+           "description": "More feed entries exist than were read; raise limit to see more.",
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "shown",
+          "feed_entries"
+         ],
+         "type": [
+          "null",
+          "object"
+         ]
+        }
+       },
+       "required": [
+        "adverse_event_rows_shown"
+       ],
+       "type": "object"
+      },
+      "exact_term_reports": {
+       "description": "With a reaction: the FAERS reports for the drug that name exactly the reaction term, not a longer term containing it.",
+       "type": [
+        "null",
+        "integer"
+       ]
+      },
+      "matching_reports": {
+       "description": "With a reaction: the FAERS reports for the drug that name a reaction term containing the reaction words in this order. Longer terms that contain them count too.",
+       "type": [
+        "null",
+        "integer"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "reaction": {
+       "type": "string"
+      },
+      "recalls": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "classification": {
+          "type": "string"
+         },
+         "firm": {
+          "type": "string"
+         },
+         "id": {
+          "type": "string"
+         },
+         "product": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string"
+         },
+         "report_date": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "product",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "shortages": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "availability": {
+          "type": "string"
+         },
+         "company": {
+          "type": "string"
+         },
+         "info": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "presentation": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string"
+         },
+         "status": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "updated": {
+          "type": "string"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "name",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "adverse_events",
+      "recalls",
+      "shortages",
+      "counts"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Look up a medicine in the national drug registers of the US, Australia, Canada and the EU: product names, active ingredients, approval status, sponsor, form and route, with a link to each register entry. Use it for questions like \"is X approved in the EU\", \"what brands of X exist\", \"who makes X\", \"what strengths and forms does X come in\". It searches the FDA (Drugs@FDA, then FDA labels), DailyMed, the Australian TGA ARTG, the Health Canada Drug Product Database and the EMA list of human medicines (the EU section leaves out veterinary products), in parallel. Pass one drug name in query, brand or generic. Use countries to narrow to some regulators; a limit above the default returns a long answer. For adverse events, recalls and shortages use medical_search_drug_safety; for RxNorm codes and standard names use medical_search_drug_nomenclature; for pediatric labeling use medical_search_pediatric_drugs.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "countries": {
+       "description": "Regulators to search, by code: US (FDA and DailyMed), AU (TGA), CA (Health Canada), EU (EMA). Case does not matter. Default: all four.",
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "limit": {
+       "description": "Products to return per source, 1 to 50. Default 5. The US has two sources (FDA and DailyMed).",
+       "type": "integer"
+      },
+      "query": {
+       "description": "The drug to look up: a brand name (Ozempic) or a generic name (semaglutide).",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_drugs",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "notice": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "sections": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "country": {
+          "type": "string"
+         },
+         "items": {
+          "items": {
+           "additionalProperties": false,
+           "properties": {
+            "form": {
+             "type": "string"
+            },
+            "identifier": {
+             "type": "string"
+            },
+            "identifier_label": {
+             "type": "string"
+            },
+            "ingredients": {
+             "items": {
+              "type": "string"
+             },
+             "type": [
+              "null",
+              "array"
+             ]
+            },
+            "name": {
+             "type": "string"
+            },
+            "route": {
+             "type": "string"
+            },
+            "sponsor": {
+             "type": "string"
+            },
+            "status": {
+             "type": "string"
+            },
+            "url": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "name",
+            "url"
+           ],
+           "type": "object"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "note": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "country",
+         "source",
+         "items"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "sections"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Find clinical practice guidelines, consensus statements and position statements on a condition, with the issuing organisation, from PubMed. Use it when the user asks what the guidelines, recommendations or standard of care say, or what a body such as the AHA, ACC, ESC, ADA, NICE, CDC or WHO recommends. Searches by guideline publication type first and by guideline wording when that finds few, scores each hit, and returns up to 15 with organisation, year, category, a description and the PubMed link, real guidelines first. kind is guideline, or about_guideline for a paper about a guideline (a critique, an appraisal, an audit or an adherence study), which is not the guideline. readable says where the full text can be read: nice (the NICE page in issuer_url), pmc (PubMed Central) or abstract_only. organization narrows to one body; prefer_region lists one region's guidelines first and keeps the others. For children use medical_search_pediatric_guidelines; for trials and reviews use medical_search_literature.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "organization": {
+       "description": "Only guidelines from this body, for example American Heart Association, ESC, NICE or WHO.",
+       "type": "string"
+      },
+      "prefer_region": {
+       "description": "List the guidelines of one region first and keep the rest after them: US, UK, Europe, Canada or International.",
+       "type": "string"
+      },
+      "query": {
+       "description": "Condition or topic, for example atrial fibrillation anticoagulation or hypertension.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_guidelines",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "guidelines": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "basis": {
+          "type": "string"
+         },
+         "bookshelf_id": {
+          "type": "string"
+         },
+         "category": {
+          "type": "string"
+         },
+         "description": {
+          "type": "string"
+         },
+         "doi": {
+          "type": "string"
+         },
+         "evidence_level": {
+          "type": "string"
+         },
+         "guideline_id": {
+          "type": "string"
+         },
+         "issuer_region": {
+          "type": "string"
+         },
+         "issuer_url": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string"
+         },
+         "organization": {
+          "type": "string"
+         },
+         "pmc_id": {
+          "type": "string"
+         },
+         "pmid": {
+          "type": "string"
+         },
+         "readable": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string"
+         },
+         "year": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "kind",
+         "basis",
+         "category",
+         "evidence_level",
+         "readable",
+         "url",
+         "pmid"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "organization": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "guidelines"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Search five leading general medical journals (NEJM, JAMA, The Lancet, BMJ, Nature Medicine) through PubMed. Use it when the user wants high-impact or landmark papers, or names one of these journals. Up to 5 articles per journal, 15 in all, in journal order, each with its evidence label, PMID and links. For every journal use medical_search_literature.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "query": {
+       "description": "Topic, condition or drug in plain words, for example semaglutide obesity. A multi-word query is searched as one phrase.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_journals",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "articles": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "abstract": {
+          "type": "string"
+         },
+         "authors": {
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "date": {
+          "type": "string"
+         },
+         "doi": {
+          "type": "string"
+         },
+         "evidence": {
+          "type": "string"
+         },
+         "journal": {
+          "type": "string"
+         },
+         "pmc_id": {
+          "type": "string"
+         },
+         "pmc_url": {
+          "type": "string"
+         },
+         "pmid": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "pmid",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "articles"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Search PubMed for research articles on a medical topic, with systematic reviews and trials listed first and an evidence label on each. Use it for a literature or evidence question (studies, trials, reviews, meta-analyses, what the research says) when you want the strongest designs on top. Runs a high-evidence search (systematic reviews, meta-analyses, randomized and phase III trials) beside a general one and merges them, and a max_results above the default returns a long answer. Each article has its PMID, authors, journal, date, a 300-character abstract preview and links; pass the PMID to medical_get_article for the full abstract and any free full text. For a named journal use medical_search_journals, for children medical_search_pediatric_literature, for guidelines medical_search_guidelines, for citation counts medical_search_scholar.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "max_results": {
+       "description": "How many articles to return, 1 to 20. Default 10.",
+       "type": "integer"
+      },
+      "query": {
+       "description": "Topic, condition, drug or question in plain words, for example metformin heart failure. Put a phrase in double quotes to search it exactly.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_literature",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "articles": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "abstract": {
+          "type": "string"
+         },
+         "authors": {
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "date": {
+          "type": "string"
+         },
+         "doi": {
+          "type": "string"
+         },
+         "evidence": {
+          "type": "string"
+         },
+         "journal": {
+          "type": "string"
+         },
+         "pmc_id": {
+          "type": "string"
+         },
+         "pmc_url": {
+          "type": "string"
+         },
+         "pmid": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "pmid",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "articles"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Find what FDA drug labels say about children: pediatric dosing and pediatric warnings quoted from the label, with the manufacturer, NDC and a DailyMed link. Use it for \"can X be given to children\", \"pediatric dose of X\", \"is X approved for infants or adolescents\". It retrieves FDA labels for the drug and keeps those whose purpose, warnings, dosing, pediatric use, indications, specific populations or pharmacology sections mention pediatric, children, infants, neonates or adolescents. The storage line (keep out of reach of children), packaging notes (child-resistant) and the pregnancy line (unborn child) do not count as a mention. Pass one drug name in query, brand or generic; a limit above the default returns a long answer. A label that does not mention children is not evidence the drug is unapproved for them. US labels only; for pediatric guidelines use medical_search_pediatric_guidelines.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "limit": {
+       "description": "Labels to return, 1 to 50. Default 10.",
+       "type": "integer"
+      },
+      "query": {
+       "description": "A drug name, brand or generic, at least 3 characters (ibuprofen, Motrin). Not a general word such as drug or medication.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_pediatric_drugs",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "labels": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "brand": {
+          "type": "string"
+         },
+         "effective_date": {
+          "type": "string"
+         },
+         "form": {
+          "type": "string"
+         },
+         "generic": {
+          "type": "string"
+         },
+         "manufacturer": {
+          "type": "string"
+         },
+         "ndc": {
+          "type": "string"
+         },
+         "pediatric_dosing": {
+          "type": "string"
+         },
+         "pediatric_warnings": {
+          "type": "string"
+         },
+         "purpose": {
+          "type": "string"
+         },
+         "substance": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "labels_retrieved": {
+       "type": "integer"
+      },
+      "notice": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "labels_retrieved",
+      "labels"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Find American Academy of Pediatrics guidance on a topic: Bright Futures preventive care and AAP policy statements, clinical reports and practice guidelines, from PubMed. Use it for a question about children, infants or adolescents that asks what the AAP or pediatric guidelines recommend (screening, vaccines, well-child care, RSV, fever, development). source picks bright-futures, aap-policy or all (default). Each hit has its year, document type, a short description and the PubMed link. For other bodies use medical_search_guidelines; for pediatric research use medical_search_pediatric_literature.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "query": {
+       "description": "Condition or topic, for example RSV prevention, fever in infants or screen time.",
+       "type": "string"
+      },
+      "source": {
+       "description": "bright-futures (AAP preventive care), aap-policy (AAP policy statements, clinical reports and practice guidelines) or all. Default all.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_pediatric_guidelines",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "guidelines": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "category": {
+          "type": "string"
+         },
+         "description": {
+          "type": "string"
+         },
+         "organization": {
+          "type": "string"
+         },
+         "pmid": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string"
+         },
+         "year": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "organization",
+         "category",
+         "source",
+         "url",
+         "pmid"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "source": {
+       "type": "string"
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "source",
+      "guidelines"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Search seven pediatric journals in PubMed for research on children, with systematic reviews and trials listed first and an evidence label on each. Use it for a pediatric, child, infant, neonatal or adolescent research question. Searches Pediatrics, JAMA Pediatrics, The Journal of Pediatrics, Pediatric Research, Archives of Disease in Childhood, European Journal of Pediatrics and Pediatric Clinics of North America. Same answer shape as medical_search_literature, so a max_results above the default returns a long answer; for AAP policy and Bright Futures use medical_search_pediatric_guidelines.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "max_results": {
+       "description": "How many articles to return, 1 to 20. Default 10.",
+       "type": "integer"
+      },
+      "query": {
+       "description": "Topic, condition, drug or question in plain words, for example metformin heart failure. Put a phrase in double quotes to search it exactly.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_pediatric_literature",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "articles": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "abstract": {
+          "type": "string"
+         },
+         "authors": {
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "date": {
+          "type": "string"
+         },
+         "doi": {
+          "type": "string"
+         },
+         "evidence": {
+          "type": "string"
+         },
+         "journal": {
+          "type": "string"
+         },
+         "pmc_id": {
+          "type": "string"
+         },
+         "pmc_url": {
+          "type": "string"
+         },
+         "pmid": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "pmid",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "notice": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "articles"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "annotations": {
+     "idempotentHint": false,
+     "readOnlyHint": true
+    },
+    "description": "Search Semantic Scholar for academic papers on a topic, with citation counts, across medicine and the sciences beyond PubMed. Use it when the user asks how often a paper is cited, wants highly cited or influential work, or the topic reaches past biomedicine (Google Scholar style searches). Returns up to 10 papers with authors, journal, year, citation count, an evidence label, a 300-character abstract preview and a link; source says which service answered. When Semantic Scholar is busy or finds nothing, the answer comes from PubMed instead, without citation counts, and source_issues says so.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "query": {
+       "description": "Research topic in plain words, for example GLP-1 agonists and kidney outcomes.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "medical_search_scholar",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "notice": {
+       "type": "string"
+      },
+      "papers": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "abstract": {
+          "type": "string"
+         },
+         "authors": {
+          "items": {
+           "type": "string"
+          },
+          "type": [
+           "null",
+           "array"
+          ]
+         },
+         "citation_count": {
+          "type": [
+           "null",
+           "integer"
+          ]
+         },
+         "doi": {
+          "type": "string"
+         },
+         "evidence": {
+          "type": "string"
+         },
+         "journal": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "truncated": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string"
+         },
+         "year": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "query": {
+       "type": "string"
+      },
+      "source": {
+       "type": "string"
+      },
+      "source_issues": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "issue": {
+          "type": "string"
+         },
+         "source": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "source",
+         "issue"
+        ],
+        "type": "object"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      }
+     },
+     "required": [
+      "query",
+      "source",
+      "papers"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "description": "Read the company's stored documents. With ref (from a search result or an outline) it returns that passage and the passages around it; before and after say how many, up to 20 each. With store and document it returns the document's outline, and with page as well, that page of its text. With store alone it lists the store's documents, and with no arguments it lists the company's stores. Use it when a search result is cut short or needs its surroundings, or to see what a store holds. max_chars sets how much text comes back. A long list comes in pages: send page to get the next one. A ref stops working when its document changes; search again to get a new one.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "after": {
+       "description": "With ref: how many passages after it to return, 0 to 20.",
+       "type": "integer"
+      },
+      "before": {
+       "description": "With ref: how many passages before it to return, 0 to 20. When before and after are both 0 or left out, 2 each.",
+       "type": "integer"
+      },
+      "document": {
+       "description": "With store: a document as a result or the list names it. Returns its outline, or one page of its text when page is set.",
+       "type": "string"
+      },
+      "max_chars": {
+       "description": "About how many characters of text to return, 500 to 20000. Default 6000. A passage is never cut, so one longer than this comes back whole. Also sets the size of a page.",
+       "type": "integer"
+      },
+      "page": {
+       "description": "With store and document: the page of the text, from 1. With a list: the page of the list, from 1.",
+       "type": "integer"
+      },
+      "ref": {
+       "description": "A ref from a search result or an outline. Send it alone, with no store, document or page.",
+       "type": "string"
+      },
+      "store": {
+       "description": "A store's id, slug or alias. Alone, it lists the store's documents.",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "plexon_knowledge_read",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "document": {
+       "description": "The document read.",
+       "type": "string"
+      },
+      "documents": {
+       "description": "A store read: its documents.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "chars": {
+          "description": "How many characters of text the document holds.",
+          "type": "integer"
+         },
+         "document": {
+          "description": "The document's name. Hand it back as it is to read the document.",
+          "type": "string"
+         },
+         "passages": {
+          "description": "How many passages the document holds.",
+          "type": "integer"
+         }
+        },
+        "required": [
+         "document",
+         "passages",
+         "chars"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "metered": {
+       "additionalProperties": false,
+       "description": "What this call cost.",
+       "properties": {
+        "cost_microcredits": {
+         "description": "What this call cost, in millionths of a credit: 100000 is 0.1 credit.",
+         "type": "integer"
+        }
+       },
+       "required": [
+        "cost_microcredits"
+       ],
+       "type": "object"
+      },
+      "note": {
+       "description": "What to do about a cut answer, the next page of a list, or an empty list.",
+       "type": "string"
+      },
+      "outline": {
+       "description": "An outline read: the document's headings in order.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "chars": {
+          "description": "How many characters of text sit under these headings.",
+          "type": "integer"
+         },
+         "path": {
+          "description": "This place in the document, outermost first: the file's title, then the sheet or page and headings.",
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "ref": {
+          "description": "The ref of the first passage under these headings.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "path",
+         "ref",
+         "chars"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "page": {
+       "description": "A page read: which page this is.",
+       "type": "integer"
+      },
+      "pages": {
+       "description": "An outline or page read: how many pages of text the document has at this max_chars.",
+       "type": "integer"
+      },
+      "passages": {
+       "description": "A ref read: the passage and those around it, in document order.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "key": {
+          "description": "The passage's own label.",
+          "type": "string"
+         },
+         "path": {
+          "description": "Where the passage sits, outermost first: the file's title, then the sheet or page and headings above it.",
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "ref": {
+          "description": "Names this passage.",
+          "type": "string"
+         },
+         "text": {
+          "description": "The passage's text.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "ref",
+         "path",
+         "text"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "store": {
+       "description": "The slug of the store read. Absent from a list of stores.",
+       "type": "string"
+      },
+      "stores": {
+       "description": "A read with no arguments: the company's stores.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "description": {
+          "description": "What the store holds, at most 300 characters.",
+          "type": "string"
+         },
+         "documents": {
+          "description": "Documents in the store, counting any that could not be read.",
+          "type": "integer"
+         },
+         "name": {
+          "description": "The store's name.",
+          "type": "string"
+         },
+         "passages": {
+          "description": "How many passages the store holds.",
+          "type": "integer"
+         },
+         "store": {
+          "description": "The store's slug. Send it as store.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "store",
+         "name",
+         "documents",
+         "passages"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "text": {
+       "description": "A page read: the page's text.",
+       "type": "string"
+      },
+      "total": {
+       "description": "A list, or an outline that was cut: how many entries there are in all.",
+       "type": "integer"
+      },
+      "truncated": {
+       "description": "True when passages or outline entries were left out. The note says what to do.",
+       "type": "boolean"
+      }
+     },
+     "type": "object"
+    }
+   },
+   {
+    "description": "Search the company's own documents: its manuals, price lists, policies, schedules and other files it has stored. Returns the passages that match best, each with a ref, the store and document it is in, its place in that document, and its text. Use it before answering anything the company's documents decide; do not answer such a question from memory. Write query as a standalone question or phrase that names the thing asked about, not a follow-up like \"and the second one?\". Write it in the language the documents are written in, which may differ from the user's. Put up to 4 other wordings in queries: synonyms, the terms a document would use, a translation. Leave stores out to search every store of the company, or name the ones the instructions give you. One search takes at most 16 stores, so a company with more has to name them. When the results do not answer the question, search again with other words, or read around a result with plexon_knowledge_read. When you answer from a result, say which document it came from.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "max_results": {
+       "description": "How many passages to return, 1 to 20. Default 6.",
+       "type": "integer"
+      },
+      "queries": {
+       "description": "Up to 4 other wordings of the same question: synonyms, the terms a document would use, a translation.",
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "query": {
+       "description": "What to look for: a standalone question or phrase that names the thing asked about, in the language the documents are written in.",
+       "type": "string"
+      },
+      "stores": {
+       "description": "The stores to search, each by id, slug or alias, at most 16. Leave it out to search every store of the company; a company with more than 16 has to name them.",
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    },
+    "name": "plexon_knowledge_search",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "metered": {
+       "additionalProperties": false,
+       "description": "What this call cost.",
+       "properties": {
+        "cost_microcredits": {
+         "description": "What this call cost, in millionths of a credit: 100000 is 0.1 credit.",
+         "type": "integer"
+        }
+       },
+       "required": [
+        "cost_microcredits"
+       ],
+       "type": "object"
+      },
+      "note": {
+       "description": "Present when nothing was found, or the company has no stores.",
+       "type": "string"
+      },
+      "query": {
+       "description": "The query as it was searched: white space tidied, and at most its first 2000 characters, all the search reads.",
+       "type": "string"
+      },
+      "results": {
+       "description": "The passages found, best match first. Empty when nothing was found.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "document": {
+          "description": "The document the passage is in. Hand it back as it is to read the document.",
+          "type": "string"
+         },
+         "key": {
+          "description": "The passage's own label, such as a term it defines or the row it is.",
+          "type": "string"
+         },
+         "match": {
+          "description": "The words of the query and its other wordings that the passage holds.",
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "path": {
+          "description": "Where the passage sits, outermost first: the file's title, then a sheet or page, then the headings above it.",
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "ref": {
+          "description": "Names this passage for plexon_knowledge_read. Copy it whole.",
+          "type": "string"
+         },
+         "score": {
+          "description": "How well the passage matches. Higher is better; compare it only with the other results of this search.",
+          "type": "number"
+         },
+         "similar": {
+          "description": "How many near-identical passages this one stands for.",
+          "type": "integer"
+         },
+         "store": {
+          "description": "The slug of the store the passage is in.",
+          "type": "string"
+         },
+         "text": {
+          "description": "The passage's text, at most 4000 characters.",
+          "type": "string"
+         },
+         "truncated": {
+          "description": "True when the text was cut. Read the ref to see all of it.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "ref",
+         "store",
+         "document",
+         "path",
+         "text",
+         "score",
+         "match"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "query",
+      "results"
+     ],
+     "type": "object"
+    }
+   },
+   {
     "description": "Calories, protein, carbs, fat and fibre for foods by weight, from the USDA food tables served by Plexon. Returns each item and the plate total.\n\nFor a meal photo: look at the picture, list every item you can see with your best weight in grams, and call this once with all of them. Name foods in English with the cooking method, and add what a photo hides but the dish contains, such as cooking oil or dressing. Set grams_source to weighed or label when the user gave the weight; a weight they gave replaces your estimate.\n\nExpect two calls for a plate. The table answers only when a name means one food; a name that covers several (rice, bacon, grilled chicken breast with or without skin) comes back under unmatched with candidates. Choose the candidate that fits what you see and send the whole plate again with its food_id, or give a more exact name, or per_100g values (all four of kcal, protein_g, carbs_g, fat_g) from a label or another food database. Read each matched name too, and correct any that is not the food you meant. A mixed dish the table does not have works as its ingredients. Give the user the accuracy line with the numbers.",
     "inputSchema": {
      "additionalProperties": false,
@@ -304,6 +3206,80 @@
       "items",
       "accuracy",
       "source"
+     ],
+     "type": "object"
+    }
+   },
+   {
+    "description": "Read the text of a document or a picture. Returns the text of each page, in order. Use it for a scanned PDF, a photo of a page, a screenshot, or a Word or PowerPoint file. Send the file's bytes as base64 in `file` (up to 45 MB), or the address of a file on the public web in `url` (up to 100 MB). Send one of the two. Takes PDF, DOC, DOCX, PPT, PPTX, PNG, JPEG, WebP, GIF, BMP and TIFF, up to 1,000 pages. Every page that is read is charged, including pages `max_chars` leaves out of the answer.",
+    "inputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "file": {
+       "description": "The file's bytes as base64, at most 45 MB before encoding. Send this or url.",
+       "type": "string"
+      },
+      "filename": {
+       "description": "The file's name, e.g. scan.pdf. Optional: the format is read from the content.",
+       "type": "string"
+      },
+      "max_chars": {
+       "description": "The most characters of text to return for the whole document, 1000 to 2000000. Default 200000.",
+       "type": "integer"
+      },
+      "url": {
+       "description": "The address of the file, starting with http:// or https://, at most 100 MB. Send this or file.",
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "name": "plexon_ocr",
+    "outputSchema": {
+     "additionalProperties": false,
+     "properties": {
+      "page_count": {
+       "description": "How many pages were read, and charged.",
+       "type": "integer"
+      },
+      "pages": {
+       "description": "The pages in order. Pages past max_chars are left out.",
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "page": {
+          "description": "The page's number in the file, starting at 1.",
+          "type": "integer"
+         },
+         "text": {
+          "description": "The page's text.",
+          "type": "string"
+         },
+         "truncated": {
+          "description": "True when this page's text is not whole.",
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "page",
+         "text"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "total_chars": {
+       "description": "The length of the whole text in characters. Present only when the answer was cut.",
+       "type": "integer"
+      },
+      "truncated": {
+       "description": "True when max_chars cut the answer.",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "page_count",
+      "pages"
      ],
      "type": "object"
     }

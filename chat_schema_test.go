@@ -896,6 +896,35 @@ func TestRepairRequestAfterAChat(t *testing.T) {
 	}
 }
 
+// A repair request carries no Knowledge: its last message is the repair
+// instruction, so the server would search for those words and charge the
+// question's fee again. The caller's request keeps its own.
+func TestRepairRequestCarriesNoKnowledge(t *testing.T) {
+	ask := &plexon.KnowledgeAsk{Stores: []string{"menu"}}
+	req := plexon.ChatRequest{
+		Messages:       []plexon.Message{plexon.UserText("x")},
+		ResponseFormat: plexon.JSONSchema("answer", answerSchema),
+		Knowledge:      ask,
+	}
+	se := &plexon.SchemaError{Response: &plexon.ChatResponse{Response: "{}"}, Problems: []plexon.SchemaProblem{{Path: "/ok", Message: "missing"}}}
+	repair := se.RepairRequest(req)
+	if repair.Knowledge != nil {
+		t.Errorf("repair.Knowledge = %+v, want nil", repair.Knowledge)
+	}
+	if req.Knowledge != ask {
+		t.Error("the caller's request lost its Knowledge")
+	}
+
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.JSON(200, plainAnswer(`{"ok":true}`)))
+	if _, err := c.Account("a").Chat(context.Background(), repair); err != nil {
+		t.Fatal(err)
+	}
+	if body := string(fs.Last().Body); strings.Contains(body, `"knowledge"`) {
+		t.Errorf("the repair request sent knowledge: %s", body)
+	}
+}
+
 var cityTool = plexon.Tool{Name: "get_weather", Description: "The weather in a city.", InputSchema: map[string]any{
 	"type":                 "object",
 	"properties":           map[string]any{"city": map[string]any{"type": "string"}, "days": map[string]any{"type": "integer", "minimum": 1}},

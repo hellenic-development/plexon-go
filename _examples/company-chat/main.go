@@ -52,9 +52,8 @@ var staticFiles embed.FS
 // what THIS call can do: the tools it holds, or the web inside the one call.
 // It carries no line that works around a missing tool: Plexon tells a call
 // that holds no tools that it has none, and does not serve a reply that is
-// the text of a tool call. The one call whose role names tools it does not
-// hold is the last round of the tool loop, which keeps the turn's role and
-// adds roleLastRound.
+// the text of a tool call. Every round of a turn sends the same role, the
+// last round of the tool loop too (see lastRoundNote).
 const (
 	roleCommon = `You are the help desk assistant of Crumb & Kettle, a small neighbourhood bakery.
 Call yourself the Crumb & Kettle assistant. Answer in short, friendly sentences. Write Markdown where it helps the reader: a table for figures side by side, a list for steps or items.
@@ -78,8 +77,10 @@ When the customer sends a picture of food, name each food you can see in it with
 	// roleKnowledge is for a turn that holds the knowledge tools; %s is the
 	// store's name. Its first line widens roleCommon's "use only the shop
 	// facts": without it the model refuses to answer from the documents.
+	// Its second line points at the passages the call's Knowledge field
+	// hands over first, so a question they answer takes one call.
 	roleKnowledge = `Beside the shop facts you may also use the shop's stored documents, "%s". The shop facts come first.
-For any question the shop facts do not answer, search the documents with the plexon_knowledge_search tool before you answer or say you do not know. Write query as a standalone phrase in the language the documents are written in, and put other wordings in queries.
+Passages of the documents found for the customer's message come with it. For any question the shop facts do not answer, answer from those passages when they hold the answer; when they do not, search the documents with the plexon_knowledge_search tool before you answer or say you do not know. Write query as a standalone phrase in the language the documents are written in, and put other wordings in queries.
 When a result is cut short or you need the text around it, read around it with the plexon_knowledge_read tool and the result's ref.
 When an answer comes from the documents, say which document.`
 
@@ -89,10 +90,6 @@ When an answer comes from the documents, say which document.`
 	// roleWebAfterKnowledge takes roleWeb's place on a turn that also holds
 	// the knowledge tools: the documents come before the web.
 	roleWebAfterKnowledge = `When neither the shop facts nor the documents answer a question, say so, then search the web with the plexon_web_search tool. When the customer sends links, read them with the plexon_read_url tool, all of them in one call.`
-
-	// roleLastRound is for the last round of the tool loop, which offers no
-	// tools but keeps the role that names them.
-	roleLastRound = `No more lookups on this turn: answer from what you already have.`
 
 	roleShopFirst = `Answer questions about the shop from the shop facts first.`
 	// roleBoth is for a turn sent with Search in one call.
@@ -127,9 +124,6 @@ type scope struct {
 	// read the store named storeName.
 	hasKnowledge bool
 	storeName    string
-	// lastRound is the last round of a turn with tools: this call offers
-	// none.
-	lastRound bool
 	// searchedBefore is a conversation that kept a reply of a one-call turn
 	// the web served.
 	searchedBefore bool
@@ -138,8 +132,12 @@ type scope struct {
 // shopRole answers the role of one call.
 //
 // A turn with tools on a server without -web gets the role this example has
-// always sent, word for word, on every round but the last. With -knowledge
-// the knowledge lines come after the food lookup's and before the web's.
+// always sent, word for word, on every round. With -knowledge the knowledge
+// lines come after the food lookup's and before the web's.
+//
+// The role is the same on every round of a turn, the last one included: it
+// opens every call, so one changed byte here would cost the cached prompt of
+// the whole call.
 func shopRole(c scope) string {
 	var lines []string
 	knowledge := fmt.Sprintf(roleKnowledge, strings.Join(strings.Fields(c.storeName), " "))
@@ -156,9 +154,6 @@ func shopRole(c scope) string {
 		lines = []string{roleCommon, roleTools}
 	default:
 		lines = []string{roleCommon, rolePicture}
-	}
-	if c.tools && c.lastRound {
-		lines = append(lines, roleLastRound)
 	}
 	if c.searchedBefore && (c.web != nil || c.hasWebTools) {
 		lines = append(lines, roleEarlierWeb)
@@ -196,10 +191,40 @@ const (
 	// with tool results. Each round is a charged call to the model, and a
 	// search or a page read is charged too. A searched answer is typically a
 	// search, a read of one to three of its pages, then the answer. The
-	// last round holds: measured with one round, 4 of 4 turns answered from
-	// what the search had found.
+	// round after the last of them keeps the tools in the request and sends
+	// tool_choice none, so the model answers in words.
 	maxToolRounds = 3
 )
+
+// lastRoundNote is added as the final line of the last tool result before
+// the last round, the one that sends tool_choice none.
+//
+// It rides a tool result, not a message of its own, and the last round keeps
+// the turn's role and tools. That keeps part of the opening in the prompt
+// cache, not all of it: the model's host leaves the tools out of a call under
+// tool_choice none, so less is read from cache than in the round before, but
+// far more than with a changed role and no tools (the README has the
+// measurement). none stays because it is the one setting under which the last
+// call cannot be another tool call the server would have to refuse. A user
+// message added after a tool cycle is a new question to
+// Plexon: it would charge the knowledge fee again and move the passages off
+// the customer's question, so the opening breaks from the question on. The
+// last tool result is new text in that request anyway.
+const lastRoundNote = `No more lookups on this turn: answer from what you already have.`
+
+// withLastRoundNote answers m with lastRoundNote as the final line of its
+// content.
+func withLastRoundNote(m plexon.Message) plexon.Message {
+	switch {
+	case len(m.Content.Parts) > 0:
+		m.Content.Parts = append(slices.Clone(m.Content.Parts), plexon.TextPart("\n"+lastRoundNote))
+	case m.Content.Text == "":
+		m.Content.Text = lastRoundNote
+	default:
+		m.Content.Text += "\n" + lastRoundNote
+	}
+	return m
+}
 
 // session is one customer's visit: the handle Plexon knows the customer by
 // and the conversation so far.
@@ -659,8 +684,8 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	if web == nil {
 		tools = s.hostedTools(ctx, acct)
 	}
-	// The role follows what each call holds: the last round of the tool loop
-	// offers no tools, keeps the turn's role and is told to answer.
+	// The role follows what the turn holds, and every round of the turn sends
+	// the same role and the same tools, the last round of the tool loop too.
 	shape := scope{
 		web:            web,
 		tools:          len(tools) > 0,
@@ -673,6 +698,24 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 	}
 	offered := func(name string) bool {
 		return slices.ContainsFunc(tools, func(t plexon.Tool) bool { return t.Name == name })
+	}
+	// A turn that holds the knowledge tools also asks for passages in the
+	// call (Knowledge), on every call of the turn: Plexon searches the store
+	// for the question and hands the passages to the model with it. Measured
+	// on 50 questions, the field beside the two tools answered as many right
+	// as the tools alone (48) in two thirds of the time (mean 5.4 s against
+	// 7.9 s): the model answers at once when the passages hold the answer,
+	// and searches in its own words when they do not. Alone, without the
+	// tools, it answered 34, missing questions worded far from the documents.
+	//
+	// It costs 0.1 credit once per question, inside the question call's
+	// metered frame; a tool round searches again for free. A one-call web
+	// turn holds no tools, so it never asks: Plexon refuses the field beside
+	// web tools. A picture sent with no words has nothing to search for, so
+	// its turn does not ask either.
+	var ask *plexon.KnowledgeAsk
+	if shape.hasKnowledge && text != "" {
+		ask = &plexon.KnowledgeAsk{Stores: []string{s.store.ID}}
 	}
 
 	var (
@@ -710,24 +753,29 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 
 	// One turn may take several calls. When the model asks for a tool, this
 	// server runs it and calls again with the result, until the model
-	// answers in words. The last round offers no tools, so it must.
+	// answers in words. The last round sends the same role and tools as the
+	// others, with tool_choice none, and the last tool result before it ends
+	// in lastRoundNote: the model is told to answer and may not call a tool.
+	role := shopRole(shape)
 	for round := 0; ; round++ {
 		msgs := sess.conv.Messages()
 		if web != nil {
 			msgs = textOnly(msgs)
 		}
-		shape.lastRound = shape.tools && round >= maxToolRounds
+		lastRound := len(tools) > 0 && round >= maxToolRounds
 		req := plexon.ChatRequest{
 			Messages:     msgs,
-			Persona:      shopRole(shape),
+			Persona:      role,
 			Instructions: shopFacts,
 			SmallPrompt:  true,
 			SessionID:    sess.handle,
 			SystemInfo:   &plexon.SystemInfo{DateTime: time.Now().Format(time.DateOnly)},
+			Tools:        tools,
 			WebTools:     web,
+			Knowledge:    ask,
 		}
-		if round < maxToolRounds {
-			req.Tools = tools
+		if lastRound {
+			req.ToolChoice = plexon.ToolChoiceNone
 		}
 		stream, err := acct.ChatStream(ctx, req)
 		if err != nil {
@@ -748,6 +796,17 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 				send(event{Type: "delta", Text: text})
 				shown.WriteString(text)
 				cites.wrote()
+			case plexon.ChatKnowledge:
+				// Every call of the turn searches for the same question, so
+				// only the question call's search is worth a line.
+				if round == 0 && ev.Knowledge != nil {
+					if !ev.Knowledge.Served && ev.Knowledge.Reason != plexon.KnowledgeReasonNoQuery {
+						log.Printf("chat for %s: the store could not be searched (%s)", sess.handle, ev.Knowledge.Reason)
+					}
+					if line := inCallStep(ev.Knowledge, s.store.Name); line != "" {
+						send(event{Type: "step", Text: line})
+					}
+				}
 			case plexon.ChatWebTool:
 				send(event{Type: "step", Text: stepSentence(ev.WebTool)})
 			case plexon.ChatSources:
@@ -771,6 +830,8 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		if reply.Usage != nil {
 			tokens += reply.Usage.TotalTokens
 		}
+		// The question call's metered frame holds the knowledge field's fee
+		// beside the model's cost, so the turn's cost counts it once.
 		if reply.Metered != nil {
 			micro += reply.Metered.CostMicrocredits
 		}
@@ -779,7 +840,7 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 			if reply.Response == "" {
 				// Nothing to show and nothing worth keeping: an empty
 				// assistant message would confuse every later turn.
-				fail(errors.New("the reply was empty"))
+				fail(noAnswerError("the reply was empty"))
 				return
 			}
 			// The model's history gets the reply as plain text. The marks
@@ -797,8 +858,20 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if round >= maxToolRounds {
-			// It was offered no tools this round and asked anyway.
-			fail(errors.New("the model kept asking for tools"))
+			// It was told to answer and called a tool anyway (tool_choice
+			// none is a request the model may ignore). None of the calls
+			// runs. Words beside them are the answer, kept as a plain
+			// message: one carrying calls with no results after them would
+			// be refused on the next turn. With no words the turn fails and
+			// leaves no trace, though it paid for its rounds.
+			if reply.Response == "" {
+				fail(noAnswerError("the model kept asking for tools"))
+				return
+			}
+			log.Printf("chat for %s: the last round called a tool; kept its words and ran none", sess.handle)
+			sess.conv.Add(plexon.AssistantText(reply.Response))
+			sess.keepView(sess.conv.Len()-1, turnView(false))
+			send(event{Type: "done", Tokens: tokens, Cost: float64(micro) / 1e6})
 			return
 		}
 
@@ -867,6 +940,15 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			sess.conv.Add(result)
+		}
+		if len(tools) > 0 && round+1 == maxToolRounds {
+			// The next round is the last: its words ride this round's last
+			// tool result, which the history keeps as sent, so the next
+			// turn opens with the same bytes.
+			n := sess.conv.Len()
+			final := sess.conv.Messages()[n-1]
+			sess.conv.Truncate(n - 1)
+			sess.conv.Add(withLastRoundNote(final))
 		}
 	}
 }
@@ -1116,9 +1198,16 @@ func microOf(m *plexon.KnowledgeMetered) int64 {
 	return m.CostMicrocredits
 }
 
+// asJSON writes an answer as the model reads it. <, > and & stay as they are
+// (json.Marshal would write > for the " > " a path is joined with): the
+// text goes to the model, never into HTML, and the .NET example writes the
+// same bytes.
 func asJSON(v any) string {
-	b, _ := json.Marshal(v)
-	return string(b)
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v)
+	return strings.TrimSuffix(b.String(), "\n")
 }
 
 // newPassage answers a passage as the page lists it. The text is the
@@ -1181,6 +1270,28 @@ func knowledgeStep(call plexon.ToolCall, store string) string {
 		return "Listing the documents in " + store
 	default:
 		return "Reading " + store
+	}
+}
+
+// inCallStep words for the page what the knowledge field of a call did, as
+// knowledgeStep words a call of a knowledge tool: the passages Plexon handed
+// the model with the question, none, or a search that could not run. The
+// page lists no passage for it: the field's answer names passages and holds
+// none of their text. A message with nothing to search for (no_query) gets no
+// line: no store failed, and the turn never asks on one today.
+func inCallStep(k *plexon.KnowledgeUsage, store string) string {
+	store = clip(store, 60)
+	switch n := len(k.Passages); {
+	case k.Reason == plexon.KnowledgeReasonNoQuery:
+		return ""
+	case !k.Served:
+		return store + " could not be searched"
+	case n == 0:
+		return "Found no passage in " + store + " for the question"
+	case n == 1:
+		return "Read 1 passage from " + store
+	default:
+		return fmt.Sprintf("Read %d passages from %s", n, store)
 	}
 }
 
@@ -1510,10 +1621,21 @@ func validPicture(dataURI string) bool {
 	return err == nil
 }
 
+// noAnswerError is a turn whose calls all succeeded and still ended with
+// nothing to show: an empty reply, or a model that asked for tools after it
+// was told to answer. The connection was fine, so the customer must not read
+// that it was lost.
+type noAnswerError string
+
+func (e noAnswerError) Error() string { return string(e) }
+
 // customerMessage picks the sentence a customer reads. Plexon's own message
 // is written for a developer and names credits and keys, so it goes to the
 // log and never to the page.
 func customerMessage(err error) string {
+	if _, ok := errors.AsType[noAnswerError](err); ok {
+		return "The assistant could not answer that. Try again in a few minutes."
+	}
 	var pe *plexon.Error
 	if !errors.As(err, &pe) {
 		return "The connection was lost. Try again."
@@ -1521,6 +1643,17 @@ func customerMessage(err error) string {
 	switch {
 	case pe.Key == plexon.KeyContextWindowExceeded:
 		return "This conversation has grown too long. Start a new one."
+	case pe.Status == http.StatusTooManyRequests:
+		// Every model was busy. A stream's frame says so with kind
+		// processing_failed, or with no kind from a server before that
+		// change; the status is the same either way.
+		return "The assistant is busy. Try again in a moment."
+	case pe.Key == plexon.KeyProcessingFailed,
+		// The same failure as a stream's error frame from a server that
+		// does not name its kind yet: Plexon could not get an answer out
+		// of the model this time.
+		pe.InStream && pe.Key == "" && (pe.Status == 0 || pe.Status >= 500):
+		return "The assistant could not answer that. Try again in a few minutes."
 	case pe.Key == plexon.KeyCreditsInUse, pe.Retryable():
 		return "The assistant is busy. Try again in a moment."
 	default:

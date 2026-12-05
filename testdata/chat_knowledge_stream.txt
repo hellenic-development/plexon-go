@@ -1,0 +1,14 @@
+: plexon-keepalive
+
+data:{"type":"knowledge","content":"","tool_id":"","name":"","args":"","error":"","is_done":false,"knowledge":{"served":true,"passages":[{"ref":"kp_3q8XvT2mLr9a","store":"harbour-kayaks","document":"rentals/opening-hours.md","path":["Opening hours","Saturday"],"chars":412},{"ref":"kp_7HnB0cWd4pYe","store":"kayak-club-handbook","document":"handbook/holidays.md","path":["Public holidays"],"chars":268}],"chars":680}}
+
+data:{"type":"content","content":"<final>true</final>\nYes. On Saturday the club opens"}
+
+data:{"type":"content","content":" at 9:00 and closes at 14:00 (opening-hours.md)."}
+
+data:{"type":"usage","usage":{"prompt_tokens":9412,"completion_tokens":24,"total_tokens":9436}}
+
+data:{"type":"metered","metered":{"cost":1,"cost_microcredits":531280,"rate_card":"peak","included_used":0,"included_limit":0,"purchased":0,"pool":19998}}
+
+data:[DONE]
+

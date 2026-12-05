@@ -179,7 +179,9 @@ type Error struct {
 	InStream bool
 	// DocumentID comes with a refusal of a knowledge upload that left a
 	// failed document in the store: its id. Sending a file with the same path
-	// and name again replaces that document.
+	// and name again replaces that document. It is empty when the store
+	// already held a ready reading of the same bytes under the same path and
+	// name, which the refusal left as it was.
 	DocumentID string
 	// LimitName comes with [KeyKnowledgeFileTooLarge] and names the limit the
 	// file is over, such as "bytes" or "archive_bytes". It is a word, kept

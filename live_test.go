@@ -41,8 +41,10 @@ import (
 //	                     sent (two charged calls when the first answer matches A; a
 //	                     second answer that misses B is logged, not failed)
 //	PLEXON_LIVE_KNOWLEDGE=1  also makes one knowledge store of its own, uploads to it (free),
-//	                     makes six served calls of the two knowledge tools (0.6 credits)
-//	                     and deletes the store; it never touches a store it did not make
+//	                     makes six served calls of the two knowledge tools (0.6 credits),
+//	                     one chat call with knowledge naming that store (the model's
+//	                     cost plus 0.1 credit) and deletes the store; it never touches a
+//	                     store it did not make
 //	PLEXON_LIVE_HANDLE   the account the knowledge tool calls are made for, plexon-go-live
 //	                     when unset (one fixed handle, so only the first run makes an account)
 
@@ -1199,10 +1201,12 @@ func liveStoreDocument(t *testing.T, ctx context.Context, c *plexon.Client, stor
 }
 
 // TestLive17Knowledge makes one knowledge store, fills it, calls the two
-// knowledge tools on it and deletes it. Every write goes to that store alone:
+// knowledge tools on it, makes one chat call with Knowledge naming it, and
+// deletes it. Every write goes to that store alone:
 // the test never changes or deletes a store it did not make. Managing the
-// store is free; the tools step makes six served calls, 0.6 credits, charged
-// to the account PLEXON_LIVE_HANDLE names (plexon-go-live when unset: one
+// store is free; the tools step makes six served calls, 0.6 credits, and the
+// chat step one call, the model's cost plus 0.1 credit, all charged to the
+// account PLEXON_LIVE_HANDLE names (plexon-go-live when unset: one
 // fixed handle, so only the first run makes an account).
 func TestLive17Knowledge(t *testing.T) {
 	if os.Getenv("PLEXON_LIVE_KNOWLEDGE") == "" {
@@ -1466,7 +1470,8 @@ func TestLive17Knowledge(t *testing.T) {
 		return
 	}
 
-	t.Run("tools", func(t *testing.T) {
+	ran := false
+	tools := t.Run("tools", func(t *testing.T) {
 		if hasDeadline && time.Until(deadline) < cleanupMargin+65*time.Second+4*time.Minute {
 			t.Skip("too little time is left before the test binary times out to wait out the catalogs, call the tools and still clean up: run with -timeout 30m")
 		}
@@ -1630,6 +1635,65 @@ func TestLive17Knowledge(t *testing.T) {
 			t.Errorf("a read of a ref that is not one: %v, want a ToolError", err)
 		} else {
 			t.Logf("not a ref, refused and free: %s", refused.Message)
+		}
+		ran = true
+	})
+	// t.Run answers true for a step that skipped, so ran says the step went
+	// to its end and the catalogs were waited out.
+	if !tools || !ran {
+		t.Log("the chat call with knowledge is not made: the tools step did not finish")
+		return
+	}
+
+	// One chat call that names the store in Knowledge: the server searches it
+	// for the question and hands the passages to the model. The tools step
+	// already waited out the other instances' catalogs.
+	t.Run("chat with knowledge", func(t *testing.T) {
+		if hasDeadline && time.Until(deadline) < cleanupMargin+2*time.Minute {
+			t.Skip("too little time is left before the test binary times out to make the chat call and still clean up: run with -timeout 30m")
+		}
+		detail, err := c.KnowledgeStore(liveCtx(t, time.Minute), store.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slug := detail.Store.Slug
+		// A stream, so the real knowledge frame is read off the wire: it
+		// must be the first event, before any piece of the reply.
+		s, err := acct.ChatStream(kctx(t, 90*time.Second), plexon.ChatRequest{
+			Messages:     []plexon.Message{plexon.UserText("How much does a single kayak cost for an hour?")},
+			Instructions: "Answer in one short sentence, from the passages you are given.",
+			SmallPrompt:  true,
+			Knowledge:    &plexon.KnowledgeAsk{Stores: []string{store.ID}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !s.Next() {
+			s.Close()
+			t.Fatalf("the stream ended before its first event: %v", s.Err())
+		}
+		if first := s.Event(); first.Type != plexon.ChatKnowledge || first.Knowledge == nil {
+			t.Errorf("the first event is a %q event, want the knowledge event", first.Type)
+		}
+		resp, err := s.Collect()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("answer: %s", resp.Response)
+		k := resp.Knowledge
+		if k == nil {
+			t.Fatal("the answer carries no knowledge: the server did not read the field")
+		}
+		t.Logf("knowledge: served %v, %d passages, %d characters, reason %q", k.Served, len(k.Passages), k.Chars, k.Reason)
+		if !k.Served || k.Reason != "" {
+			t.Errorf("knowledge was not served: %+v", k)
+		}
+		if !slices.ContainsFunc(k.Passages, func(p plexon.KnowledgeUsagePassage) bool { return p.Store == slug && p.Ref != "" && p.Document != "" }) {
+			t.Errorf("no passage came from store %s: %+v", slug, k.Passages)
+		}
+		const fee = 100000 // 0.1 credit, inside the call's own charge
+		if resp.Metered == nil || resp.Metered.CostMicrocredits < fee {
+			t.Errorf("metered = %+v, want at least the fee of %d microcredits", resp.Metered, fee)
 		}
 	})
 }

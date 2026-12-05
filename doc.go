@@ -20,7 +20,8 @@
 // [Client.TopUpAccount] and the histories. So do your company's knowledge
 // stores, documents Plexon keeps for you and the model searches with
 // [Account.KnowledgeSearch] and [Account.KnowledgeRead]: start at
-// [Client.KnowledgeStores].
+// [Client.KnowledgeStores]. Or set [ChatRequest.Knowledge] and a chat call
+// searches them itself and hands the passages to the model with the question.
 //
 // Desktop access lets your people use the Plexon desktop app from your pool,
 // inside monthly amounts: [Client.DesktopAccess] reads it,

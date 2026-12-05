@@ -1,0 +1,41 @@
+{
+  "success": true,
+  "response": "<final>true</final>\nYes. On Saturday the club opens at 9:00 and closes at 14:00 (opening-hours.md).",
+  "usage": {"prompt_tokens": 9412, "completion_tokens": 24, "total_tokens": 9436, "prompt_tokens_details": {"cached_tokens": 8704}},
+  "pricing_model": {
+    "name": "Plexon 1.0",
+    "display_name": "Plexon",
+    "provider": "plexon",
+    "model": "plexon-1.0",
+    "provider_compatibility": "anthropic",
+    "base_url": "",
+    "supports_custom_temperature": false,
+    "supports_streaming": true,
+    "supports_image": false,
+    "supports_video": false,
+    "supports_reasoning": false,
+    "supports_adaptive_thinking": false,
+    "supports_include_reasoning": false,
+    "supports_tool_search": false,
+    "requires_api_key": false,
+    "supports_image_generation": false,
+    "supports_video_generation": false,
+    "supports_speech_generation": false,
+    "supports_music_generation": false,
+    "supports_speech_recognition": false,
+    "default_selection": true,
+    "limit": 1000000,
+    "reserved_tokens": 128000,
+    "standard": {"input": 0, "output": 0, "cache_write": 0, "cache_read": 0, "is_subscription": true}
+  },
+  "metered": {"cost": 1, "cost_microcredits": 531280, "rate_card": "peak", "included_used": 0, "included_limit": 0, "purchased": 0, "pool": 19998},
+  "context_window": 200000,
+  "knowledge": {
+    "served": true,
+    "passages": [
+      {"ref": "kp_3q8XvT2mLr9a", "store": "harbour-kayaks", "document": "rentals/opening-hours.md", "path": ["Opening hours", "Saturday"], "chars": 412},
+      {"ref": "kp_7HnB0cWd4pYe", "store": "kayak-club-handbook", "document": "handbook/holidays.md", "path": ["Public holidays"], "chars": 268}
+    ],
+    "chars": 680
+  }
+}
