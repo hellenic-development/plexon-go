@@ -175,7 +175,8 @@ type Error struct {
 	// tools route, or 0.
 	RPCCode int
 	// InStream reports that the stream had opened before the failure. A
-	// paid call that failed this way may still have been charged.
+	// paid call that failed this way may still have been charged: on a chat
+	// stream by key, Charged says whether it was.
 	InStream bool
 	// DocumentID comes with a refusal of a knowledge upload that left a
 	// failed document in the store: its id. Sending a file with the same path
@@ -188,18 +189,25 @@ type Error struct {
 	// apart from Limit, which is a number.
 	LimitName string
 	// Charged says whether a chat call that failed was charged: true when
-	// something was charged for it, false when nothing was. Nil is not false:
-	// it means the server could not say (a charge it tried to write did not
-	// come back clean), or the server is older than the member. It rides a
-	// chat or summary failure that reached the models. The server's own
-	// refusals of the request before any model (a validation error, a credits
-	// refusal) carry none, and nothing was charged for them. A credits refusal
-	// partway through a call has the same body, so a missing member still
-	// means the server did not say, never that nothing was charged. The error
-	// event of a stream carries none today: there a metered event before the
-	// error event means a part of the call was charged; its absence proves
-	// nothing. The library reads the member wherever a body or an event
-	// carries it.
+	// something was charged for it, false when nothing was, so sending the
+	// same turn again is paid once. Nil is not false: it means the server
+	// could not say (a charge it tried to write did not come back clean), or
+	// the server is older than the member. Look for the debit in
+	// [Client.AccountHistory] then. It rides a chat or summary failure by key
+	// that reached the models: the failure body of a call that is not
+	// streamed and the error event of a chat stream alike. On a stream, true
+	// can mean a part of the reply the model had begun, and the metered event
+	// just before the error, when one came, gives what that part cost. An
+	// earlier step of the same turn can be charged with no event, so the
+	// account's history holds the whole charge. The server's own refusals of
+	// the request before any model (a validation error, a credits refusal)
+	// carry none, and nothing was charged for them. A credits refusal partway
+	// through a call carries the member when the server can say. When it
+	// cannot, it has none, like the refusal before any model, so a missing
+	// member never means that nothing was charged. A stream cut by a Plexon
+	// update ([KeyServerRestarting]) carries none either: the part already
+	// produced is charged after the event is written. The picture, clip,
+	// speech and song streams never carry it.
 	Charged *bool
 }
 
@@ -251,8 +259,8 @@ func (e *Error) Is(target error) bool {
 // change on your side. The library never retries by itself: a paid model call
 // takes no idempotency key, so decide with what you know about the call. An
 // [*Error] that came before the stream opened usually charged nothing. On a
-// chat call that was not streamed, [Error.Charged] says whether it did, and
-// nil means the server could not say.
+// failed chat call by key, streamed or not, [Error.Charged] says whether it
+// did, and nil means the server could not say.
 //
 // A daily limit answers false: the call does succeed later, but only after
 // ResetsAt, which is hours away.

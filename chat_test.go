@@ -362,27 +362,31 @@ func TestChatFailureCharged(t *testing.T) {
 }
 
 // TestChatStreamErrorCharged pins that the library reads charged off a
-// stream's error event too, wherever a frame carries it. The server puts none
-// there today, so a frame without it must leave Charged nil.
+// stream's error event. The frames are the server's, byte for byte: on a chat
+// stream by key the member comes right before is_done. A server_restarting
+// event never carries it, and neither does an older server's error event, so
+// both must leave Charged nil. The error is read both ways a caller reads a
+// stream: through Collect and through the Next loop and Err.
 func TestChatStreamErrorCharged(t *testing.T) {
 	const msg = "Plexon could not answer this request. Try again in a few minutes."
+	const restarting = "Plexon is updating. Try again in a moment."
+	const rejected = "The model refused this request as it was sent. Change what you sent and try again."
 	for name, tc := range map[string]struct {
-		frame string
-		want  *bool
+		frame   string
+		key     plexon.ErrorKey
+		message string
+		want    *bool
 	}{
-		"charged": {`data:{"type":"error","error":"` + msg + `","kind":"processing_failed","status":502,"charged":true,"is_done":true}`, new(true)},
-		"absent":  {`data:{"type":"error","error":"` + msg + `","kind":"processing_failed","status":502,"is_done":true}`, nil},
+		"charged":     {`data:{"type":"error","error":"` + msg + `","kind":"processing_failed","status":502,"charged":true,"is_done":true}`, plexon.KeyProcessingFailed, msg, new(true)},
+		"not charged": {`data:{"type":"error","error":"` + msg + `","kind":"processing_failed","charged":false,"is_done":true}`, plexon.KeyProcessingFailed, msg, new(false)},
+		"rejected":    {`data:{"type":"error","error":"` + rejected + `","kind":"provider_rejected","status":400,"charged":false,"is_done":true}`, plexon.KeyProviderRejected, rejected, new(false)},
+		"restarting":  {`data:{"type":"error","error":"` + restarting + `","kind":"server_restarting","status":503,"is_done":true}`, plexon.KeyServerRestarting, restarting, nil},
+		"absent":      {`data:{"type":"error","error":"` + msg + `","kind":"processing_failed","status":502,"is_done":true}`, plexon.KeyProcessingFailed, msg, nil},
 	} {
-		t.Run(name, func(t *testing.T) {
-			c, fs := newClient(t, companyKey)
-			fs.On("POST /api/v1/chat", fakeserver.Stream(tc.frame))
-			s, err := c.Account("a").ChatStream(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = s.Collect()
+		check := func(t *testing.T, err error) {
+			t.Helper()
 			var pe *plexon.Error
-			if !errors.As(err, &pe) || !pe.InStream || pe.Key != plexon.KeyProcessingFailed || pe.Message != msg {
+			if !errors.As(err, &pe) || !pe.InStream || pe.Key != tc.key || pe.Message != tc.message {
 				t.Fatalf("err = %#v", err)
 			}
 			switch {
@@ -393,6 +397,26 @@ func TestChatStreamErrorCharged(t *testing.T) {
 			case tc.want != nil && *pe.Charged != *tc.want:
 				t.Errorf("Charged = %v, want %v", *pe.Charged, *tc.want)
 			}
+		}
+		open := func(t *testing.T) *plexon.ChatStream {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.Stream(tc.frame))
+			s, err := c.Account("a").ChatStream(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}
+		t.Run(name+"/collect", func(t *testing.T) {
+			_, err := open(t).Collect()
+			check(t, err)
+		})
+		t.Run(name+"/next", func(t *testing.T) {
+			s := open(t)
+			defer s.Close()
+			for s.Next() {
+			}
+			check(t, s.Err())
 		})
 	}
 }
