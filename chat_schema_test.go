@@ -52,6 +52,14 @@ func streamedAnswer(text string) []string {
 		`data:[DONE]`)
 }
 
+// asFormat sets f to the format delivery and answers it. A test of the
+// response_format wire, or of a text answer as Plan 76 checks it, pins that
+// delivery: the default sends the schema as the answer tool.
+func asFormat(f *plexon.ResponseFormat) *plexon.ResponseFormat {
+	f.Delivery = plexon.DeliveryFormat
+	return f
+}
+
 func orderRequest(f *plexon.ResponseFormat) plexon.ChatRequest {
 	return plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("Where is order 77?")}, ResponseFormat: f}
 }
@@ -131,7 +139,7 @@ func TestResponseFormatErrorTexts(t *testing.T) {
 func TestResponseFormatSkipCheckSendsTheSchema(t *testing.T) {
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/chat", fakeserver.JSON(200, plainAnswer(`{"code":"lower"}`)))
-	f := plexon.JSONSchema("answer", patternSchema)
+	f := asFormat(plexon.JSONSchema("answer", patternSchema))
 	f.SkipCheck = true
 	req := plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: f}
 	resp, err := c.Account("a").Chat(context.Background(), req)
@@ -321,16 +329,22 @@ func TestChatCallsTextThatIsNotJSONAMismatch(t *testing.T) {
 
 // Chat and Collect read the answer once: a second marker, or a marker inside
 // a fence, stays in the document, which then is not a JSON document. Document,
-// Decode and CheckFormat on that response do not read it a second time.
+// Decode and CheckFormat on that response do not read it a second time. The
+// document misses its schema too, so the edge mend (which would take it out
+// of the markers) is not accepted and the miss names the text as read once.
+// The inner document leaves out eta_days on purpose: with a valid one the
+// edges mend takes the document out and the answer matches (the vectors
+// "edges: two markers before a valid document" and "edges: a marker inside a
+// fence before a valid document" in testdata/schemamend/edges.json).
 func TestChatReadsTheAnswerOnce(t *testing.T) {
 	for name, tc := range map[string]struct{ text, response string }{
 		"two markers": {
-			"<final>true</final><final>false</final>{\"status\":\"s\",\"eta_days\":1}",
-			"<final>false</final>{\"status\":\"s\",\"eta_days\":1}",
+			"<final>true</final><final>false</final>{\"status\":\"s\"}",
+			"<final>false</final>{\"status\":\"s\"}",
 		},
 		"a marker inside a fence": {
-			"```json\n<final>true</final>{\"status\":\"s\",\"eta_days\":1}\n```",
-			"<final>true</final>{\"status\":\"s\",\"eta_days\":1}",
+			"```json\n<final>true</final>{\"status\":\"s\"}\n```",
+			"<final>true</final>{\"status\":\"s\"}",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -408,8 +422,10 @@ func toolCallStream(text string) []string {
 	return append(lines, `data:{"type":"usage","usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}`, `data:[DONE]`)
 }
 
-// An answer that only calls a tool has no document to check. One that calls
-// a tool and also writes text has its text checked.
+// With the format delivery, an answer that only calls a tool has no document
+// to check. One that calls a tool and also writes text has its text checked.
+// (With the answer tool such a reply is never checked: the vectors of
+// testdata/answertool hold that case.)
 func TestChatChecksToolCallAnswersOnlyWithText(t *testing.T) {
 	for name, tc := range map[string]struct {
 		text     string
@@ -420,7 +436,7 @@ func TestChatChecksToolCallAnswersOnlyWithText(t *testing.T) {
 		"text":             {"Let me look that up.", true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			req := orderRequest(plexon.JSONSchema("order_status", orderSchema))
+			req := orderRequest(asFormat(plexon.JSONSchema("order_status", orderSchema)))
 			req.Tools = []plexon.Tool{weatherTool}
 			check := func(t *testing.T, resp *plexon.ChatResponse, err error) {
 				if len(resp.ToolCalls) != 1 || resp.ToolCalls[0].Function.Arguments != `{"city":"Athens"}` {
@@ -534,7 +550,9 @@ func TestCollectChecksOnlyACompleteStream(t *testing.T) {
 		t.Helper()
 		c, fs := newClient(t, companyKey)
 		fs.On("POST /api/v1/chat", answer)
-		s, err := c.Account("a").ChatStream(context.Background(), orderRequest(plexon.JSONSchema("order_status", orderSchema)))
+		// The format delivery: its content events arrive as they come, so
+		// a stream can be closed after the first one.
+		s, err := c.Account("a").ChatStream(context.Background(), orderRequest(asFormat(plexon.JSONSchema("order_status", orderSchema))))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -603,16 +621,20 @@ func TestCollectChecksOnlyACompleteStream(t *testing.T) {
 }
 
 // A stream call answered as one whole body is read once, like a stream: a
-// second marker, or one inside a fence, stays in the document.
+// second marker, or one inside a fence, stays in the document. As in
+// TestChatReadsTheAnswerOnce the document misses its schema, so no mend is
+// accepted: it leaves out eta_days on purpose, since a valid inner document
+// is taken out by the edges mend and matches (see the two marker vectors in
+// testdata/schemamend/edges.json).
 func TestChatStreamWholeAnswerIsReadOnce(t *testing.T) {
 	for name, tc := range map[string]struct{ text, response string }{
 		"two markers": {
-			"<final>true</final><final>false</final>{\"status\":\"s\",\"eta_days\":1}",
-			"<final>false</final>{\"status\":\"s\",\"eta_days\":1}",
+			"<final>true</final><final>false</final>{\"status\":\"s\"}",
+			"<final>false</final>{\"status\":\"s\"}",
 		},
 		"a marker inside a fence": {
-			"```json\n<final>true</final>{\"status\":\"s\",\"eta_days\":1}\n```",
-			"<final>true</final>{\"status\":\"s\",\"eta_days\":1}",
+			"```json\n<final>true</final>{\"status\":\"s\"}\n```",
+			"<final>true</final>{\"status\":\"s\"}",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -834,7 +856,9 @@ func TestRepairRequest(t *testing.T) {
 		}
 		for kind, resp := range responses {
 			t.Run(v.Name+"/"+kind, func(t *testing.T) {
-				f := plexon.JSONSchema("answer", answerSchema)
+				// The text form over the format delivery, the body of
+				// Plan 76's vectors.
+				f := asFormat(plexon.JSONSchema("answer", answerSchema))
 				// Room to spare, so an append in place would land in the
 				// caller's backing array.
 				msgs := make([]plexon.Message, 1, 8)

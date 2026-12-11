@@ -1,0 +1,553 @@
+[
+  {
+    "name": "edges: a sentence before the document",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "Here is the answer: {\"a\":1}",
+    "valid": true,
+    "mended": "{\"a\":1}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a json fence with a sentence after it",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json\n{\"a\":1}\n```\nHope this helps.",
+    "valid": true,
+    "mended": "{\"a\":1}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a sentence before and after a fence",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "Here you go:\n```json\n{\"a\":1}\n```\nAnything else?",
+    "valid": true,
+    "mended": "{\"a\":1}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a bare document with a sentence after it",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":1}\nLet me know if you need more.",
+    "valid": true,
+    "mended": "{\"a\":1}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: one closer too many",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":1}}",
+    "valid": true,
+    "mended": "{\"a\":1}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a closer of the wrong kind",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "text": "{\"a\":[1,2}",
+    "valid": true,
+    "mended": "{\"a\":[1,2]}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a closer of the wrong kind inside nested objects",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "object",
+          "properties": {
+            "b": {
+              "type": "array"
+            }
+          }
+        }
+      }
+    },
+    "text": "{\"a\":{\"b\":[1}}}",
+    "valid": true,
+    "mended": "{\"a\":{\"b\":[1]}}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a closer that matches nothing owed is dropped",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "text": "{\"a\":[1,2]]}",
+    "valid": true,
+    "mended": "{\"a\":[1,2]}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a stray square closer in an object is dropped and the brace owed is added",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":1]",
+    "valid": true,
+    "mended": "{\"a\":1}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: last closers missing",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "text": "{\"a\":[1,2",
+    "valid": true,
+    "mended": "{\"a\":[1,2]}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a dangling comma and closers missing",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "text": "[{\"a\":1},{\"a\":2}, ",
+    "valid": true,
+    "mended": "[{\"a\":1},{\"a\":2}]",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a fence around a document missing its last closer",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json\n{\"a\":1\n```",
+    "valid": true,
+    "mended": "{\"a\":1}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: closers inside a string are copied as written",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"a\":\"}{ \\\" ]\"}}",
+    "valid": true,
+    "mended": "{\"a\":\"}{ \\\" ]\"}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: an array document inside prose",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "text": "The numbers are [1,2,3].",
+    "valid": true,
+    "mended": "[1,2,3]",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a text that ends inside a string is not mended",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"a\":\"cut off in a str",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: prose with no opener",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "Sure! Here it is.",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: prose whose first opener is not the document",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "Use [brackets] like this: {\"a\":1}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: prose whose first brace is not the document",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "Fill in {name} here: {\"a\":1}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: a mend whose result still misses the schema",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "Result: {\"a\":\"one\"}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: a comma before a closer is not an edge",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":1,}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: a no-break space at the end is not white space",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "text": "{\"a\":[1,2,\u00a0",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: an empty answer is not mended",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: a document nested deeper than 64 levels is not mended",
+    "schema": {
+      "type": "array"
+    },
+    "text": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: a mend that nests deeper than 64 levels is not accepted",
+    "schema": {
+      "type": "array"
+    },
+    "text": "]]]]] [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "edges: two markers before a valid document",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "eta_days": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "status",
+        "eta_days"
+      ],
+      "additionalProperties": false
+    },
+    "text": "<final>true</final><final>false</final>{\"status\":\"s\",\"eta_days\":2}",
+    "valid": true,
+    "mended": "{\"status\":\"s\",\"eta_days\":2}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "edges: a marker inside a fence before a valid document",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "eta_days": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "status",
+        "eta_days"
+      ],
+      "additionalProperties": false
+    },
+    "text": "```json\n<final>true</final>{\"status\":\"s\",\"eta_days\":2}\n```",
+    "valid": true,
+    "mended": "{\"status\":\"s\",\"eta_days\":2}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      }
+    ]
+  }
+]

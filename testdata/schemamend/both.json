@@ -1,0 +1,205 @@
+[
+  {
+    "name": "both: a document that needs no mend",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":\"x\",\"b\":1}",
+    "valid": true,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "both: a fenced document is read, not mended",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json\n{\"a\":\"x\",\"b\":1}\n```",
+    "valid": true,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "both: white space only",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": " \r\n\t ",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "both: edges and then nulls on one text",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "Here it is: {\"a\":null,\"b\":1} Done.",
+    "valid": true,
+    "mended": "{\"a\":\"\",\"b\":1}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      },
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "both: a fence, closers missing and nulls in items",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "n": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "text": "```json\n{\"items\":[{\"n\":null},{\"n\":\"b\"},{\"n\":null}\n",
+    "valid": true,
+    "mended": "{\"items\":[{\"n\":\"\"},{\"n\":\"b\"},{\"n\":\"\"}]}",
+    "mends": [
+      {
+        "kind": "edges",
+        "count": 1
+      },
+      {
+        "kind": "null_strings",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "name": "both: a fenced document with a null string",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "```json\n{\"a\":null,\"b\":1}\n```",
+    "valid": true,
+    "mended": "{\"a\":\"\",\"b\":1}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "both: edges and a null fill that leaves another problem",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "Here it is: {\"a\":null,\"b\":\"two\"}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "both: edges with a null that is not a plain string",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "type": "string",
+          "enum": [
+            "x"
+          ]
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":null,\"b\":1}}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  }
+]

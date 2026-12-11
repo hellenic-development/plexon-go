@@ -45,15 +45,20 @@
 // served, plexon_ocr for each page it read.
 //
 // A chat turn can also answer as a JSON document that follows a schema: set
-// [ChatRequest.ResponseFormat] with [JSONSchema]. The server asks the model
-// for that document and does not check the answer; the library does, and
-// hands back a [*SchemaError] beside the response when it does not match.
-// [ChatResponse.Decode] reads the document into your type.
+// [ChatRequest.ResponseFormat] with [JSONSchema]. By default the library
+// sends the schema as one more tool, [AnswerToolName], and reads the call's
+// arguments back as the reply's text ([Delivery] says where and how to
+// choose). The server does not check the answer; the library does, tries
+// two free mends on a miss ([ChatResponse.Mends]), and hands back a
+// [*SchemaError] beside the response when it still does not match. It sends
+// a repair call, charged like the first, only when
+// [ChatRequest.MaxRepairCalls] asks for one. [ChatResponse.Decode] reads the
+// document into your type.
 //
 // Three rules of the API shape the library. The server keeps no conversation,
 // so every chat call sends all of it ([Conversation] holds one). A paid model
-// call takes no idempotency key, so the library never retries: see
-// [Error.Retryable]. And a call that has started is finished and charged even
+// call takes no idempotency key, so the library never retries a failed call:
+// see [Error.Retryable]. And a call that has started is finished and charged even
 // when you stop listening: see [ErrStreamCut].
 //
 // Every failure the server reports is an [*Error]. Branch on its Key with

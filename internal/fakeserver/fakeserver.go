@@ -4,6 +4,7 @@
 package fakeserver
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -73,6 +74,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no script", http.StatusTeapot)
 		return
 	}
+	// The body was read above; a script that answers by what was asked
+	// reads it again.
+	r.Body = io.NopCloser(bytes.NewReader(body))
 	h(w, r)
 }
 

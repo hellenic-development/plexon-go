@@ -106,7 +106,7 @@ _, err = plexon.Download(ctx, img.URL, f) // the link is temporary: fetch it now
 
 `ResponseFormat` asks for the answer as a JSON document that follows your schema. `JSONSchema` builds one, strict by default. The schema takes what `Tool.InputSchema` takes: a map, a `json.RawMessage`, or any value that encodes to a JSON object.
 
-Plexon asks the model behind the call for a document of your schema. In every measurement so far the answer matched. Nothing guarantees it, though, so the server does not promise it: the schema is followed on a best effort and checked by the library. When the answer does not match, `Chat` returns the response and a `*plexon.SchemaError` together. That is rare in Go. Here the call was served and charged, so you still get the answer, its usage and its charge.
+Plexon asks the model behind the call for a document of your schema. Nothing guarantees it, so the server does not promise it: the schema is followed on a best effort and checked by the library. When the answer does not match, `Chat` returns the response and a `*plexon.SchemaError` together. That is rare in Go. Here the call was served and charged, so you still get the answer, its usage and its charge.
 
 ```go
 format := plexon.JSONSchema("order_status", map[string]any{
@@ -125,8 +125,7 @@ if errors.As(err, &se) {
 	for _, p := range se.Problems {
 		log.Printf("schema: %s", p) // e.g. "(root): missing required property \"eta_days\""
 	}
-	// One more try is a second charged call. Your choice.
-	resp, err = acct.Chat(ctx, se.RepairRequest(req))
+	return err
 }
 if err != nil {
 	return err
@@ -140,19 +139,116 @@ if err := resp.Decode(&status); err != nil {
 }
 ```
 
-One real case to plan for: an answer can come back empty, or as white space only. That is a mismatch with the single problem `empty answer`, and it is the case `RepairRequest` is for. The repair request is your conversation, then the answer that did not match (when it had text), then one message that names every problem and asks for the document alone. The library builds it and never sends it.
+Before that error reaches you the library does up to three things, cheapest first. It sends the schema the way the model follows best. On a miss it tries two mends, which cost nothing. And only when you ask, it sends repair calls, each charged like the first.
 
-The C# library runs the same check with the same texts. They differ where the language does: plexon-go refuses a schema it cannot check when the call is sent, C# when the format is built; plexon-go returns the response beside the error, while C# throws an exception that holds the response; and C# refuses a schema whose references chain too deep for its stack, which plexon-go follows.
+### How the schema travels
+
+By default the schema goes to the model as one more tool, named `submit_answer` (`plexon.AnswerToolName`), last in the request's tools, and the tool choice asks the model to call it. The answer is that call's arguments. You read it as the reply's text, in `resp.Response`, `resp.Document()` and `resp.Decode`, never as a tool call: it is not in `resp.ToolCalls`, and text the model writes beside the call is dropped.
+
+The reason is a measurement. On 2026-12-11, in a tool loop beside one real tool, run to its answer, 30 of 30 answers matched their schema when it went as the answer tool, and 16 of 30 when it went as `response_format`. Each `response_format` miss we kept matched once the text around the document was taken off, mostly a code fence with a sentence after it.
+
+`Delivery` picks the way. Its zero value, `plexon.DeliveryAuto`, sends the answer tool where it was measured and `response_format` everywhere else. So auto keeps `response_format` on a model other than `ModelDefault` and `ModelCode` (`ModelClinical`, `ModelImage`, a name the library does not know), on a mode other than `ask` (a summarizer call too), on a call with `WebTools` (the server refuses tools beside web tools), and for a schema whose top level is not an object and that holds a `$ref`. To choose yourself:
+
+```go
+format.Delivery = plexon.DeliveryFormat // response_format on every call
+format.Delivery = plexon.DeliveryTool   // the answer tool on every call
+```
+
+`Strict` goes on the wire only with `response_format`; a tool has no such flag. `SkipCheck` does not change the delivery.
+
+A tool of yours may not be named `submit_answer`. On a call whose delivery comes out as the answer tool, such a tool is refused with `ErrInvalidResponseFormat` before anything is sent. With `response_format` the name is left alone.
+
+A tool's arguments are an object, so a schema whose top level is something else, a list for example, travels inside an object with one required member, `answer`. The library takes the value back out: `Response`, `Document`, `Decode` and the problems all speak of your own document. A pointer such as `#/$defs/row` would point to the wrong place inside that object, so a schema that needs the wrapper and holds a `$ref` goes as `response_format` under auto, and `DeliveryTool` refuses it.
+
+In a tool loop the model either calls one of your tools or answers. With your tools in the request, the library sends the tool choice `required` when yours is empty, `auto` or `required`, so each reply is one or the other; `ToolChoiceNone` becomes `submit_answer`, so the last pass of a loop can only answer; a tool's name is sent as you wrote it. A reply that calls your tools comes back as those calls, an answer call beside them dropped, and is not checked: run the tools and call again. The answer never shows up in `ToolCalls`, and `resp.Message()` is a plain assistant text message that holds the document, so your conversation never holds a call without a result.
+
+### Two free mends
+
+When the answer misses its schema, the library tries two mends before it reports the miss. Neither makes a call.
+
+- The document taken out of the text around it: a sentence before it, a code fence, a sentence after it. Only brackets are touched inside: a closer missing at the end is written (after a dangling comma is dropped), a closer that matches nothing is dropped, and one of the wrong kind gets the closers it skipped written in front of it. A text that ends inside a string is left as it is.
+- `""` written where the model wrote `null` for a plain string, a place whose schema `type` is exactly `"string"` with no `enum` and no `const`, followed through `properties`, `items` and `$ref`. A `null` anywhere else stays, and every other byte of the answer is kept as written.
+
+A mend is kept only when the mended document passes the whole check. Otherwise you get the problems of the text the model wrote, and `Response` is that text. On the `response_format` misses of 2026-12-11, the first mend alone made 6 of 6 match.
+
+```go
+for _, m := range resp.Mends { // empty when nothing was mended
+	log.Printf("mended: %s, %d places", m.Kind, m.Count) // plexon.MendEdges, plexon.MendNullStrings
+}
+```
+
+Not mended, on purpose: an extra key (the model may be telling you about an error), a missing required key, a wrong type. Those go to a repair call, or to you. `CheckFormat`, `Document` and `Decode` never mend.
+
+### Repair calls
+
+They are off by default. Set `MaxRepairCalls` to 1, 2 or 3 and, after a miss the mends did not fix, `Chat` sends the repair call itself, up to that many times. Each one is a whole call, charged like the first: on 2026-12-11 a repair cost 0.56 and 0.59 credits where the first call cost 0.80. A value below 0 or above 3 is refused before sending. A reply that calls one of your tools is never repaired: the repair would drop the call.
+
+A repair carries your request, the latest answer that missed (never the earlier ones, so it does not grow) and that answer's problems as paths and keywords, never a value from the answer. An answer that came through the answer tool goes back as that call, with a tool message that names the problems; an answer that came as text goes back as an assistant message, with a user message that names them. `Knowledge` is left off a repair, so its passages are not searched for or charged again.
+
+```go
+req := plexon.ChatRequest{Messages: conv.Messages(), ResponseFormat: format, MaxRepairCalls: 2}
+resp, err := acct.Chat(ctx, req)
+if resp != nil {
+	credits := resp.Metered.Credits()
+	for _, a := range resp.Repairs { // oldest first
+		credits += a.Response.Metered.Credits()
+		log.Printf("missed: %v", a.Problems)
+	}
+	log.Printf("%d calls, %.4f credits", len(resp.Repairs)+1, credits)
+}
+var re *plexon.RepairError
+switch {
+case errors.Is(err, plexon.ErrSchemaMismatch):
+	// still a miss after every repair call: resp is the last answer
+case errors.As(err, &re):
+	// a repair call failed (re.Err): resp is the last answer served
+case err != nil:
+	return err
+}
+```
+
+`resp` is the last answer served, and `resp.Repairs` lists the earlier ones, each with its own `Usage`, `Metered` and problems, so nothing that was charged is hidden. After the last repair misses you still get the response beside a `*SchemaError`. A repair call that itself fails (a lost connection, an error the server answered, a cancelled context) ends the repairs and comes back as a `*plexon.RepairError` beside the last answer served; `errors.As` still finds the `*plexon.Error` inside it. A failed repair call is not sent again.
+
+To send a repair yourself, `se.RepairRequest(req)` builds the request the library would send. Use it for that one call: the conversation goes on from your own messages and `resp.Message()`.
+
+One real case to plan for: an answer can come back empty, or as white space only. That is a miss with the single problem `empty answer`. No mend fixes it, so it is the case a repair call is for.
+
+### On a stream
+
+With the answer tool, the call's arguments arrive in pieces, and the library hands each piece to you as a `ChatContent` event as it is written. A stream shows the document growing the way it shows a text reply.
+
+```go
+for stream.Next() {
+	if ev := stream.Event(); ev.Type == plexon.ChatContent {
+		fmt.Print(ev.Text) // the document as it is written, not yet checked
+	}
+}
+resp, err := stream.Collect() // read, mended, checked, repaired
+```
+
+The text comes in one piece at the end instead in two cases: a schema sent inside the `answer` wrapper (the pieces are the wrapper's), and a model that answers in text without calling the tool, since text beside a forced tool choice is held back until the stream ends. A reply that calls one of your tools also gets its text at the end.
+
+The events are never checked. `Collect()` is the verdict: it reads the gathered answer the way `Chat` reads one, mends and checks it, and sends the repair calls `MaxRepairCalls` asks for as plain calls, not streams. It does so only when the whole answer arrived. A stream that failed, or that you closed before its end, is never checked or repaired, and `Collect()` then gives back what `Response()` gives. A second `Collect()` answers what the first one did and sends nothing. `stream.Response()` is the text gathered so far, unread and unchecked.
+
+With `response_format` the stream is as it was: the library cuts the leading end-of-answer marker from the events and from `Response()`, and leaves the rest as the model writes it, a fence included.
+
+### What it costs in the cache
+
+The answer tool is one more tool in the request, so the tools array of a call with a format differs from that of a call without one. The tools sit at the front of the cached prompt: a conversation that sends some calls with a format and some without gets no cache from one kind to the other. If yours mixes them, set `Delivery: plexon.DeliveryFormat` on the format. The mends add nothing. A repair call is one more whole call, and only after a miss.
+
+### The check
 
 The check covers `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `const`, `anyOf`, `$ref` inside the schema, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `minItems` and `maxItems`. It reads and skips `title`, `description`, `default`, `examples`, `format` and the other notes that assert nothing. A schema with any other JSON Schema keyword, `pattern` or `oneOf` for example, is refused before sending with an error that matches both `ErrInvalidResponseFormat` and `ErrUnsupportedSchema`, and no request goes out: passing a document while ignoring one of its rules would be a false yes. A schema nested deeper than 512 levels of objects and lists is refused the same way. Set `format.SkipCheck = true` to send such a schema as written. The answer is then not checked, though its marker and fence are still taken off. The check stops at 10 problems.
 
-The library takes off the leading `<final>` marker and one code fence around the document on a plain call and on a stream alike, so `resp.Response` is the document. On a plain call the server already takes them off. On a stream the library cuts the leading end-of-answer marker from the `ChatContent` events and from `Response()`, and leaves the rest as the model writes it, a fence included. Those events are never checked. `Collect()` reads the document and checks it, the same as `Chat`, but only when the whole answer arrived; after you called `Close()` before the end, `Collect()` gives back what `Response()` gives, unread and unchecked. An answer that only calls one of your tools has no document and is not checked; one that calls a tool and also writes text has its text checked.
+`Chat` and `Collect()` take off the leading `<final>` marker and one code fence around the whole document, so `resp.Response` is the document, mends applied. With `response_format`, an answer that only calls one of your tools has no document and is not checked, and one that calls a tool and also writes text has its text checked. With the answer tool, a reply that calls your tools is never checked.
 
 `resp.Document()` gives the document's bytes and `resp.Decode(&v)` unmarshals them. `resp.CheckFormat(format)` runs the check on any response, even with `SkipCheck` set. On a format with `SkipCheck` set, a schema the check cannot read gives `plexon: the schema cannot be checked: ` and the reason, which matches `ErrUnsupportedSchema` and not `ErrInvalidResponseFormat`, since that format is fine to send. `call.CheckArguments(tool)` checks a tool call's arguments against the tool's schema; it runs only when you call it.
 
 The library refuses a name outside 1 to 64 letters, digits, `_` and `-`, and a schema that is not a JSON object, with `ErrInvalidResponseFormat` and no request sent. The server refuses a format sent with `WebTools` or on a summarizer call (`validation_error`).
 
-Plexon serves a call with a format when the model behind it can follow one, and refuses it with `response_format_unsupported` (400) otherwise, before anything is spent, rather than answering without the format. Some models follow a format alone and not beside your `Tools`. `ModelClinical` (`plexon-1.0-clinical`) answers only when Plexon has turned the Clinical model on for your company, and is refused with `clinical_model_not_enabled` (403) otherwise.
+Plexon serves a call sent with `response_format` when the model behind it can follow one, and refuses it with `response_format_unsupported` (400) otherwise, before anything is spent, rather than answering without the format. Some models follow a format alone and not beside your `Tools`. `ModelClinical` (`plexon-1.0-clinical`) answers only when Plexon has turned the Clinical model on for your company, and is refused with `clinical_model_not_enabled` (403) otherwise.
+
+The C# library runs the same check with the same texts, and has the answer tool, the mends and the repair calls from its next release. They differ where the language does: plexon-go refuses a schema it cannot check when the call is sent, C# when the format is built; plexon-go returns the response beside the error, while C# throws an exception that holds the response; and C# refuses a schema whose references chain too deep for its stack, which plexon-go follows.
 
 `ToolChoice: plexon.ToolChoiceNone` forbids a tool call, so the model answers in words. Use it on the last pass of a tool loop: your tools can stay in the request, so you need not build a new tool list for that pass.
 
@@ -456,7 +552,7 @@ It costs 0.1 credit, inside that call's `Metered`. A search that found nothing i
 
 The field needs a company key. The server refuses it with `ErrValidation` and one sentence, before anything is spent, on a call made with a user key, in summarizer mode, beside `WebTools`, on a call with no user message, on a call that makes a picture, with a blank store name, with a value out of range, and when the stores to search are more, or larger, than one search holds (also when `Stores` is left out on a company with more than 16 stores). A message with no text is not refused: it is served, not searched, with `KnowledgeReasonNoQuery`. A store your company does not have answers `ErrKnowledgeStoreNotFound`; a store made in the last minute can still answer it from another instance, so try again. The library sends the field as you set it and leaves those checks to the server.
 
-A repair request (`SchemaError.RepairRequest`) carries no `Knowledge`: its last message is the repair instruction, so a search would look for those words and charge the fee again. Set it again, with `Query`, if the repair needs the passages; that call pays the fee again.
+A repair request carries no `Knowledge`, whether `MaxRepairCalls` sends it or you build it with `SchemaError.RepairRequest`: its last message is the repair instruction, so a search would look for those words and charge the fee again. The first answer's `Knowledge` stays on its own response, `resp.Repairs[0].Response.Knowledge`. On a repair you send yourself, set it again, with `Query`, if the repair needs the passages; that call pays the fee again.
 
 ### What it costs, and what Plexon keeps
 
@@ -498,8 +594,8 @@ The knowledge store calls have sixteen keys of their own, from `ErrKnowledgeStor
 
 ## What the library will not do for you
 
-- **It never retries.** A paid model call takes no idempotency key, so a blind retry after a timeout is a second, charged call. `Error.Retryable()` tells you when the same call may succeed later. A `*plexon.Error` returned before a stream opened usually charged nothing. On a failed chat call, streamed or not, `Error.Charged` says whether it did, and nil means the server could not say. A timeout or a lost connection is different: the call may have run.
-- **It checks a JSON answer, and stops there.** With a `ResponseFormat` the library checks the document against your schema and, on a mismatch, builds the repair request (`SchemaError.RepairRequest`). Sending it is a second, charged call, and you decide whether to make it.
+- **It never retries a failed call.** A transport error or an HTTP error is returned to you, never sent again. A paid model call takes no idempotency key, so a blind retry after a timeout is a second, charged call. `Error.Retryable()` tells you when the same call may succeed later. A `*plexon.Error` returned before a stream opened usually charged nothing. On a failed chat call, streamed or not, `Error.Charged` says whether it did, and nil means the server could not say. A timeout or a lost connection is different: the call may have run.
+- **It makes no second call unless you ask.** With a `ResponseFormat` the library checks the document against your schema and tries the two free mends. On a miss it hands you the problems and sends nothing more, unless `MaxRepairCalls` asks for repair calls. Each of those is charged like the first.
 - **It sets no whole-request timeout.** A clip takes minutes. Bound a call with its `context`. A read that waits 45 seconds with nothing arriving gives up (`WithIdleTimeout`), since the server writes a keep-alive every 10.
 - **Closing a stream does not cancel the charge.** A paid call that has started is finished and charged on the server. A stream that was cut (`ErrStreamCut`, `ErrIdleTimeout`) carries no cost on its answer: find it as the debit in `Client.AccountHistory`.
 

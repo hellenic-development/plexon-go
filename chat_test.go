@@ -781,16 +781,18 @@ var answerSchema = json.RawMessage(`{"type":"object","properties":{"ok":{"type":
 
 var weatherTool = plexon.Tool{Name: "get_weather", Description: "The weather in a city.", InputSchema: json.RawMessage(`{"type":"object"}`)}
 
-// The bodies are the ones the C# library's tests assert, byte for byte.
+// The bodies are the ones the C# library's tests assert, byte for byte. The
+// format delivery is set where the default would send the answer tool; the
+// clinical model gets the format under auto.
 func TestChatSendsResponseFormatAndToolChoiceNone(t *testing.T) {
-	notStrict := plexon.JSONSchema("answer", answerSchema)
+	notStrict := asFormat(plexon.JSONSchema("answer", answerSchema))
 	notStrict.Strict = false
 	for name, tc := range map[string]struct {
 		req  plexon.ChatRequest
 		want string
 	}{
 		"strict by default": {
-			plexon.ChatRequest{ResponseFormat: plexon.JSONSchema("answer", answerSchema)},
+			plexon.ChatRequest{ResponseFormat: asFormat(plexon.JSONSchema("answer", answerSchema))},
 			`{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0"},"response_format":{"type":"json_schema","json_schema":{"name":"answer","schema":{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},"strict":true}}}`,
 		},
 		"strict false": {
@@ -798,7 +800,7 @@ func TestChatSendsResponseFormatAndToolChoiceNone(t *testing.T) {
 			`{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0"},"response_format":{"type":"json_schema","json_schema":{"name":"answer","schema":{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},"strict":false}}}`,
 		},
 		"with a tool": {
-			plexon.ChatRequest{Tools: []plexon.Tool{weatherTool}, ResponseFormat: plexon.JSONSchema("answer", answerSchema)},
+			plexon.ChatRequest{Tools: []plexon.Tool{weatherTool}, ResponseFormat: asFormat(plexon.JSONSchema("answer", answerSchema))},
 			`{"flags":{"mode":"ask"},"messages":[{"role":"user","content":"x"}],"provider":{"name":"plexon","model":"plexon-1.0"},"mcp_tools":[{"name":"get_weather","description":"The weather in a city.","inputSchema":{"type":"object"}}],"response_format":{"type":"json_schema","json_schema":{"name":"answer","schema":{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]},"strict":true}}}`,
 		},
 		"tool choice none": {
@@ -829,7 +831,7 @@ func TestChatSendsResponseFormatAndToolChoiceNone(t *testing.T) {
 }
 
 // A schema given as a map, or as any value that encodes to an object, is sent
-// as that object.
+// as that object, in response_format and as the answer tool's inputSchema.
 func TestResponseFormatTakesWhatInputSchemaTakes(t *testing.T) {
 	type schema struct {
 		Type string `json:"type"`
@@ -839,24 +841,35 @@ func TestResponseFormatTakesWhatInputSchemaTakes(t *testing.T) {
 		"struct": schema{Type: "object"},
 		"raw":    json.RawMessage(` { "type" : "object" } `),
 	} {
-		c, fs := newClient(t, companyKey)
-		fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"{}"}`))
-		_, err := c.Account("a").Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: plexon.JSONSchema("a-b_C9", s)})
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		var body struct {
-			ResponseFormat struct {
-				JSONSchema struct {
-					Schema json.RawMessage `json:"schema"`
-				} `json:"json_schema"`
-			} `json:"response_format"`
-		}
-		if err := json.Unmarshal(fs.Last().Body, &body); err != nil {
-			t.Fatal(err)
-		}
-		if got := string(body.ResponseFormat.JSONSchema.Schema); got != `{"type":"object"}` {
-			t.Errorf("%s: schema %s", name, got)
+		for _, d := range []plexon.Delivery{plexon.DeliveryFormat, plexon.DeliveryAuto} {
+			c, fs := newClient(t, companyKey)
+			fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"{}"}`))
+			f := plexon.JSONSchema("a-b_C9", s)
+			f.Delivery = d
+			_, err := c.Account("a").Chat(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: f})
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			var body struct {
+				ResponseFormat struct {
+					JSONSchema struct {
+						Schema json.RawMessage `json:"schema"`
+					} `json:"json_schema"`
+				} `json:"response_format"`
+				MCPTools []struct {
+					InputSchema json.RawMessage `json:"inputSchema"`
+				} `json:"mcp_tools"`
+			}
+			if err := json.Unmarshal(fs.Last().Body, &body); err != nil {
+				t.Fatal(err)
+			}
+			got := string(body.ResponseFormat.JSONSchema.Schema)
+			if d == plexon.DeliveryAuto && len(body.MCPTools) == 1 {
+				got = string(body.MCPTools[0].InputSchema)
+			}
+			if got != `{"type":"object"}` {
+				t.Errorf("%s, delivery %q: schema %s", name, d, got)
+			}
 		}
 	}
 }
@@ -927,8 +940,8 @@ func TestResponseFormatRefusalsCarryTheirKeys(t *testing.T) {
 	}
 }
 
-// The document arrives as ordinary content and is gathered as it came;
-// Collect checks it against the schema.
+// With the format delivery the document arrives as ordinary content and is
+// gathered as it came; Collect checks it against the schema.
 func TestChatStreamGathersAJSONAnswer(t *testing.T) {
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/chat", fakeserver.Stream(
@@ -937,7 +950,7 @@ func TestChatStreamGathersAJSONAnswer(t *testing.T) {
 		`data:{"type":"content","content":"ue}"}`,
 		`data:{"type":"usage","usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}`,
 		`data:[DONE]`))
-	s, err := c.Account("a").ChatStream(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: plexon.JSONSchema("answer", answerSchema)})
+	s, err := c.Account("a").ChatStream(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("x")}, ResponseFormat: asFormat(plexon.JSONSchema("answer", answerSchema))})
 	if err != nil {
 		t.Fatal(err)
 	}

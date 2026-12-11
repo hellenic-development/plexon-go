@@ -52,7 +52,8 @@ var wantKnowledge = &plexon.KnowledgeUsage{
 const knowledgeAnswer = "Yes. On Saturday the club opens at 9:00 and closes at 14:00 (opening-hours.md)."
 
 // The request golden is the body the library sends for an ask beside tools
-// and a response format: knowledge after mcp_tools, response_format last.
+// and a response format with the format delivery: knowledge after mcp_tools,
+// response_format last.
 func TestChatKnowledgeRequestMatchesTheGolden(t *testing.T) {
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/chat", fakeserver.JSON(200, `{"success":true,"response":"{\"open\":true}"}`))
@@ -70,7 +71,7 @@ func TestChatKnowledgeRequestMatchesTheGolden(t *testing.T) {
 			MaxResults: 6,
 			MaxChars:   6000,
 		},
-		ResponseFormat: plexon.JSONSchema("answer", json.RawMessage(`{"type":"object","properties":{"open":{"type":"boolean"},"hours":{"type":"string"}},"required":["open"]}`)),
+		ResponseFormat: asFormat(plexon.JSONSchema("answer", json.RawMessage(`{"type":"object","properties":{"open":{"type":"boolean"},"hours":{"type":"string"}},"required":["open"]}`))),
 	})
 	if err != nil {
 		t.Fatal(err)

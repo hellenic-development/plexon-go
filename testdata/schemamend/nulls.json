@@ -1,0 +1,516 @@
+[
+  {
+    "name": "nulls: a null string in an object",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":null,\"b\":1}",
+    "valid": true,
+    "mended": "{\"a\":\"\",\"b\":1}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: a null string in an array's items",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "text": "{\"tags\":[\"x\",null,null]}",
+    "valid": true,
+    "mended": "{\"tags\":[\"x\",\"\",\"\"]}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "name": "nulls: a null string in objects inside an array",
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "text": "[{\"n\":null},{\"n\":\"b\"},{\"n\":null}]",
+    "valid": true,
+    "mended": "[{\"n\":\"\"},{\"n\":\"b\"},{\"n\":\"\"}]",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "name": "nulls: the whole document is a null string",
+    "schema": {
+      "type": "string"
+    },
+    "text": "null",
+    "valid": true,
+    "mended": "\"\"",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: the type written as a list of one name",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": [
+            "string"
+          ]
+        }
+      }
+    },
+    "text": "{\"a\":null}",
+    "valid": true,
+    "mended": "{\"a\":\"\"}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: through a $ref into $defs",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "p": {
+          "$ref": "#/$defs/name"
+        }
+      },
+      "$defs": {
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"p\":null}",
+    "valid": true,
+    "mended": "{\"p\":\"\"}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: through a $ref into definitions",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "p": {
+          "$ref": "#/definitions/name"
+        }
+      },
+      "definitions": {
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"p\":null}",
+    "valid": true,
+    "mended": "{\"p\":\"\"}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: through a $ref chain of two",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "p": {
+          "$ref": "#/$defs/a"
+        }
+      },
+      "$defs": {
+        "a": {
+          "$ref": "#/$defs/b"
+        },
+        "b": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"p\":null}",
+    "valid": true,
+    "mended": "{\"p\":\"\"}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: properties found through the root's $ref",
+    "schema": {
+      "$ref": "#/$defs/base",
+      "properties": {
+        "b": {
+          "type": "integer"
+        }
+      },
+      "$defs": {
+        "base": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "text": "{\"a\":null,\"b\":1}",
+    "valid": true,
+    "mended": "{\"a\":\"\",\"b\":1}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: the first position that names the member decides",
+    "schema": {
+      "$ref": "#/$defs/base",
+      "properties": {
+        "a": {
+          "type": "integer"
+        }
+      },
+      "$defs": {
+        "base": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "text": "{\"a\":null}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: a null where the schema has enum",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "enum": [
+            "x",
+            "y"
+          ]
+        }
+      }
+    },
+    "text": "{\"a\":null}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: a null where the schema has const",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "const": "x"
+        }
+      }
+    },
+    "text": "{\"a\":null}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: a null where the type is string or null",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "text": "{\"a\":null}",
+    "valid": true,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: a null where the type is a number",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number"
+        }
+      }
+    },
+    "text": "{\"a\":null}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: a null fill that leaves another problem",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a",
+        "b"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "integer"
+        }
+      }
+    },
+    "text": "{\"a\":null,\"b\":\"two\"}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: an extra key is not mended",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "text": "{\"a\":\"x\",\"z\":1}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: a missing required key is not mended",
+    "schema": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: a fill keeps number literals, white space, escapes and key order",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "price": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\n  \"note\":\"caf\\u00e9 \\\"x\\\"\",\n  \"price\": 1.50,\n  \"name\" : null ,\n  \"big\": 12345678901234567890.000\n}",
+    "valid": true,
+    "mended": "{\n  \"note\":\"caf\\u00e9 \\\"x\\\"\",\n  \"price\": 1.50,\n  \"name\" : \"\" ,\n  \"big\": 12345678901234567890.000\n}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: a string that reads null is not touched",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"b\":\"null\",\"a\":null}",
+    "valid": true,
+    "mended": "{\"b\":\"null\",\"a\":\"\"}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: a repeated member name is filled at every occurrence",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"a\":\"x\",\"a\":null}",
+    "valid": true,
+    "mended": "{\"a\":\"x\",\"a\":\"\"}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "nulls: a repeated member name with two nulls",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"a\":null,\"a\":null}",
+    "valid": true,
+    "mended": "{\"a\":\"\",\"a\":\"\"}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "name": "nulls: a null under additionalProperties is left",
+    "schema": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "text": "{\"k\":null}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: a null under anyOf is left",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        }
+      }
+    },
+    "text": "{\"a\":null}",
+    "valid": false,
+    "mended": null,
+    "mends": []
+  },
+  {
+    "name": "nulls: a number no float holds does not stop the walk",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "number"
+        },
+        "s": {
+          "type": "string"
+        }
+      }
+    },
+    "text": "{\"n\":1e999,\"s\":null}",
+    "valid": true,
+    "mended": "{\"n\":1e999,\"s\":\"\"}",
+    "mends": [
+      {
+        "kind": "null_strings",
+        "count": 1
+      }
+    ]
+  }
+]

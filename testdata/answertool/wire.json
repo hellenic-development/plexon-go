@@ -1,0 +1,1227 @@
+[
+  {
+    "name": "no tools, tool_choice empty: submit_answer",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "no tools, tool_choice auto: submit_answer",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tool_choice": "auto",
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "no tools, tool_choice none: submit_answer",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tool_choice": "none",
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "no tools, tool_choice a name: submit_answer",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tool_choice": "get_weather",
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "a tool, tool_choice empty: required",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
+    ]
+  },
+  {
+    "name": "a tool, tool_choice auto: required",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
+    ]
+  },
+  {
+    "name": "a tool, tool_choice required: required",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "tool_choice": "required",
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
+    ]
+  },
+  {
+    "name": "a tool, tool_choice none: submit_answer",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "tool_choice": "none",
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "a tool, tool_choice its name: as written",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "tool_choice": "get_weather",
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"get_weather\"}"
+    ]
+  },
+  {
+    "name": "two tools kept in the caller's order, the answer tool last",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "lookup_order",
+          "description": "Finds an order by its number.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"lookup_order\",\"description\":\"Finds an order by its number.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"number\":{\"type\":\"integer\"}}}},{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
+    ]
+  },
+  {
+    "name": "auto on plexon-1.0-code: the tool",
+    "request": {
+      "model": "plexon-1.0-code",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0-code\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "auto on plexon-1.0-clinical: the format",
+    "request": {
+      "model": "plexon-1.0-clinical",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0-clinical\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ]
+  },
+  {
+    "name": "auto on plexon-1.0-image: the format",
+    "request": {
+      "model": "plexon-1.0-image",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0-image\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ]
+  },
+  {
+    "name": "auto on a model the library does not know: the format",
+    "request": {
+      "model": "plexon-2.0",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-2.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ]
+  },
+  {
+    "name": "auto on a summarizer call: the format",
+    "request": {
+      "mode": "summarizer",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"summarizer\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ]
+  },
+  {
+    "name": "auto with web tools: the format",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "web_tools": {
+        "search": true
+      },
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"web_tools\":{\"search\":true},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ]
+  },
+  {
+    "name": "auto with web tools all false: the tool",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "web_tools": {
+        "search": false
+      },
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "delivery format: response_format last, strict sent",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "delivery": "format"
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}}],\"tool_choice\":\"auto\",\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":false}}}"
+    ]
+  },
+  {
+    "name": "delivery tool on a model auto would not pick",
+    "request": {
+      "model": "plexon-1.0-clinical",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true,
+        "delivery": "tool"
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0-clinical\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "strict is not sent with the tool",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        }
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "a schema whose top level is an array travels in the wrapper",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "names",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "a type given as a list is not exactly object: wrapped",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": [
+            "object"
+          ],
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          }
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":[\"object\"],\"properties\":{\"ok\":{\"type\":\"boolean\"}}}}}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "an object schema with a $ref travels as it is",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "#/$defs/row"
+            }
+          },
+          "$defs": {
+            "row": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"row\":{\"$ref\":\"#/$defs/row\"}},\"$defs\":{\"row\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}}}}}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "a wrapped schema with a $ref under auto: the format",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "rows",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          },
+          "$defs": {
+            "row": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"rows\",\"schema\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/row\"},\"$defs\":{\"row\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}}}}},\"strict\":true}}}"
+    ]
+  },
+  {
+    "name": "a wrapped schema with a $ref under delivery tool: refused",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "rows",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          },
+          "$defs": {
+            "row": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "strict": true,
+        "delivery": "tool"
+      }
+    },
+    "refused": "a schema whose top level is not an object and that holds a $ref cannot travel as the answer tool; use the format delivery"
+  },
+  {
+    "name": "a caller's tool named submit_answer: refused",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        },
+        {
+          "name": "submit_answer",
+          "description": "A tool of the caller's own.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "refused": "a tool is named \"submit_answer\", the name of the answer tool; rename it or use the format delivery"
+  },
+  {
+    "name": "the $ref refusal comes before the name refusal",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "submit_answer",
+          "description": "A tool of the caller's own.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "format": {
+        "name": "rows",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          },
+          "$defs": {
+            "row": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "strict": true,
+        "delivery": "tool"
+      }
+    },
+    "refused": "a schema whose top level is not an object and that holds a $ref cannot travel as the answer tool; use the format delivery"
+  },
+  {
+    "name": "a tool named submit_answer is left alone with the format delivery",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "submit_answer",
+          "description": "A tool of the caller's own.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true,
+        "delivery": "format"
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"A tool of the caller's own.\",\"inputSchema\":{\"type\":\"object\"}}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ]
+  },
+  {
+    "name": "a tool named submit_answer is left alone when auto picks the format",
+    "request": {
+      "model": "plexon-1.0-clinical",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "submit_answer",
+          "description": "A tool of the caller's own.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0-clinical\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"A tool of the caller's own.\",\"inputSchema\":{\"type\":\"object\"}}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ]
+  },
+  {
+    "name": "skip_check with the tool sends a schema the check cannot read",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "code",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z]+$"
+            }
+          }
+        },
+        "strict": true,
+        "skip_check": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"pattern\":\"^[A-Z]+$\"}}}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "stream true on the wire",
+    "request": {
+      "stream": true,
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"stream\":true,\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
+  },
+  {
+    "name": "the knowledge field beside the tool",
+    "request": {
+      "small_prompt": true,
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "knowledge": true,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\",\"disable_system_prompts\":true},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\",\"knowledge\":{}}"
+    ]
+  },
+  {
+    "name": "no format: tools and tool_choice untouched",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "submit_answer",
+          "description": "A tool of the caller's own.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "tool_choice": "auto"
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"A tool of the caller's own.\",\"inputSchema\":{\"type\":\"object\"}}],\"tool_choice\":\"auto\"}"
+    ]
+  },
+  {
+    "name": "max_repair_calls 4: refused",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 4,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "refused": "MaxRepairCalls must be 0 to 3, got 4"
+  },
+  {
+    "name": "max_repair_calls -1: refused, without a format too",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": -1
+    },
+    "refused": "MaxRepairCalls must be 0 to 3, got -1"
+  },
+  {
+    "name": "max_repair_calls is tested before the format",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "submit_answer",
+          "description": "A tool of the caller's own.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "max_repair_calls": 9,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "refused": "MaxRepairCalls must be 0 to 3, got 9"
+  },
+  {
+    "name": "max_repair_calls 3 is sent once when the answer matches",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 3,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 0,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  }
+]
