@@ -473,7 +473,9 @@ type ChatRequest struct {
 	// MaxRepairCalls is how many repair calls [Account.Chat] and
 	// [ChatStream.Collect] may send after an answer that does not match its
 	// ResponseFormat, 0 to 3. Zero, the default, sends none: the call
-	// reaches the server once. Each repair call is charged like the first.
+	// reaches the server once. Each repair call is charged like the first,
+	// and is the request [SchemaError.RepairRequest] builds, in the form it
+	// picks for the answer that missed.
 	MaxRepairCalls int
 
 	// WebTools lets the model look things up on the web for this turn. Nil,
@@ -743,6 +745,13 @@ type ChatResponse struct {
 	// at once. Compare it with Usage.PromptTokens to know when to condense
 	// a long conversation ([ModeSummarizer]) before it is refused.
 	ContextWindow int `json:"context_window,omitempty"`
+	// FormatHeld is the server's word that the model that answered holds an
+	// answer to a schema while it writes it, when the schema is sent as
+	// response_format with no tools. It is not a promise: an answer cut short
+	// by the output limit still misses. The library reads it to choose the
+	// form of a repair call ([SchemaError.RepairRequest]). On a stream it
+	// arrives with the usage event that carries ContextWindow.
+	FormatHeld bool `json:"format_held,omitempty"`
 
 	// Sources are the pages a turn with [WebTools] found or read, each
 	// address once, in the order they were first seen.
@@ -971,6 +980,7 @@ type chatFrame struct {
 	Metered        *Metered        `json:"metered"`
 	ReasoningItems json.RawMessage `json:"reasoning_items"`
 	ContextWindow  int             `json:"context_window"`
+	FormatHeld     bool            `json:"format_held"`
 	Web            *WebUsage       `json:"web"`
 	WebTool        *WebStep        `json:"web_tool"`
 	Sources        []Source        `json:"sources"`
@@ -1117,6 +1127,9 @@ func (cs *ChatStream) decode(typ string, data []byte) (ChatEvent, bool, error) {
 		cs.resp.Usage = f.Usage
 		if f.ContextWindow > 0 {
 			cs.resp.ContextWindow = f.ContextWindow
+		}
+		if f.FormatHeld {
+			cs.resp.FormatHeld = true
 		}
 		if f.Web != nil {
 			// The first usage event counts only the question: the last

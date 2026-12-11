@@ -28,12 +28,13 @@ type exchangeFormat struct {
 }
 
 type exchangeRequest struct {
-	Model       string           `json:"model"`
-	Mode        string           `json:"mode"`
-	Stream      bool             `json:"stream"`
-	SmallPrompt bool             `json:"small_prompt"`
-	Messages    []plexon.Message `json:"messages"`
-	Tools       []struct {
+	Model        string           `json:"model"`
+	Mode         string           `json:"mode"`
+	Stream       bool             `json:"stream"`
+	SmallPrompt  bool             `json:"small_prompt"`
+	Instructions string           `json:"instructions"`
+	Messages     []plexon.Message `json:"messages"`
+	Tools        []struct {
 		Name        string          `json:"name"`
 		Description string          `json:"description"`
 		InputSchema json.RawMessage `json:"inputSchema"`
@@ -56,9 +57,12 @@ type exchangeResponse struct {
 		Kind  string `json:"kind"`
 		Count int    `json:"count"`
 	} `json:"mends"`
-	Repairs  int                    `json:"repairs"`
-	Problems []plexon.SchemaProblem `json:"problems"`
-	Message  string                 `json:"message"`
+	Repairs int `json:"repairs"`
+	// FormatHeld is the server's word on the last answer (contract B7),
+	// absent when false.
+	FormatHeld bool                   `json:"format_held"`
+	Problems   []plexon.SchemaProblem `json:"problems"`
+	Message    string                 `json:"message"`
 }
 
 type exchangeVector struct {
@@ -77,6 +81,7 @@ func (r exchangeRequest) chatRequest() plexon.ChatRequest {
 		Model:          plexon.Model(r.Model),
 		Mode:           plexon.Mode(r.Mode),
 		SmallPrompt:    r.SmallPrompt,
+		Instructions:   r.Instructions,
 		ToolChoice:     r.ToolChoice,
 		WebTools:       r.WebTools,
 		MaxRepairCalls: r.MaxRepairCalls,
@@ -296,6 +301,9 @@ func runExchange(t *testing.T, v exchangeVector) {
 	}
 	if len(resp.Repairs) != want.Repairs {
 		t.Errorf("%d repairs, want %d", len(resp.Repairs), want.Repairs)
+	}
+	if resp.FormatHeld != want.FormatHeld {
+		t.Errorf("format_held = %v, want %v", resp.FormatHeld, want.FormatHeld)
 	}
 	b, merr := json.Marshal(resp.Message())
 	if merr != nil {

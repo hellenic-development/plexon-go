@@ -84,18 +84,26 @@ func (a *Account) repairOnce(ctx context.Context, req ChatRequest) (*ChatRespons
 	return a.chatOnce(ctx, w)
 }
 
-// RepairRequest answers a copy of req that asks the model to answer again,
-// in the form the answer came in. Every field is as it was, the same
-// ResponseFormat and Tools included, except Knowledge, which is left out, and
-// Messages, a new slice: req's own Messages is not touched.
+// RepairRequest answers a copy of req that asks the model to answer again.
+// Knowledge is left out and Messages is a new slice: req's own Messages,
+// Tools and ResponseFormat are not touched.
 //
-// An answer that came as text (the format delivery, or a reply that called
-// no tool) is followed by the answer as an assistant message (left out when
-// its text is empty) and a user message that names every problem. An answer
-// that came as a call to the answer tool is followed by that call, as
-// received, and a tool message for it that names every problem and asks for
-// the call again. The problems give paths and keywords, never a value of
-// the answer.
+// The form follows the answer that missed. An answer that came as text (the
+// format delivery, or a reply that called no tool) is followed by the answer
+// as an assistant message (left out when its text is empty) and a user
+// message that names every problem. An answer that came as a call to the
+// answer tool is followed by that call, as received, and a tool message for
+// it that names every problem and asks for the call again. In both, every
+// other field is as it was, the same ResponseFormat and Tools included.
+//
+// The held form replaces both when the answer says
+// [ChatResponse.FormatHeld], req went out as the answer tool, the schema
+// needed no wrapper, and req is not a [ModeSummarizer] call: the model holds
+// a schema sent as response_format with no tools, so the repair is sent that
+// way. Tools is nil, ToolChoice empty,
+// and ResponseFormat a copy of req's with [DeliveryFormat]; the answer, an
+// answer call's arguments included, goes back in the text form. The
+// problems give paths and keywords, never a value of the answer.
 //
 // Use the result for the repair call only: the conversation goes on from
 // your own messages and [ChatResponse.Message]. [ChatRequest.MaxRepairCalls]
@@ -105,8 +113,12 @@ func (a *Account) repairOnce(ctx context.Context, req ChatRequest) (*ChatRespons
 func (e *SchemaError) RepairRequest(req ChatRequest) ChatRequest {
 	msgs := make([]Message, 0, len(req.Messages)+2)
 	msgs = append(msgs, req.Messages...)
+	held := e.heldFormat(req)
+	if held != nil {
+		req.Tools, req.ToolChoice, req.ResponseFormat = nil, "", held
+	}
 	switch {
-	case e.Response != nil && e.Response.answerCall != nil:
+	case held == nil && e.Response != nil && e.Response.answerCall != nil:
 		call := *e.Response.answerCall
 		msgs = append(msgs,
 			Message{Role: RoleAssistant, ToolCalls: []ToolCall{call}},
@@ -122,6 +134,39 @@ func (e *SchemaError) RepairRequest(req ChatRequest) ChatRequest {
 	// finds nothing useful and would charge the question's fee again.
 	req.Knowledge = nil
 	return req
+}
+
+// heldFormat answers the format of a repair in the held form (contract B3,
+// B4), nil when the repair keeps the form its answer came in: the answer
+// that missed says FormatHeld, req's delivery came out as the answer tool,
+// the schema travelled without the wrapper, and req is not a summarizer
+// call. A response_format is sent only for a schema whose root is an object,
+// and the wrapper exists only as a tool, so a wrapped answer keeps the tool
+// form. The server refuses a response_format on a summarizer call, so one
+// sent as the answer tool by hand keeps the form its answer came in. The
+// result is a new ResponseFormat with DeliveryFormat; req's own is never
+// changed.
+func (e *SchemaError) heldFormat(req ChatRequest) *ResponseFormat {
+	f := req.ResponseFormat
+	if f == nil || e.Response == nil || !e.Response.FormatHeld || req.Mode == ModeSummarizer {
+		return nil
+	}
+	b, err := f.encode(!f.SkipCheck)
+	if err != nil {
+		// A request that cannot be sent keeps today's form, and its wire
+		// refuses it.
+		return nil
+	}
+	if tool, wrapped, _ := req.answerDelivery(b); !tool || wrapped {
+		return nil
+	}
+	// Field by field, not *f: another call sharing f may be writing its
+	// compiled schema, which is read only under formatMu.
+	held := &ResponseFormat{Name: f.Name, Schema: f.Schema, Strict: f.Strict, SkipCheck: f.SkipCheck, Delivery: DeliveryFormat}
+	formatMu.Lock()
+	held.compiled = f.compiled
+	formatMu.Unlock()
+	return held
 }
 
 // toolRepairText is the tool message of a repair in the tool form. When the

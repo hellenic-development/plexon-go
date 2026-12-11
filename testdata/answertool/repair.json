@@ -30,8 +30,8 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"It is fine.\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): not a JSON document. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"It is fine.\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): not a JSON document. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":true}",
@@ -73,8 +73,8 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): empty answer. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): empty answer. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":true}",
@@ -116,8 +116,8 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"yes\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"yes\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":true}",
@@ -159,8 +159,8 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): empty answer. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): empty answer. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":true}",
@@ -197,8 +197,8 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"answer\\\":[\\\"a\\\"]}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"answer\\\":\\\"no\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /answer: expected array, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"answer\\\":\\\"no\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /answer: expected array, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "[\"a\"]",
@@ -235,8 +235,8 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"answer\\\":[\\\"a\\\",3]}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"answer\\\":[\\\"a\\\",2]}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /answer/1: expected string, got integer. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"answer\\\":[\\\"a\\\",2]}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /answer/1: expected string, got integer. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "[\"a\",3]",
@@ -285,9 +285,9 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_3\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"a\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"b\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_2\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"a\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"b\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_2\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":true}",
@@ -331,10 +331,10 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_4\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":1}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"a\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"no\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): not a JSON document. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_3\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): missing required property \\\"ok\\\". Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_3\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"a\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"no\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): not a JSON document. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_3\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): missing required property \\\"ok\\\". Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_3\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":1}",
@@ -391,8 +391,8 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_w\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Athens\\\"}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"a\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"a\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
     ],
     "response": {
       "response": "",
@@ -486,8 +486,8 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\",\"knowledge\":{}}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): missing required property \\\"ok\\\". Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\",\"knowledge\":{}}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): missing required property \\\"ok\\\". Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":true}",
@@ -529,7 +529,7 @@
       "{\"success\":true,\"response\":\"It is fine.\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "It is fine.",
@@ -634,8 +634,8 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"\\u003ca\\u0026b\\u003e α\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"\\u003ca\\u0026b\\u003e α\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":true}",
@@ -677,14 +677,534 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"\\u003ca\\u0026b\\u003e α\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"\\u003ca\\u0026b\\u003e α\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":true}",
       "tool_calls": [],
       "mends": [],
       "repairs": 1,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "a held answer call that missed is repaired as response_format with no tools",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 1,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"yes\\\"}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":true}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"yes\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 1,
+      "format_held": true,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "a held repair beside two caller's tools drops the tools, the tool choice and the sentence, and keeps the instructions",
+    "request": {
+      "instructions": "Acme Bakery opens at 7:00.",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        },
+        {
+          "name": "get_time",
+          "description": "The time in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "max_repair_calls": 1,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"Here.\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"yes\\\"}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":true}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Acme Bakery opens at 7:00.\\n\\nHand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"get_time\",\"description\":\"The time in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"yes\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Acme Bakery opens at 7:00.\",\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 1,
+      "format_held": true,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "a held text reply with no call is repaired as response_format",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 1,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"It is fine.\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":true}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"It is fine.\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): not a JSON document. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 1,
+      "format_held": true,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "a held answer call with empty arguments: no assistant message in the held repair",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 1,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":true}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: (root): empty answer. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 1,
+      "format_held": true,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "a held answer that was wrapped keeps the tool form",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 1,
+      "format": {
+        "name": "names",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "strict": true
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"answer\\\":\\\"no\\\"}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"answer\\\":[\\\"a\\\"]}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"answer\\\":\\\"no\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /answer: expected array, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}"
+    ],
+    "response": {
+      "response": "[\"a\"]",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 1,
+      "format_held": true,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"[\\\"a\\\"]\"}"
+    }
+  },
+  {
+    "name": "a held answer under the format delivery beside a caller's tool keeps the text form and the tool",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "max_repair_calls": 1,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true,
+        "delivery": "format"
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":1}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":true}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":1}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got integer. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 1,
+      "format_held": true,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "two held repairs: the second is built from the latest miss alone",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 2,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"a\\\"}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":\\\"b\\\"}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":true}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"a\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"b\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 2,
+      "format_held": true,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "two repairs: a repair reply that is not held sends the next repair in the text form with the answer tool",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 2,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"a\\\"}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":\\\"b\\\"}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}",
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_3\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"a\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"b\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 2,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "a held answer on a summarizer call keeps the tool form",
+    "request": {
+      "mode": "summarizer",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 1,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true,
+        "delivery": "tool"
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"yes\\\"}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"summarizer\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"summarizer\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"yes\\\"}\"}}]},{\"role\":\"tool\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Call submit_answer again with the corrected answer.\",\"name\":\"submit_answer\",\"tool_call_id\":\"call_1\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 1,
+      "format_held": true,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "a held repair sends the caller's strict false",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "max_repair_calls": 1,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        }
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"yes\\\"}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":true}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"yes\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":false}}}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 1,
+      "format_held": true,
+      "problems": [],
+      "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
+    }
+  },
+  {
+    "name": "a held repair of a tool_choice that names a caller's tool drops the tool choice and the tools",
+    "request": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "tools": [
+        {
+          "name": "get_weather",
+          "description": "The weather in a city.",
+          "inputSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "tool_choice": "get_weather",
+      "max_repair_calls": 1,
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "replies": [
+      "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":\\\"yes\\\"}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}",
+      "{\"success\":true,\"response\":\"{\\\"ok\\\":true}\",\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15},\"format_held\":true}"
+    ],
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"get_weather\"}",
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"},{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":\\\"yes\\\"}\"},{\"role\":\"user\",\"content\":\"Your previous answer did not match the required JSON schema. Problems: /ok: expected boolean, got string. Answer again with the JSON document only: no Markdown code fence and no other text.\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"answer\",\"schema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]},\"strict\":true}}}"
+    ],
+    "response": {
+      "response": "{\"ok\":true}",
+      "tool_calls": [],
+      "mends": [],
+      "repairs": 1,
+      "format_held": true,
       "problems": [],
       "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
     }

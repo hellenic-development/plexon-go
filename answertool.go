@@ -39,6 +39,14 @@ const AnswerToolName = "submit_answer"
 
 const answerToolDescription = "Submits your final answer. Call it once, with the whole answer as its arguments."
 
+// answerToolInstruction rides in the request's instructions whenever the
+// answer tool is sent, after the caller's own and a blank line. The backing
+// model does not always honor a forced tool choice while it is thinking, and
+// then answers in prose: replaying recorded requests on 2026-12-11, 33 of 196
+// forced calls came back as text without this sentence and 0 of 216 with it.
+// It is constant text, so a caller's cached prefix stays stable.
+const answerToolInstruction = "Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text."
+
 // answerSpec is what the read of a reply needs to know about the format a
 // request sent: the format, whether it went out as the answer tool, whether
 // the schema went inside the wrapper, and the compiled schema (nil with
@@ -66,17 +74,10 @@ func (r ChatRequest) answerWire(w *chatWire) error {
 	default:
 		return fmt.Errorf("%w: delivery \"%s\" is not auto, tool or format", ErrInvalidResponseFormat, f.Delivery)
 	}
-	if f.Delivery != DeliveryFormat {
-		spec.wrapped = !rootTypeIsObject(b)
-		travels := !spec.wrapped || !holdsRef(b)
-		switch {
-		case f.Delivery == DeliveryTool && !travels:
-			return fmt.Errorf("%w: a schema whose top level is not an object and that holds a $ref cannot travel as the answer tool; use the format delivery", ErrInvalidResponseFormat)
-		case f.Delivery == DeliveryTool:
-			spec.tool = true
-		default:
-			spec.tool = travels && r.autoPicksTheTool()
-		}
+	var refused bool
+	spec.tool, spec.wrapped, refused = r.answerDelivery(b)
+	if refused {
+		return fmt.Errorf("%w: a schema whose top level is not an object and that holds a $ref cannot travel as the answer tool; use the format delivery", ErrInvalidResponseFormat)
 	}
 	w.answer = spec
 	if !spec.tool {
@@ -95,7 +96,31 @@ func (r ChatRequest) answerWire(w *chatWire) error {
 	tools = append(tools, r.Tools...)
 	w.MCPTools = append(tools, Tool{Name: AnswerToolName, Description: answerToolDescription, InputSchema: json.RawMessage(b)})
 	w.ToolChoice = answerToolChoice(len(r.Tools) > 0, r.ToolChoice)
+	w.CustomSystemPrompts = answerToolInstruction
+	if r.Instructions != "" {
+		w.CustomSystemPrompts = r.Instructions + "\n\n" + answerToolInstruction
+	}
 	return nil
+}
+
+// answerDelivery answers how r's ResponseFormat, whose schema encodes to b,
+// travels (contract 3.1): tool reports the answer tool, wrapped a schema
+// whose root type is not "object" (reported under any delivery but the
+// format), and refused a DeliveryTool schema that cannot travel as a tool.
+// answerWire and the held form of a repair both ask it, so the two never
+// disagree on which delivery a call got. A Delivery value that is not one of
+// the three is the format here; answerWire refuses it first.
+func (r ChatRequest) answerDelivery(b []byte) (tool, wrapped, refused bool) {
+	d := r.ResponseFormat.Delivery
+	if d != DeliveryAuto && d != DeliveryTool {
+		return false, false, false
+	}
+	wrapped = !rootTypeIsObject(b)
+	travels := !wrapped || !holdsRef(b)
+	if d == DeliveryTool {
+		return travels, wrapped, !travels
+	}
+	return travels && r.autoPicksTheTool(), wrapped, false
 }
 
 // autoPicksTheTool reports the calls [DeliveryAuto] sends as the tool, the

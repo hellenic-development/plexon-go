@@ -25,7 +25,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -55,7 +55,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -85,7 +85,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -115,7 +115,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -153,7 +153,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
     ]
   },
   {
@@ -192,7 +192,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
     ]
   },
   {
@@ -231,7 +231,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
     ]
   },
   {
@@ -270,7 +270,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -309,7 +309,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"get_weather\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"get_weather\"}"
     ]
   },
   {
@@ -359,7 +359,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"lookup_order\",\"description\":\"Finds an order by its number.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"number\":{\"type\":\"integer\"}}}},{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"lookup_order\",\"description\":\"Finds an order by its number.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"number\":{\"type\":\"integer\"}}}},{\"name\":\"get_weather\",\"description\":\"The weather in a city.\",\"inputSchema\":{\"type\":\"object\"}},{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"required\"}"
     ]
   },
   {
@@ -389,7 +389,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0-code\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0-code\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -573,7 +573,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -643,7 +643,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0-clinical\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0-clinical\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -671,7 +671,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -695,7 +695,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -723,7 +723,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":[\"object\"],\"properties\":{\"ok\":{\"type\":\"boolean\"}}}}}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"answer\"],\"additionalProperties\":false,\"properties\":{\"answer\":{\"type\":[\"object\"],\"properties\":{\"ok\":{\"type\":\"boolean\"}}}}}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -759,7 +759,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"row\":{\"$ref\":\"#/$defs/row\"}},\"$defs\":{\"row\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}}}}}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"row\":{\"$ref\":\"#/$defs/row\"}},\"$defs\":{\"row\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}}}}}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -1017,7 +1017,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"pattern\":\"^[A-Z]+$\"}}}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"pattern\":\"^[A-Z]+$\"}}}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -1047,7 +1047,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"stream\":true,\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"stream\":true,\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ]
   },
   {
@@ -1078,7 +1078,7 @@
       }
     },
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\",\"disable_system_prompts\":true},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\",\"knowledge\":{}}"
+      "{\"flags\":{\"mode\":\"ask\",\"disable_system_prompts\":true},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\",\"knowledge\":{}}"
     ]
   },
   {
@@ -1213,7 +1213,7 @@
       "{\"success\":true,\"response\":\"\",\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"submit_answer\",\"arguments\":\"{\\\"ok\\\":true}\"}}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}"
     ],
     "wires": [
-      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Hand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
     ],
     "response": {
       "response": "{\"ok\":true}",
@@ -1223,5 +1223,35 @@
       "problems": [],
       "message": "{\"role\":\"assistant\",\"content\":\"{\\\"ok\\\":true}\"}"
     }
+  },
+  {
+    "name": "instructions beside the answer tool: the sentence follows them after a blank line",
+    "request": {
+      "instructions": "Acme Bakery opens at 7:00.",
+      "messages": [
+        {
+          "role": "user",
+          "content": "x"
+        }
+      ],
+      "format": {
+        "name": "answer",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        },
+        "strict": true
+      }
+    },
+    "wires": [
+      "{\"flags\":{\"mode\":\"ask\"},\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"provider\":{\"name\":\"plexon\",\"model\":\"plexon-1.0\"},\"custom_system_prompts\":\"Acme Bakery opens at 7:00.\\n\\nHand in your final answer by calling the submit_answer tool, with the whole answer as its arguments. Never write the final answer as text.\",\"mcp_tools\":[{\"name\":\"submit_answer\",\"description\":\"Submits your final answer. Call it once, with the whole answer as its arguments.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}}],\"tool_choice\":\"submit_answer\"}"
+    ]
   }
 ]
