@@ -1,8 +1,10 @@
 package plexon_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -311,6 +313,8 @@ func TestKnowledgeCallsRefuseAUserKey(t *testing.T) {
 	errs["delete"] = c.DeleteKnowledgeStore(ctx, "s1")
 	_, errs["upload"] = c.UploadKnowledgeDocument(ctx, "s1", up)
 	errs["delete document"] = c.DeleteKnowledgeDocument(ctx, "s1", "d1")
+	_, errs["empty"] = c.EmptyKnowledgeStore(ctx, "s1")
+	_, errs["download"] = c.DownloadKnowledgeStore(ctx, "s1", io.Discard)
 	_, errs["import"] = c.ImportOpenAIVectorStore(ctx, plexon.OpenAIImport{APIKey: "k", VectorStoreID: "vs_1"})
 	for name, err := range errs {
 		if !errors.Is(err, plexon.ErrWrongKey) {
@@ -332,6 +336,9 @@ func TestKnowledgeCallsRefuseAnEmptyID(t *testing.T) {
 	_, errs["upload"] = c.UploadKnowledgeDocument(ctx, "", up)
 	errs["delete document, no store"] = c.DeleteKnowledgeDocument(ctx, "", "d1")
 	errs["delete document, no document"] = c.DeleteKnowledgeDocument(ctx, "s1", "")
+	_, errs["empty, no store"] = c.EmptyKnowledgeStore(ctx, "")
+	_, errs["download, no store"] = c.DownloadKnowledgeStore(ctx, "", io.Discard)
+	_, errs["download, no writer"] = c.DownloadKnowledgeStore(ctx, "s1", nil)
 	_, errs["create, no name"] = c.CreateKnowledgeStore(ctx, "")
 	_, errs["rename, no name"] = c.RenameKnowledgeStore(ctx, "s1", "")
 	for name, err := range errs {
@@ -361,6 +368,7 @@ func TestKnowledgeIDsArePathEscaped(t *testing.T) {
 	fs.On("DELETE "+knowledgePath+"/stores/a/b c", record(204, ""))
 	fs.On("POST "+knowledgePath+"/stores/a/b c/documents", record(201, knowledgeGolden(t, "document")))
 	fs.On("DELETE "+knowledgePath+"/stores/a/b c/documents/d?1", record(204, ""))
+	fs.On("POST "+knowledgePath+"/stores/a/b c/empty", record(200, `{"removed":0}`))
 	ctx := context.Background()
 	if _, err := c.KnowledgeStore(ctx, "a/b c"); err != nil {
 		t.Fatal(err)
@@ -377,12 +385,16 @@ func TestKnowledgeIDsArePathEscaped(t *testing.T) {
 	if err := c.DeleteKnowledgeDocument(ctx, "a/b c", "d?1"); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := c.EmptyKnowledgeStore(ctx, "a/b c"); err != nil {
+		t.Fatal(err)
+	}
 	want := []string{
 		"GET " + knowledgePath + "/stores/a%2Fb%20c",
 		"PUT " + knowledgePath + "/stores/a%2Fb%20c",
 		"DELETE " + knowledgePath + "/stores/a%2Fb%20c",
 		"POST " + knowledgePath + "/stores/a%2Fb%20c/documents",
 		"DELETE " + knowledgePath + "/stores/a%2Fb%20c/documents/d%3F1",
+		"POST " + knowledgePath + "/stores/a%2Fb%20c/empty",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("paths:\n got %q\nwant %q", got, want)
@@ -482,6 +494,29 @@ func TestKnowledgeRenameAndDeletes(t *testing.T) {
 	}
 	if r := fs.Last(); r.Method != http.MethodDelete || r.Path != knowledgePath+"/stores/s1/documents/d1" {
 		t.Errorf("delete document: %s %s", r.Method, r.Path)
+	}
+}
+
+// Emptying a store is a POST to a path of its own, with no body, and answers
+// the count of the documents that went.
+func TestKnowledgeEmptyStore(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST "+knowledgePath+"/stores/s1/empty", fakeserver.JSON(200, `{"removed":7}`))
+	fs.On("POST "+knowledgePath+"/stores/s2/empty", fakeserver.JSON(200, `{"removed":0}`))
+	fs.On("POST "+knowledgePath+"/stores/s3/empty", fakeserver.Error(404, "knowledge_store_not_found", "That knowledge store does not exist."))
+	ctx := context.Background()
+	removed, err := c.EmptyKnowledgeStore(ctx, "s1")
+	if err != nil || removed != 7 {
+		t.Fatalf("removed = %d, err = %v", removed, err)
+	}
+	if r := fs.Last(); r.Method != http.MethodPost || r.Path != knowledgePath+"/stores/s1/empty" || len(r.Body) != 0 {
+		t.Errorf("empty: %s %s %q", r.Method, r.Path, r.Body)
+	}
+	if removed, err := c.EmptyKnowledgeStore(ctx, "s2"); err != nil || removed != 0 {
+		t.Errorf("an empty store: removed = %d, err = %v", removed, err)
+	}
+	if removed, err := c.EmptyKnowledgeStore(ctx, "s3"); !errors.Is(err, plexon.ErrKnowledgeStoreNotFound) || removed != 0 {
+		t.Errorf("another company's store: removed = %d, err = %v", removed, err)
 	}
 }
 
@@ -1159,5 +1194,289 @@ func TestKnowledgeTypedErrorsZeroValue(t *testing.T) {
 		if errors.Is(err, plexon.ErrKnowledgeFileNotUTF8) || errors.Is(err, plexon.ErrKnowledgeFileScanned) {
 			t.Errorf("%T: a zero value matches a key", err)
 		}
+	}
+}
+
+// --- download ---------------------------------------------------------------
+
+const downloadRoute = "GET " + knowledgePath + "/stores/s1/documents.zip"
+
+// kayakArchive is a zip as the server writes a store: an upload in its
+// folder, and an imported PDF as its text under the name with ".txt" added.
+func kayakArchive(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range []struct{ name, body string }{
+		{"club/handbook.md", "# Handbook\n\nWear a buoyancy vest on the water."},
+		{"price-list.pdf.txt", "Kayak hire: 15 an hour."},
+	} {
+		w, err := zw.Create(f.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(f.body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// The archive comes with no length, a piece at a time, and reaches the
+// writer as it was sent.
+func TestKnowledgeDownloadWritesTheArchive(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	archive := kayakArchive(t)
+	fs.On(downloadRoute, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Disposition", `attachment; filename="kayak-club-handbook.zip"`)
+		half := len(archive) / 2
+		_, _ = w.Write(archive[:half])
+		w.(http.Flusher).Flush()
+		_, _ = w.Write(archive[half:])
+	})
+	var buf bytes.Buffer
+	n, err := c.DownloadKnowledgeStore(context.Background(), "s1", &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != int64(len(archive)) || !bytes.Equal(buf.Bytes(), archive) {
+		t.Fatalf("%d bytes written, %d in the writer, %d sent", n, buf.Len(), len(archive))
+	}
+	zr, err := zip.NewReader(bytes.NewReader(buf.Bytes()), n)
+	if err != nil || len(zr.File) != 2 || zr.File[1].Name != "price-list.pdf.txt" {
+		t.Fatalf("what was written does not open as the archive: %v", err)
+	}
+	r := fs.Last()
+	if r.Method != http.MethodGet || r.Path != knowledgePath+"/stores/s1/documents.zip" || len(r.Body) != 0 {
+		t.Errorf("request: %s %s %q", r.Method, r.Path, r.Body)
+	}
+	if got := r.Header.Get("Authorization"); got != "Bearer "+companyKey {
+		t.Errorf("Authorization %q", got)
+	}
+	if got := r.Header.Get("X-Plexon-Handle"); got != "" {
+		t.Errorf("a company route was sent a handle: %q", got)
+	}
+	// A refusal comes as JSON, so the request takes both.
+	if got := r.Header.Get("Accept"); got != "application/zip, application/json" {
+		t.Errorf("Accept %q", got)
+	}
+}
+
+func TestKnowledgeDownloadEscapesTheID(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	var got string
+	archive := kayakArchive(t)
+	fs.On("GET "+knowledgePath+"/stores/a/b c/documents.zip", func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.EscapedPath()
+		_, _ = w.Write(archive)
+	})
+	if _, err := c.DownloadKnowledgeStore(context.Background(), "a/b c", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if want := knowledgePath + "/stores/a%2Fb%20c/documents.zip"; got != want {
+		t.Errorf("path %q, want %q", got, want)
+	}
+}
+
+// Every refusal comes before the first byte, so nothing reaches the writer.
+func TestKnowledgeDownloadRefusalIsTypedAndWritesNothing(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On(downloadRoute,
+		fakeserver.Error(503, "knowledge_busy", "The server is reading other documents. Try again in a minute."),
+		fakeserver.Error(404, "knowledge_store_not_found", "That knowledge store does not exist."))
+	for _, want := range []*plexon.Error{plexon.ErrKnowledgeBusy, plexon.ErrKnowledgeStoreNotFound} {
+		var buf bytes.Buffer
+		n, err := c.DownloadKnowledgeStore(context.Background(), "s1", &buf)
+		if !errors.Is(err, want) {
+			t.Errorf("err = %v, want %v", err, want)
+		}
+		if n != 0 || buf.Len() != 0 {
+			t.Errorf("%v: %d bytes written, %d in the writer", want, n, buf.Len())
+		}
+	}
+}
+
+// A busy server is worth another try, and the error that came back says so.
+func TestKnowledgeDownloadBusyIsRetryable(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On(downloadRoute, fakeserver.Error(503, "knowledge_busy", "The server is reading other documents. Try again in a minute."))
+	_, err := c.DownloadKnowledgeStore(context.Background(), "s1", io.Discard)
+	if e, ok := errors.AsType[*plexon.Error](err); !ok || !e.Retryable() {
+		t.Errorf("err = %v, want a refusal that is worth another try", err)
+	}
+}
+
+// The server ends a download it cannot finish by cutting the connection. The
+// call must fail: what reached the writer is not a whole archive.
+func TestKnowledgeDownloadCutShortIsAnError(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	archive := kayakArchive(t)
+	const sent = 40
+	fs.On(downloadRoute, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/zip")
+		_, _ = w.Write(archive[:sent])
+		w.(http.Flusher).Flush()
+		panic(http.ErrAbortHandler)
+	})
+	var buf bytes.Buffer
+	n, err := c.DownloadKnowledgeStore(context.Background(), "s1", &buf)
+	if err == nil {
+		t.Fatalf("a cut archive read as a whole download: %d bytes", n)
+	}
+	if _, ok := errors.AsType[*plexon.Error](err); ok {
+		t.Errorf("a cut connection read as a refusal of the server: %v", err)
+	}
+	if n != int64(buf.Len()) || n > sent {
+		t.Errorf("%d bytes reported, %d in the writer, %d sent", n, buf.Len(), sent)
+	}
+	if _, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len())); err == nil {
+		t.Error("what was written opens as a whole archive")
+	}
+}
+
+// storedZip is an archive that stopped right after a Word file. A Word file
+// is a zip, and stored as it is its own end record is the last thing sent.
+func storedZip(t *testing.T, inner []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.CreateHeader(&zip.FileHeader{Name: "report.docx", Method: zip.Store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(inner); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Clone(buf.Bytes())
+}
+
+// zip64End is the end of an archive too large for the end record's 32-bit
+// fields: 100 bytes of entries, the 64-bit end record, the locator that
+// names where it starts, and the end record with every field full.
+func zip64End(locatorNames uint64) []byte {
+	b := make([]byte, 100+56+20+22)
+	binary.LittleEndian.PutUint32(b[100:], 0x06064b50)
+	binary.LittleEndian.PutUint32(b[156:], 0x07064b50)
+	binary.LittleEndian.PutUint64(b[164:], locatorNames)
+	binary.LittleEndian.PutUint32(b[176:], 0x06054b50)
+	binary.LittleEndian.PutUint16(b[186:], 0xFFFF)
+	binary.LittleEndian.PutUint32(b[188:], 0xFFFFFFFF)
+	binary.LittleEndian.PutUint32(b[192:], 0xFFFFFFFF)
+	return b
+}
+
+// downloadOf answers one download with body, ended cleanly, and returns what
+// the call wrote and said.
+func downloadOf(t *testing.T, body []byte) ([]byte, int64, error) {
+	t.Helper()
+	c, fs := newClient(t, companyKey)
+	fs.On(downloadRoute, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/zip")
+		// In pieces, so the archive's end is found across several reads.
+		for len(body) > 0 {
+			n := min(len(body), 50_000)
+			_, _ = w.Write(body[:n])
+			w.(http.Flusher).Flush()
+			body = body[n:]
+		}
+	})
+	var buf bytes.Buffer
+	n, err := c.DownloadKnowledgeStore(context.Background(), "s1", &buf)
+	return buf.Bytes(), n, err
+}
+
+// A body can end quietly and still be short: something between the server and
+// the client may turn the server's cut into a clean end. A zip says for
+// itself whether it is whole, so a nil error means a whole archive.
+func TestKnowledgeDownloadQuietlyShortIsAnError(t *testing.T) {
+	archive := kayakArchive(t)
+	noLocator := zip64End(100)
+	clear(noLocator[156:160])
+	for name, body := range map[string][]byte{
+		"cut inside an entry":    archive[:40],
+		"cut by one byte":        archive[:len(archive)-1],
+		"cut after a stored zip": storedZip(t, archive),
+		"nothing at all":         nil,
+		"64-bit, a locator with no record where it points": zip64End(40),
+		"64-bit fields and no locator":                     noLocator,
+		"bytes after the end record":                       append(bytes.Clone(archive), make([]byte, 40)...),
+		// A file inside the archive that is a 64-bit zip itself counts from its
+		// own first byte, so its locator names a place before the kept tail.
+		"64-bit, a locator that points before what was kept": append(make([]byte, 70_000), zip64End(100)...),
+	} {
+		got, n, err := downloadOf(t, body)
+		if !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Errorf("%s: err = %v, want an unexpected end", name, err)
+		}
+		if _, ok := errors.AsType[*plexon.Error](err); ok {
+			t.Errorf("%s: read as a refusal of the server: %v", name, err)
+		}
+		// The writer still has every byte that came: the caller decides what to do with the file.
+		if n != int64(len(body)) || !bytes.Equal(got, body) {
+			t.Errorf("%s: %d bytes reported, %d in the writer, %d sent", name, n, len(got), len(body))
+		}
+	}
+}
+
+// Every shape a whole archive ends in is taken: an empty store's, one with a
+// comment, one larger than the tail the check keeps, and a 64-bit one.
+func TestKnowledgeDownloadTakesEveryWholeArchive(t *testing.T) {
+	build := func(fill func(zw *zip.Writer)) []byte {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		fill(zw)
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	large := make([]byte, 300_000)
+	for i := range large {
+		large[i] = byte(i*31 + i>>8)
+	}
+	for name, body := range map[string][]byte{
+		"an empty store": build(func(*zip.Writer) {}),
+		"a comment":      build(func(zw *zip.Writer) { _ = zw.SetComment("kayak club") }),
+		"a stored zip inside, and the archive's own end after it": build(func(zw *zip.Writer) {
+			w, _ := zw.CreateHeader(&zip.FileHeader{Name: "report.docx", Method: zip.Store})
+			_, _ = w.Write(kayakArchive(t))
+		}),
+		"larger than the kept tail": build(func(zw *zip.Writer) {
+			w, _ := zw.CreateHeader(&zip.FileHeader{Name: "scan.pdf", Method: zip.Store})
+			_, _ = w.Write(large)
+		}),
+		"64-bit":                            zip64End(100),
+		"64-bit, larger than the kept tail": append(make([]byte, 70_000), zip64End(70_100)...),
+	} {
+		got, n, err := downloadOf(t, body)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if n != int64(len(body)) || !bytes.Equal(got, body) {
+			t.Errorf("%s: %d bytes reported, %d in the writer, %d sent", name, n, len(got), len(body))
+		}
+	}
+}
+
+// fullDisk refuses every write.
+type fullDisk struct{ err error }
+
+func (f fullDisk) Write([]byte) (int, error) { return 0, f.err }
+
+func TestKnowledgeDownloadWriterFailure(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	archive := kayakArchive(t)
+	fs.On(downloadRoute, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(archive) })
+	full := errors.New("no space left on device")
+	n, err := c.DownloadKnowledgeStore(context.Background(), "s1", fullDisk{full})
+	if !errors.Is(err, full) || n != 0 {
+		t.Errorf("n = %d, err = %v; want the writer's own error", n, err)
 	}
 }

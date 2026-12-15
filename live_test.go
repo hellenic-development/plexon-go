@@ -1460,6 +1460,9 @@ func TestLive17Knowledge(t *testing.T) {
 		if err := c.DeleteKnowledgeStore(ctx, ghost); !errors.Is(err, plexon.ErrKnowledgeStoreNotFound) {
 			t.Errorf("delete an unknown store: %v", err)
 		}
+		if _, err := c.EmptyKnowledgeStore(ctx, ghost); !errors.Is(err, plexon.ErrKnowledgeStoreNotFound) {
+			t.Errorf("empty an unknown store: %v", err)
+		}
 		if err := c.DeleteKnowledgeDocument(ctx, store.ID, liveUUID()); !errors.Is(err, plexon.ErrKnowledgeDocumentNotFound) {
 			t.Errorf("delete an unknown document: %v", err)
 		}
@@ -1694,6 +1697,32 @@ func TestLive17Knowledge(t *testing.T) {
 		const fee = 100000 // 0.1 credit, inside the call's own charge
 		if resp.Metered == nil || resp.Metered.CostMicrocredits < fee {
 			t.Errorf("metered = %+v, want at least the fee of %d microcredits", resp.Metered, fee)
+		}
+	})
+
+	// Last, the store is emptied: its documents go and the store stays, under
+	// the same id, slug and aliases. The cleanup deletes it.
+	t.Run("empty", func(t *testing.T) {
+		ctx := kctx(t, 2*time.Minute)
+		before, err := c.KnowledgeStore(ctx, store.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		removed, err := c.EmptyKnowledgeStore(ctx, store.ID)
+		wrote()
+		if err != nil || removed == 0 || removed != len(before.Documents) {
+			t.Fatalf("removed %d of %d documents: %v", removed, len(before.Documents), err)
+		}
+		after, err := c.KnowledgeStore(ctx, store.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(after.Documents) != 0 || after.Store.ID != before.Store.ID || after.Store.Slug != before.Store.Slug ||
+			!slices.Equal(after.Store.Aliases, before.Store.Aliases) {
+			t.Errorf("the store after: %+v with %d documents", after.Store, len(after.Documents))
+		}
+		if again, err := c.EmptyKnowledgeStore(ctx, store.ID); err != nil || again != 0 {
+			t.Errorf("a second time: removed %d, %v", again, err)
 		}
 	})
 }

@@ -422,7 +422,57 @@ The library reads the whole file into memory before it sends it, and refuses one
 
 When the name says nothing about the content, such as `README` or `notes.log`, set `MediaType: "text/plain"`. A PDF, a Word file or a workbook is read by its content under a name whose extension the server does not know, or under no extension, when `MediaType` is empty.
 
-`KnowledgeStores` lists the stores, with what your company stores and its limit (`UsedBytes`, `CapBytes`). `KnowledgeStore(ctx, id)` reads one store with its documents, failed ones included. `UpdateKnowledgeStore` changes what its options name and keeps the rest: `WithStoreAliases` replaces the whole list and `WithoutStoreAliases` empties it. `RenameKnowledgeStore` changes the name alone. `DeleteKnowledgeDocument` and `DeleteKnowledgeStore` cannot be undone. These calls name a store by its id only; a slug or an alias in their place answers `ErrKnowledgeStoreNotFound`.
+`KnowledgeStores` lists the stores, with what your company stores and its limit (`UsedBytes`, `CapBytes`). `KnowledgeStore(ctx, id)` reads one store with its documents, failed ones included. `UpdateKnowledgeStore` changes what its options name and keeps the rest: `WithStoreAliases` replaces the whole list and `WithoutStoreAliases` empties it. `RenameKnowledgeStore` changes the name alone. `DeleteKnowledgeDocument`, `EmptyKnowledgeStore` and `DeleteKnowledgeStore` cannot be undone. These calls name a store by its id only; a slug or an alias in their place answers `ErrKnowledgeStoreNotFound`.
+
+### Downloading a store
+
+`DownloadKnowledgeStore` writes every document of a store as one zip, to a file or to any `io.Writer`:
+
+```go
+f, err := os.Create("kayak-club.zip")
+if err != nil {
+	return err
+}
+_, err = client.DownloadKnowledgeStore(ctx, store.ID, f)
+if cerr := f.Close(); err == nil {
+	err = cerr
+}
+if err != nil {
+	os.Remove(f.Name()) // what was written is not a whole archive
+	return err
+}
+```
+
+An uploaded document comes back byte for byte, in its folder and under its own name, and failed documents are in the archive too. A document that came through the OpenAI import is different: OpenAI hands over a file's text, never the PDF or the Word file, so the archive holds that text. An imported document whose name ends in another format's extension gets `.txt` added (`price-list.pdf.txt`); `handbook.md` keeps its name. A name Windows cannot hold is respelled with underscores (`a:b.md` comes back as `a_b.md`), and of two names that differ only in case one is numbered (`Notes-2.md`).
+
+The archive goes to the writer as it arrives and is never held in memory. The server runs two downloads at a time and answers `ErrKnowledgeBusy` to a third that waited 30 seconds; try again in a minute. An error after the first byte means the file is not a whole archive, so delete it and ask again (close the file first: Windows does not delete an open one). A nil error means a whole archive: the call checks the end a zip has before it answers, so a download that stopped quietly on the way is an error too, one that wraps `io.ErrUnexpectedEOF`. Downloading is free.
+
+### Replacing a store's documents
+
+`EmptyKnowledgeStore` removes every document of a store and keeps the store. Its id, slug and aliases stay, so the code that names the store needs no change. Empty it, then upload the new files:
+
+```go
+removed, err := client.EmptyKnowledgeStore(ctx, store.ID)
+if err != nil {
+	return err
+}
+log.Printf("%d documents removed", removed)
+for _, name := range []string{"handbook.md", "price-list.pdf"} {
+	f, err := os.Open(name)
+	if err != nil {
+		return err
+	}
+	_, err = client.UploadKnowledgeDocument(ctx, store.ID, plexon.KnowledgeUpload{File: f, Filename: name})
+	f.Close()
+	if err != nil {
+		return err
+	}
+}
+```
+
+The count includes failed documents, and a store that was already empty answers 0. Emptying is one step on the server and cannot be undone. Until the uploads are in, a search of the store finds nothing new, and for up to a minute it can still return passages of the removed documents, so pick a quiet moment. A store that came from the OpenAI import is an uploaded one afterwards (`SourceKind` reads `KnowledgeSourceUpload`). It keeps the vector store's id as an alias, and while that alias is on the store a later `ImportOpenAIVectorStore` of that vector store lands in the same store.
+
+To replace one document and keep the rest, upload a file with the same folder and name. It takes the old one's place and keeps its id.
 
 ### When an upload is refused
 

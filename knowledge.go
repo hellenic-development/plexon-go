@@ -2,6 +2,7 @@ package plexon
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -298,6 +299,33 @@ func (c *Client) DeleteKnowledgeStore(ctx context.Context, id string) error {
 	return err
 }
 
+// EmptyKnowledgeStore removes every document of a store and keeps the store:
+// its ID, slug, name, description and aliases stay, so whatever names the
+// store goes on finding it. It answers how many documents went, failed ones
+// included, and 0 for a store that was already empty. It is free and cannot
+// be undone.
+//
+// It is how a store's documents are replaced: empty it, then upload the new
+// files with [Client.UploadKnowledgeDocument]. Until they are in, a search
+// of the store finds nothing new, and for up to a minute it can still return
+// passages of the removed documents. A store imported from OpenAI is an
+// uploaded one afterwards: its SourceKind reads [KnowledgeSourceUpload]. Its
+// aliases stay, the vector store's id among them, and while that alias is on
+// the store a later import of that vector store lands in the same store.
+func (c *Client) EmptyKnowledgeStore(ctx context.Context, id string) (removed int, err error) {
+	p, err := c.storePath(id)
+	if err != nil {
+		return 0, err
+	}
+	var out struct {
+		Removed int `json:"removed"`
+	}
+	if _, err := c.call(ctx, request{method: http.MethodPost, path: p + "/empty"}, &out); err != nil {
+		return 0, err
+	}
+	return out.Removed, nil
+}
+
 // DeleteKnowledgeDocument deletes one document of a store. It is free. A
 // document that is not in the store answers [ErrKnowledgeDocumentNotFound].
 func (c *Client) DeleteKnowledgeDocument(ctx context.Context, storeID, documentID string) error {
@@ -310,6 +338,133 @@ func (c *Client) DeleteKnowledgeDocument(ctx context.Context, storeID, documentI
 	}
 	_, err = c.call(ctx, request{method: http.MethodDelete, path: p + "/documents/" + url.PathEscape(documentID)}, nil)
 	return err
+}
+
+// DownloadKnowledgeStore writes every document of a store to w as one zip and
+// answers the bytes it wrote. It is free.
+//
+// An uploaded document comes back byte for byte, in its folder and under its
+// own name, and a failed one is in the archive too. A document of the OpenAI
+// import is the text OpenAI handed over, never the PDF or the Word file, so
+// one whose name ends in another format's extension gets ".txt" added
+// (price-list.pdf.txt). A name Windows cannot hold is respelled with
+// underscores, and of two names that differ only in case one is numbered.
+//
+// Every refusal comes before the first byte, so nothing reaches w:
+// [ErrKnowledgeStoreNotFound], or [ErrKnowledgeBusy] when the server already
+// runs two downloads (try again in a minute) or the store was emptied just
+// as the download began (try again). An error after that means what
+// reached w is not a whole archive: the server ends a download it cannot
+// finish by cutting the connection. It also ends one whose reader takes
+// nothing for 30 seconds, or needs more than 30 minutes in all.
+//
+// A nil error means a whole archive. A body that ended quietly is checked
+// for the end a zip has, and one without it answers an error that wraps
+// [io.ErrUnexpectedEOF], with every byte that came already in w.
+//
+// The archive is not held in memory. It goes to w as it arrives, so w may be
+// a file and the store may be large.
+func (c *Client) DownloadKnowledgeStore(ctx context.Context, storeID string, w io.Writer) (int64, error) {
+	p, err := c.storePath(storeID)
+	if err != nil {
+		return 0, err
+	}
+	if w == nil {
+		return 0, errors.New("plexon: a writer for the archive is needed")
+	}
+	p += "/documents.zip"
+	// A refusal is JSON, so the request takes both.
+	resp, err := c.send(ctx, request{method: http.MethodGet, path: p, header: http.Header{"Accept": {"application/zip, application/json"}}})
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	tail := &zipTail{w: w}
+	n, err := io.Copy(tail, resp.Body)
+	if err != nil {
+		return n, fmt.Errorf("plexon: download %s: %w", p, err)
+	}
+	// The server's cut fails the read above. Something on the way can still
+	// turn it into a quiet end, and then only the archive can say it is short.
+	if !tail.whole() {
+		return n, fmt.Errorf("plexon: download %s: the archive stopped before its end: %w", p, io.ErrUnexpectedEOF)
+	}
+	return n, nil
+}
+
+// What ends a zip. The end record is 22 bytes and then a comment of the
+// length its last two bytes name. An archive too large for the record's
+// 32-bit fields writes them full, keeps the real numbers in a 64-bit end
+// record, and puts a 20-byte locator that names where that one starts right
+// before the end record.
+const (
+	zipEndSize          = 22
+	zipEndSignature     = 0x06054b50
+	zipLocatorSize      = 20
+	zipLocatorSignature = 0x07064b50
+	zip64EndSignature   = 0x06064b50
+	// zipTailSize is how much of an archive's end holds all of that.
+	zipTailSize = zipEndSize + 0xFFFF + zipLocatorSize
+)
+
+// zipTail hands an archive on to w and keeps its last bytes, which is where
+// a zip says whether it is whole: its directory and end record are written
+// last, so an archive that stopped on the way has no end record of its own.
+type zipTail struct {
+	w    io.Writer
+	n    int64 // the bytes handed on
+	tail []byte
+}
+
+func (z *zipTail) Write(p []byte) (int, error) {
+	n, err := z.w.Write(p)
+	z.n += int64(n)
+	if over := len(z.tail) + n - zipTailSize; over > 0 {
+		z.tail = z.tail[:copy(z.tail, z.tail[min(over, len(z.tail)):])]
+	}
+	z.tail = append(z.tail, p[max(0, n-zipTailSize):n]...)
+	return n, err
+}
+
+// whole reports whether what was handed on ends as a whole zip does: with
+// the archive's own end record, and nothing after it but the comment that
+// record announces.
+//
+// The record must be the archive's own. A Word file or a workbook is a zip
+// itself, and one stored as it is ends with its own end record, so an archive
+// that stopped right after such a file ends like a zip too. What tells them
+// apart is where the record points: an archive's directory ends exactly where
+// its end record starts, and a file inside the archive counts from its own
+// first byte.
+func (z *zipTail) whole() bool {
+	t := z.tail
+	base := z.n - int64(len(t)) // where the tail starts in the archive
+	le := binary.LittleEndian
+	for at := len(t) - zipEndSize; at >= 0; at-- {
+		if le.Uint32(t[at:]) != zipEndSignature || at+zipEndSize+int(le.Uint16(t[at+20:])) != len(t) {
+			continue
+		}
+		records, size, offset := le.Uint16(t[at+10:]), le.Uint32(t[at+12:]), le.Uint32(t[at+16:])
+		if records != 0xFFFF && size != 0xFFFFFFFF && offset != 0xFFFFFFFF {
+			if int64(offset)+int64(size) == base+int64(at) {
+				return true
+			}
+			continue
+		}
+		locator := at - zipLocatorSize
+		if locator < 0 || le.Uint32(t[locator:]) != zipLocatorSignature {
+			continue
+		}
+		// The 64-bit record sits right before its locator, so it is in the
+		// kept tail. A locator that names a place before the tail belongs to
+		// a zip stored inside the archive, which counts from its own first
+		// byte.
+		end64 := int64(le.Uint64(t[locator+8:])) - base
+		if end64 >= 0 && end64+4 <= int64(locator) && le.Uint32(t[end64:]) == zip64EndSignature {
+			return true
+		}
+	}
+	return false
 }
 
 // KnowledgeUpload is one file for [Client.UploadKnowledgeDocument].
