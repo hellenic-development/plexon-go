@@ -24,7 +24,7 @@ func b64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
 func TestImage(t *testing.T) {
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/image", fakeserver.Stream(
-		`data:{"type":"image_start","service_tier":"premium","resolution":"1K"}`,
+		`data:{"type":"image_start","resolution":"1K"}`,
 		`data:{"type":"image_done","url":"https://cdn.example/p.png","revised_prompt":"A watercolour","size":"880x1184","metered":{"cost":3,"cost_microcredits":3447200,"rate_card":"flat","included_used":0,"included_limit":0,"purchased":0,"pool":19996}}`,
 		`data:[DONE]`,
 	))
@@ -63,7 +63,7 @@ func TestImageWithNoDoneEventIsNoPicture(t *testing.T) {
 func TestVideoProgress(t *testing.T) {
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/video", fakeserver.Stream(
-		`data:{"type":"video_start","service_tier":"premium","duration":6,"resolution":"768P","aspect_ratio":"16:9"}`,
+		`data:{"type":"video_start","duration":6,"resolution":"768P","aspect_ratio":"16:9"}`,
 		`data:{"type":"video_progress","status":"Queued"}`,
 		`: plexon-keepalive`,
 		`data:{"type":"video_progress","status":"Processing","elapsed_ms":10000}`,
@@ -115,7 +115,7 @@ func TestMusicJoinsSlicesInOrderAndFixesTheWAV(t *testing.T) {
 	part1, part2, part3 := file[:40], file[40:90], file[90:]
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/music", fakeserver.Stream(
-		`data:{"type":"music_start","format":"wav","service_tier":"premium"}`,
+		`data:{"type":"music_start","format":"wav"}`,
 		`data:{"type":"music_audio","seq":2,"audio_base64":"`+b64(part2)+`"}`,
 		`data:{"type":"music_audio","seq":1,"audio_base64":"`+b64(part1)+`"}`,
 		`data:{"type":"music_audio","seq":3,"audio_base64":"`+b64(part3)+`"}`,
@@ -146,7 +146,7 @@ func TestMusicJoinsSlicesInOrderAndFixesTheWAV(t *testing.T) {
 func TestSpeak(t *testing.T) {
 	c, fs := newClient(t, companyKey)
 	fs.On("POST /api/v1/tts", fakeserver.JSON(200, `{"success": true, "voice": "athena", "format": "mp3", "audio_base64": "`+b64([]byte("ID3audio"))+`",
-		"characters": 53, "service_tier": "premium",
+		"characters": 53,
 		"metered": {"cost": 1, "cost_microcredits": 508800, "rate_card": "flat", "included_used": 0, "included_limit": 0, "purchased": 0, "pool": 19991}}`))
 	sp, err := c.Account("a").Speak(context.Background(), plexon.SpeechRequest{Text: "Your order has shipped.", Speed: 1.25})
 	if err != nil {

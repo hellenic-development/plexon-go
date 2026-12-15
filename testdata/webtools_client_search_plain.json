@@ -30,7 +30,6 @@
   "context_limit": 1000000,
   "context_window": 872000,
   "response": "The newest stable Go release as of today is Go 1.27.4, released on November 10, 2026 . This information is sourced from the Go Packages version history pages .",
-  "service_tier": "premium",
   "sources": [
    {
     "site_name": "The Go Programming Language",

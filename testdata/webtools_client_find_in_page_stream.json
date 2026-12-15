@@ -188,15 +188,5 @@
    "searches": 0,
    "served": true
   }
- },
- {
-  "args": "",
-  "content": "",
-  "error": "",
-  "is_done": false,
-  "name": "",
-  "service_tier": "premium",
-  "tool_id": "",
-  "type": "service_tier"
  }
 ]

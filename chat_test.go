@@ -36,7 +36,6 @@ var bakeryStream = []string{
 	`data:{"type":"content","content":"\"Crumb & K","tool_id":"","name":"","args":"","error":"","is_done":false}`,
 	`data: {"type":"content","content":"ettle\"","tool_id":"","name":"","args":"","error":"","is_done":false}`,
 	`data:{"type":"usage","content":"","tool_id":"","name":"","args":"","error":"","is_done":false,"usage":{"prompt_tokens":8796,"completion_tokens":23,"total_tokens":8819}}`,
-	`data:{"type":"service_tier","content":"","tool_id":"","name":"","args":"","error":"","is_done":false,"service_tier":"premium"}`,
 	`data:{"type":"metered","content":"","tool_id":"","name":"","args":"","error":"","is_done":false,"metered":{"cost":0,"cost_microcredits":161760,"rate_card":"peak","included_used":0,"included_limit":0,"purchased":0,"pool":19732}}`,
 	`data:[DONE]`,
 }
@@ -112,7 +111,7 @@ func TestChatStreamGathersTheTurn(t *testing.T) {
 	if got := strings.Join(pieces, "|"); got != `"Crumb & K|ettle"` {
 		t.Errorf("pieces = %s", got)
 	}
-	if len(types) != 5 { // reasoning, content, content, usage, metered: service_tier is skipped
+	if len(types) != 5 { // reasoning, content, content, usage, metered
 		t.Errorf("event types = %v", types)
 	}
 	resp := s.Response()
@@ -127,6 +126,40 @@ func TestChatStreamGathersTheTurn(t *testing.T) {
 	}
 	if body := fs.Last().JSON(t); body["stream"] != true {
 		t.Errorf("stream was not asked for: %v", body)
+	}
+}
+
+// A frame of a type the library does not know is skipped, and so is a member
+// it does not know; older servers sent service_tier as both. A client may meet
+// an older server or a frame added after its release, and the answer must
+// still come out whole.
+func TestChatStreamSkipsAFrameOfATypeItDoesNotKnow(t *testing.T) {
+	c, fs := newClient(t, companyKey)
+	fs.On("POST /api/v1/chat", fakeserver.Stream(
+		`data:{"type":"content","content":"\"Crumb & Kettle\"","is_done":false,"service_tier":"premium"}`,
+		`data:{"type":"usage","content":"","is_done":false,"usage":{"prompt_tokens":8796,"completion_tokens":23,"total_tokens":8819}}`,
+		`data:{"type":"service_tier","content":"","tool_id":"","name":"","args":"","error":"","is_done":false,"service_tier":"premium"}`,
+		`data:{"type":"metered","content":"","is_done":false,"metered":{"cost":0,"cost_microcredits":161760,"rate_card":"peak","included_used":0,"included_limit":0,"purchased":0,"pool":19732}}`,
+		`data:[DONE]`,
+	))
+
+	s, err := c.Account("cust-4821").ChatStream(context.Background(), plexon.ChatRequest{Messages: []plexon.Message{plexon.UserText("Give me one name for a bakery.")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var types []plexon.ChatEventType
+	for ev, err := range s.All() {
+		if err != nil {
+			t.Fatal(err)
+		}
+		types = append(types, ev.Type)
+	}
+	if want := []plexon.ChatEventType{plexon.ChatContent, plexon.ChatUsage, plexon.ChatMetered}; !reflect.DeepEqual(types, want) {
+		t.Errorf("event types = %v, want %v", types, want)
+	}
+	resp := s.Response()
+	if resp.Response != `"Crumb & Kettle"` || resp.Usage.TotalTokens != 8819 || resp.Metered == nil || resp.Metered.Pool != 19732 {
+		t.Errorf("response = %q usage = %+v metered = %+v", resp.Response, resp.Usage, resp.Metered)
 	}
 }
 
@@ -1041,8 +1074,6 @@ func TestChatStreamGathersWebTools(t *testing.T) {
 				var head struct{ Type, Content, Reasoning string }
 				_ = json.Unmarshal([]byte(f), &head)
 				switch head.Type {
-				case "service_tier":
-					continue
 				case "content", "reasoning":
 					if head.Content == "" && head.Reasoning == "" {
 						continue
